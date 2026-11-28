@@ -10,10 +10,9 @@ using Colors = Flyback.Ui.Controls.Colors;
 namespace Flyback.Editor.PluginPackages;
 
 /// <summary>
-/// The module packs the preset site shares, as a section of the plugins window under its
+/// The module packs the preset site shares, as the plugins window's Packs tab under its
 /// search box: each at its newest version, with Install, Update or Installed beside it.
 /// </summary>
-/// <remarks>Shown once the site answers with any pack at all.</remarks>
 internal sealed class PackSiteSection : IDisposable
 {
     private readonly PackSite site;
@@ -49,8 +48,11 @@ internal sealed class PackSiteSection : IDisposable
 
                 listed.AddRange(found);
 
-                // Hidden until the site shares a pack, so a site with none shows no empty section.
-                if (found.Count > 0) View!.IsVisible = true;
+                if (found.Count > 0 && !Shares)
+                {
+                    Shares = true;
+                    Shared?.Invoke();
+                }
 
                 foreach (var pack in found) rows.Children.Add(Row(pack));
             },
@@ -66,12 +68,17 @@ internal sealed class PackSiteSection : IDisposable
         {
             Name = "packSection",
             Spacing = 6,
-            IsVisible = false,
             Children = { Heading(), said, status, rows, more },
         };
     }
 
     public Control View { get; }
+
+    /// <summary>Whether the site has answered with any pack at all.</summary>
+    public bool Shares { get; private set; }
+
+    /// <summary>Raised the first time the site answers with a pack.</summary>
+    public event Action? Shared;
 
     /// <summary>Asks the site for the first page of what matches.</summary>
     public Task AskAsync() => asking.AskAsync(fresh: true);

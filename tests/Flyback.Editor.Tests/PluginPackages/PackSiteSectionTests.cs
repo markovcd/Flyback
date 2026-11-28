@@ -7,7 +7,7 @@ using Shouldly;
 
 namespace Flyback.Editor.Tests.PluginPackages;
 
-/// <summary>The plugins window's module packs from the preset site: listed, installed, and told apart from what is installed.</summary>
+/// <summary>The plugins window's Packs tab: the preset site's packs listed, installed, and told apart from what is installed.</summary>
 public sealed class PackSiteSectionTests : EditorTest
 {
     private const string Echoes = "pack ada.echoes 1.2.0\nmodule wobble(rate = 3) = sine(freq: rate)\n";
@@ -39,7 +39,7 @@ public sealed class PackSiteSectionTests : EditorTest
 
         using (section)
         {
-            section.View.IsVisible.ShouldBeTrue();
+            section.Shares.ShouldBeTrue();
             All<TextBlock>(section.View).Select(t => t.Text).ShouldContain("ada.echoes 1.2.0");
             All<TextBlock>(section.View).Select(t => t.Text).ShouldContain("Wobble");
 
@@ -61,7 +61,7 @@ public sealed class PackSiteSectionTests : EditorTest
     }
 
     [AvaloniaFact]
-    public void A_site_with_no_packs_shows_no_section()
+    public void A_site_with_no_packs_shares_none()
     {
         var search = new TextBox();
         var empty = new FakePackSite(Echoes) { Empty = true };
@@ -71,6 +71,22 @@ public sealed class PackSiteSectionTests : EditorTest
         _ = section.AskAsync();
         Pump(() => Named<TextBlock>(section.View, "packStatus").Text is { Length: > 0 } said && said != "Looking…", window);
 
-        section.View.IsVisible.ShouldBeFalse();
+        section.Shares.ShouldBeFalse();
+    }
+
+    [AvaloniaFact]
+    public void The_packs_tab_shows_once_the_site_shares_a_pack()
+    {
+        var search = new TextBox();
+        using var section = new PackSiteSection(new FakePackSite(Echoes).Site(), () => new Dictionary<string, string>(), _ => Task.FromResult<string?>(null), search);
+        var tabs = PluginTabs.Of(new StackPanel(), section);
+        var window = Show(new StackPanel { Children = { search, tabs } }, width: 700);
+
+        Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeFalse();
+
+        _ = section.AskAsync();
+        Pump(() => section.Shares, window);
+
+        Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeTrue();
     }
 }

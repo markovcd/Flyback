@@ -223,14 +223,12 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
             ? new PackSiteSection(new PackSite(site.Http, root), packs.Versions, pack => InstallPackAsync(new PackSite(site.Http, root), pack), hub.Search)
             : null;
 
-        if (packSection is not null) hub.Add(packSection.View);
-
         // Read before the window goes up, so the rows do not arrive above whatever is showing.
         await hub.RereadAsync();
         _ = hub.AskSiteAsync();
         if (packSection is not null) _ = packSection.AskAsync();
 
-        await dialog.Show("Plugins", hub.View, hub.Header, fill: true);
+        await dialog.Show("Plugins", packSection is null ? hub.View : PluginTabs.Of(hub.View, packSection), hub.Header, fill: true);
     }
 
     /// <summary>
