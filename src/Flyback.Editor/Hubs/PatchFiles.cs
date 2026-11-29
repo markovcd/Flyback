@@ -271,7 +271,7 @@ internal sealed class PatchFiles
             await using var stream = await file.OpenReadAsync();
             using var reader = new StreamReader(stream);
             var text = await reader.ReadToEndAsync();
-            var loaded = PatchIO.Read(text);
+            var loaded = PatchIO.Read(text, plugins.Modules);
 
             // A patch short of a module would open with holes in it and compile
             // to something that is not what was saved. Better to refuse it and

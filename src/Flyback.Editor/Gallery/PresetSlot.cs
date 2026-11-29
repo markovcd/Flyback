@@ -30,7 +30,7 @@ namespace Flyback.Editor.Gallery;
 /// and nothing else: the patch on the canvas is still whatever document it was.
 /// </remarks>
 internal sealed class PresetSlot
-    : IReactTo<DocumentSaved>, IReactTo<TakeMarked>, IReactTo<PatchShowing>, IReactTo<HistoryChanged>, IReactTo<StartupPatchAsked>
+    : IReactTo<DocumentSaved>, IReactTo<TakeMarked>, IReactTo<PatchShowing>, IReactTo<HistoryChanged>, IReactTo<StartupPatchAsked>, IReactTo<ReopenAsked>
 {
     private readonly IDialog dialog;
     private readonly NodeEditor editor;
@@ -279,6 +279,10 @@ internal sealed class PresetSlot
             name => saved.Named(name) is not null,
             Keep,
             Remove);
+
+    /// <summary>Opens a shared preset again once what it was refused for is in.</summary>
+    public Task On(ReopenAsked notice) =>
+        notice.Reopen.Shared is { Length: > 0 } id ? OpenSharedAgainAsync(id) : Task.CompletedTask;
 
     /// <summary>
     /// Opens the shared preset a restart was carrying, found on the site again by its id,
@@ -722,7 +726,7 @@ internal sealed class PresetSlot
             }
             else
             {
-                var loaded = PatchIO.Read(Encoding.UTF8.GetString(bytes));
+                var loaded = PatchIO.Read(Encoding.UTF8.GetString(bytes), plugins.Modules);
 
                 if (!loaded.IsComplete)
                 {

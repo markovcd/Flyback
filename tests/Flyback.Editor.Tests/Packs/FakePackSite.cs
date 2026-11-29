@@ -13,6 +13,9 @@ internal sealed class FakePackSite(string text, string? served = null) : HttpMes
     /// <summary>Whether the site lists nothing at all.</summary>
     public bool Empty { get; init; }
 
+    /// <summary>Every address asked, in order.</summary>
+    public List<Uri> Asked { get; } = [];
+
     public PackSite Site() => new(new HttpClient(this), Root);
 
     public SitePack Listed => PackSite.Read(System.Text.Json.JsonElement.Parse(Listing()), Root).Items[0];
@@ -31,8 +34,12 @@ internal sealed class FakePackSite(string text, string? served = null) : HttpMes
             """;
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromResult(request.RequestUri!.AbsolutePath == "/api/v1/packs/v1/file"
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        lock (Asked) Asked.Add(request.RequestUri!);
+
+        return Task.FromResult(request.RequestUri!.AbsolutePath == "/api/v1/packs/v1/file"
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(served ?? text) }
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Listing(), Encoding.UTF8, "application/json") });
+    }
 }

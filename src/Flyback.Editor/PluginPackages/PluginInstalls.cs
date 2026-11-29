@@ -31,6 +31,7 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
     private readonly Reactions reactions;
     private readonly Usage usage;
     private readonly Packs.PackShelf packs;
+    private readonly PackOffer packOffer;
 
     /// <summary>
     /// The patch the plugins window was opened for, which a restart from inside it opens
@@ -55,9 +56,11 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
         PluginInstallerFactory installers,
         Reactions reactions,
         Usage usage,
-        Packs.PackShelf packs)
+        Packs.PackShelf packs,
+        PackOffer packOffer)
     {
         this.packs = packs;
+        this.packOffer = packOffer;
         this.reactions = reactions;
         this.usage = usage;
         this.dialog = dialog;
@@ -87,15 +90,28 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
     public IReadOnlyList<SitePlugin> Awaited { get; set; } = [];
 
     /// <summary>
-    /// Offers what <paramref name="loaded"/> was refused for, where the plugin site has
-    /// a build of it for this system (ADR-0135). Silent where it has none or there is no
-    /// site: the refusal has been said already, and an offer of nothing is worse than none.
+    /// Offers what <paramref name="loaded"/> was refused for: the module packs the preset
+    /// site shares, then the plugins the plugin site has a build of for this system
+    /// (ADR-0135). Silent where it has none or there is no site: the refusal has been said
+    /// already, and an offer of nothing is worse than none.
     /// </summary>
     /// <param name="open">
-    /// What this patch was, so it can be opened again once a restart brings the plugin.
+    /// What this patch was, so it can be opened again once its packs are in, or once a
+    /// restart brings the plugin.
     /// </param>
     public async Task OfferMissingAsync(PatchLoad loaded, Reopen? open = null)
     {
+        if (await packOffer.OfferAsync(loaded) is { } left)
+        {
+            if (left.IsComplete)
+            {
+                if (open is not null) await reactions.RaiseAsync(new ReopenAsked(open));
+                return;
+            }
+
+            loaded = left;
+        }
+
         if (loaded.MissingProviders.Count == 0 || PluginSite.For(site, host) is not { } shared) return;
 
         using var cancel = new CancellationTokenSource(host.SiteWait);

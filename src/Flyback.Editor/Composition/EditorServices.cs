@@ -229,6 +229,7 @@ internal static class EditorServices
         services.AddSingleton<GroupInspector>();
         services.AddSingleton<LevelInspector>();
         services.AddSingleton<PatchLevels>();
+        services.AddPart<PackOffer>();
         services.AddPart<PluginInstalls>();
         services.AddPart<SoundFailureReport>();
         services.AddPart<PresetAudition>();

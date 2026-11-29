@@ -274,6 +274,48 @@ public sealed class FileDropTests : EditorTest
         Editor(window).History.Patch.Nodes.ShouldContain(n => n.TypeId == "ada.echoes.wobble");
     }
 
+    /// <summary>A patch whose pack is not installed offers it from the preset site, installs it on a yes and opens.</summary>
+    [AvaloniaFact]
+    public void A_patch_missing_its_pack_offers_it_from_the_preset_site_and_opens_once_it_is_in()
+    {
+        const string echoes = "pack ada.echoes 1.2.0\nmodule wobble(rate = 3) = sine(freq: rate)\n";
+
+        Directory.CreateDirectory(folder);
+
+        var (modules, issues) = Flyback.Engine.Packs.PackModules.Into(NodeCatalog.BuiltIn, echoes);
+        issues.ShouldBeEmpty();
+
+        var load = Flyback.Engine.Language.PatchLanguage.Build("ada.echoes.wobble() |> out.left", modules);
+        load.Issues.ShouldBeEmpty(load.Report);
+
+        var path = Path.Combine(folder, "wobble.fbk");
+        File.WriteAllText(path, PatchIO.ToJson(load.Patch, modules));
+
+        var packs = Path.Combine(folder, "packs");
+        var site = new Tests.Packs.FakePackSite(echoes);
+        var window = Open(
+            setup: new Flyback.Editor.Shell.EditorSetup
+            {
+                Folders = new Flyback.Editor.Shell.EditorFolders { PackFolder = packs },
+                Host = new() { PresetSite = Tests.Packs.FakePackSite.Root },
+            },
+            replace: Site(site));
+
+        Drop(window, Carrying(StorageFiles.OnDisk(path)));
+        Pump(() => All<DialogBody>(window).Any(b => b.Name == "missingPacks"), window);
+        Settle(window);
+
+        All<SelectableTextBlock>(window).ShouldContain(t => t.Text == "The preset site has a module pack this patch needs:");
+        All<StackPanel>(window).Single(p => p.Name == "missingPacksList").Children.OfType<TextBlock>().Single()
+            .Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text).ShouldBe(["ada.echoes 1.2.0", ": Wobble"]);
+        Press(All<Button>(window).Single(b => b.Name == "installPacks"));
+        Pump(() => Editor(window).History.Patch.Nodes.Any(n => n.TypeId == "ada.echoes.wobble"), window);
+        Settle(window);
+
+        File.Exists(Path.Combine(packs, "ada.echoes.fbks")).ShouldBeTrue();
+        Editor(window).History.Patch.Nodes.ShouldContain(n => n.TypeId == "ada.echoes.wobble");
+    }
+
     /// <summary>A pack file is installed rather than opened, so the patch open stays open.</summary>
     [AvaloniaFact]
     public void A_dropped_pack_is_installed_and_the_patch_stays()

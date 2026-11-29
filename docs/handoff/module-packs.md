@@ -68,7 +68,7 @@ program driving the editor calls (`PackShelf`). The viewer, the CLI and the web
 viewer compile a bundle with its packs too. A pack file opened or dropped on the editor is
 installed rather than opened (`PackShelf.Install`): checked, written as `<id>.fbks` over any
 earlier version, and its modules join the list. `flyback-cli packs install` and `packs list` do
-the same from a script, kept out of the help while packs are dark. The preset site takes, checks and lists packs at `/api/v1/packs`; `flyback-cli packs get` and the plugins window's Packs tab (`PackSiteSection`, shown once the site lists a pack) install from it, and the admin page publishes, unpublishes and deletes them. Still to do: the web editor, which has no folder, a patch missing a pack offering it from the site, and removing a pack.
+the same from a script, kept out of the help while packs are dark. The preset site takes, checks and lists packs at `/api/v1/packs`; `flyback-cli packs get` and the plugins window's Packs tab (`PackSiteSection`, shown once the site lists a pack) install from it, and the admin page publishes, unpublishes and deletes them. A patch refused for a module the site's packs offer asks to install them (`PackOffer`, `MissingPacks`) and opens once they are in. Still to do: the web editor, which has no folder, and removing a pack.
 
 ## Saving, versioning and checking
 

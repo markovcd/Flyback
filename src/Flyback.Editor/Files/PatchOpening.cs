@@ -17,9 +17,13 @@ internal sealed class PatchOpening(
     IDialog dialog,
     ReportLine report,
     RecordingState recording)
-    : IReactTo<OpenAsked>
+    : IReactTo<OpenAsked>, IReactTo<ReopenAsked>
 {
     public Task On(OpenAsked notice) => PickAndOpenAsync();
+
+    /// <summary>Opens a patch file again once what it was refused for is in.</summary>
+    public Task On(ReopenAsked notice) =>
+        notice.Reopen.Path is { Length: > 0 } path ? OpenPathAsync(path) : Task.CompletedTask;
 
     /// <summary>Asks before replacing the document, then opens the picked file.</summary>
     public async Task PickAndOpenAsync()
