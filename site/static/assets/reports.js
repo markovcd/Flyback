@@ -1,4 +1,4 @@
-// Reporting a preset or plugin to the admin, and the admin's list of reports.
+// Reporting a preset, plugin or pack to the admin, and the admin's list of reports.
 window.FlybackReports = (function () {
   var api = "api/v1/";
 
@@ -104,12 +104,12 @@ window.FlybackReports = (function () {
       into.replaceChildren(make("h2", null, reports.length ? "Reports" : "No reports"));
 
       reports.forEach(function (report) {
-        var page = report.kind === "plugin" ? "plugin.html" : "preset.html";
+        var page = report.kind === "plugin" ? "plugin.html?id=" : report.kind === "pack" ? "#pack-" : "preset.html?id=";
         var card = make("article", { class: "card report-card" });
         var head = make("header");
 
         head.appendChild(make("span", { class: "eyebrow" }, report.kind));
-        if (report.name) head.appendChild(make("a", { href: page + "?id=" + encodeURIComponent(report.subject) }, report.name));
+        if (report.name) head.appendChild(make("a", { href: page + encodeURIComponent(report.subject) }, report.name));
         else head.appendChild(make("span", { class: "quiet" }, "Deleted"));
         card.appendChild(head);
 

@@ -540,13 +540,16 @@
     var status = document.getElementById("status");
     var reports = document.getElementById("reports");
     var letters = document.getElementById("letters");
+    var packs = document.getElementById("packs");
 
     function show(signed) {
       form.hidden = signed;
       inside.hidden = !signed;
       reports.hidden = !signed;
       letters.hidden = !signed;
+      packs.hidden = !signed;
       if (signed) {
+        FlybackPacks.list(packs);
         FlybackReports.list(reports);
         FlybackLetters.list(letters);
       }
