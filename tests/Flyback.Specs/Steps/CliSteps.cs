@@ -443,6 +443,9 @@ public sealed class CliSteps(PatchContext context, IUnitTestRuntimeProvider runt
 
     private Uri Site => (site ?? throw new InvalidOperationException("No pack is shared on the preset site.")).Root;
 
+    [When("flyback-cli packs remove {string} from the folder {string}")]
+    public void WhenPackRemoved(string pack, string packs) => Run("packs", "remove", pack, "--folder", Path(packs));
+
     [When("flyback-cli packs list the folder {string}")]
     public void WhenPacksListed(string packs) => Run("packs", "list", "--folder", Path(packs));
 

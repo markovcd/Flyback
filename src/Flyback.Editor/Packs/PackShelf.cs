@@ -78,9 +78,36 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
     /// <summary>Whether this editor installs packs at all: it has a folder to keep them in.</summary>
     public bool Installs => folders.PackFolder is not null;
 
-    /// <summary>Each pack the module list holds, by id, with its version.</summary>
+    /// <summary>Each pack the packs folder holds, by id, with its version.</summary>
     public IReadOnlyDictionary<string, string> Versions() =>
-        Packs(plugins.Modules).ToDictionary(pack => pack.Id, pack => pack.Version, StringComparer.Ordinal);
+        Installed().DistinctBy(pack => pack.Id).ToDictionary(pack => pack.Id, pack => pack.Version, StringComparer.Ordinal);
+
+    /// <summary>Every pack in the packs folder that reads cleanly.</summary>
+    public IReadOnlyList<PackFile> Installed() => InstalledPacks.Packs(plugins.Plain, folders.PackFolder);
+
+    /// <summary>
+    /// Deletes the pack <paramref name="id"/> from the packs folder, saying what it did or why not.
+    /// Its modules stay in the module list until Flyback starts again, so an open patch keeps them.
+    /// </summary>
+    /// <returns>What became of it, for the row that asked.</returns>
+    public string Remove(string id)
+    {
+        if (folders.PackFolder is not { } folder) return Said("Pack not removed: this editor has no packs folder.");
+
+        var (removed, problem) = InstalledPacks.Remove(plugins.Plain, folder, id);
+
+        if (problem is not null) return Said($"Pack not removed: {problem}");
+
+        Refresh();
+
+        return Said($"Removed pack {id} {removed[0].Version}. Its modules stay in the module list until Flyback starts again.");
+    }
+
+    private string Said(string text)
+    {
+        report.Say(text);
+        return text;
+    }
 
     /// <summary>Downloads <paramref name="pack"/> from <paramref name="site"/> and installs it, saying how that went.</summary>
     /// <returns>What became of it, for the row that asked.</returns>

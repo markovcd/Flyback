@@ -235,7 +235,9 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
             (plugin, downloaded) => InstallFromSiteAsync(pluginSite!, plugin, downloaded),
             plugin => ShowInstalledAsync(pluginSite, plugin), wanted, run);
 
-        using var packSection = site.Root is { } root && packs.Installs
+        var installedPacks = packs.Installs ? new InstalledPackSection(packs.Installed, packs.Remove) : null;
+
+        using var packSection = installedPacks is not null && site.Root is { } root
             ? new PackSiteSection(new PackSite(site.Http, root), packs.Versions, pack => InstallPackAsync(new PackSite(site.Http, root), pack), hub.Search)
             : null;
 
@@ -244,7 +246,7 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
         _ = hub.AskSiteAsync();
         if (packSection is not null) _ = packSection.AskAsync();
 
-        await dialog.Show("Plugins", packSection is null ? hub.View : PluginTabs.Of(hub.View, packSection), hub.Header, fill: true);
+        await dialog.Show("Plugins", installedPacks is null ? hub.View : PluginTabs.Of(hub.View, installedPacks, packSection), hub.Header, fill: true);
     }
 
     /// <summary>

@@ -144,4 +144,25 @@ public sealed class PackShelfTests : EditorTest
         shelf.Versions().ShouldBeEmpty();
         Directory.EnumerateFiles(folder.FullName).ShouldBeEmpty();
     }
+
+    [AvaloniaFact]
+    public void Removing_a_pack_deletes_its_file_and_keeps_its_modules_for_this_run()
+    {
+        var window = Window();
+        var shelf = Service<PackShelf>(window);
+
+        shelf.Install(Echoes).ShouldNotBeNull();
+
+        shelf.Remove("ada.echoes").ShouldBe("Removed pack ada.echoes 1.0.0. Its modules stay in the module list until Flyback starts again.");
+
+        folder.GetFiles().ShouldBeEmpty();
+        shelf.Versions().ShouldBeEmpty();
+        Service<PluginCatalog>(window).Modules.Get("ada.echoes.wobble").ShouldNotBeNull("an open patch may use it");
+    }
+
+    [AvaloniaFact]
+    public void Removing_a_pack_that_is_not_installed_says_so()
+    {
+        Service<PackShelf>(Window()).Remove("ada.echoes").ShouldStartWith("Pack not removed: no pack ada.echoes is installed");
+    }
 }

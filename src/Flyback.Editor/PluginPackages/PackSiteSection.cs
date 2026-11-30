@@ -26,6 +26,7 @@ internal sealed class PackSiteSection : IDisposable
     private readonly SiteSearch<SitePack> asking;
     private readonly HashSet<string> fetching = [];
     private readonly List<SitePack> listed = [];
+    private IReadOnlyDictionary<string, string>? versions;
 
     /// <param name="installed">Each installed pack's version, by its id.</param>
     /// <param name="install">Downloads and installs a pack, and says how that went.</param>
@@ -80,6 +81,18 @@ internal sealed class PackSiteSection : IDisposable
     /// <summary>Raised the first time the site answers with a pack.</summary>
     public event Action? Shared;
 
+    /// <summary>Raised once a pack from the site is installed.</summary>
+    public event Action? Installed;
+
+    /// <summary>Reads what is installed again and redraws what each row offers.</summary>
+    public void Reoffer()
+    {
+        versions = null;
+
+        foreach (var row in rows.Children.OfType<Grid>())
+            if (row.Tag is SitePack shown && row.Children.OfType<StackPanel>().LastOrDefault() is { } actions) Offer(actions, shown);
+    }
+
     /// <summary>Asks the site for the first page of what matches.</summary>
     public Task AskAsync() => asking.AskAsync(fresh: true);
 
@@ -133,7 +146,7 @@ internal sealed class PackSiteSection : IDisposable
             return;
         }
 
-        var have = installed().GetValueOrDefault(pack.Pack);
+        var have = (versions ??= installed()).GetValueOrDefault(pack.Pack);
         var order = have is null ? 1 : PluginChanges.Compare(pack.Version, have) ?? (pack.Version == have ? 0 : 1);
 
         if (order <= 0)
@@ -163,9 +176,8 @@ internal sealed class PackSiteSection : IDisposable
             }
 
             Say(result);
-
-            foreach (var row in rows.Children.OfType<Grid>())
-                if (row.Tag is SitePack shown && row.Children.OfType<StackPanel>().LastOrDefault() is { } actions) Offer(actions, shown);
+            Reoffer();
+            Installed?.Invoke();
         };
 
         action.Children.Add(button);

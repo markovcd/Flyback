@@ -79,7 +79,7 @@ public sealed class PackSiteSectionTests : EditorTest
     {
         var search = new TextBox();
         using var section = new PackSiteSection(new FakePackSite(Echoes).Site(), () => new Dictionary<string, string>(), _ => Task.FromResult<string?>(null), search);
-        var tabs = PluginTabs.Of(new StackPanel(), section);
+        var tabs = PluginTabs.Of(new StackPanel(), new InstalledPackSection(() => [], _ => ""), section);
         var window = Show(new StackPanel { Children = { search, tabs } }, width: 700);
 
         Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeFalse();
@@ -88,5 +88,44 @@ public sealed class PackSiteSectionTests : EditorTest
         Pump(() => section.Shares, window);
 
         Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void The_packs_tab_shows_an_installed_pack_with_no_site()
+    {
+        var installed = new InstalledPackSection(() => [new PackFile("ada.echoes", "1.2.0", [("ada.echoes.wobble", "Wobble")], "ada.echoes.fbks")], _ => "");
+        var tabs = PluginTabs.Of(new StackPanel(), installed, site: null);
+
+        Show(tabs, width: 700);
+
+        Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void Removing_an_installed_pack_says_so_and_the_site_offers_it_again()
+    {
+        var folder = new List<PackFile> { new("ada.echoes", "1.2.0", [("ada.echoes.wobble", "Wobble")], "ada.echoes.fbks") };
+        var installed = new InstalledPackSection(() => folder, id =>
+        {
+            folder.Clear();
+            return $"Removed pack {id} 1.2.0.";
+        });
+
+        var search = new TextBox();
+        using var section = new PackSiteSection(
+            new FakePackSite(Echoes).Site(), () => folder.ToDictionary(p => p.Id, p => p.Version), _ => Task.FromResult<string?>(null), search);
+        var tabs = PluginTabs.Of(new StackPanel(), installed, section);
+        var window = Show(new StackPanel { Children = { search, tabs } }, width: 700);
+
+        Named<TabControl>(window, "pluginTabs").SelectedItem = Named<TabItem>(tabs, "packsTab");
+        _ = section.AskAsync();
+        Pump(() => All<TextBlock>(section.View).Any(t => t.Name == "packState"), window);
+
+        Press(Named<Button>(installed.View, "removePack"));
+        Settle(window);
+
+        Named<TextBlock>(installed.View, "removedNotice").Text.ShouldBe("Removed pack ada.echoes 1.2.0.");
+        All<Button>(installed.View).ShouldNotContain(b => b.Name == "removePack");
+        Named<Button>(section.View, "installPack").Content.ShouldBe("Install");
     }
 }

@@ -12,7 +12,7 @@ using PluginRegistry = Flyback.Cli.Plugins;
 
 namespace Flyback.Cli.Tests;
 
-/// <summary><c>packs install</c> and <c>packs list</c>: putting a module pack where every editor finds it, from a script.</summary>
+/// <summary><c>packs install</c>, <c>list</c> and <c>remove</c>: putting a module pack where every editor finds it, and taking it away, from a script.</summary>
 public sealed class PacksCommandTests : IDisposable
 {
     private readonly string root = Directory.CreateDirectory(
@@ -52,6 +52,29 @@ public sealed class PacksCommandTests : IDisposable
         code.ShouldBe(Exit.Failed);
         error.ShouldContain("bad.fbks: line 2:");
         Directory.Exists(Folder).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Removing_a_pack_deletes_its_file_by_the_id_inside_it()
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(Path.Combine(Folder, "renamed by hand.fbks"), Echoes);
+        File.WriteAllText(Path.Combine(Folder, "tones.fbks"), "pack ada.tones 1.0.0\nmodule hum(level = 0.1) = sine(freq: 50, amp: level)\n");
+
+        var (code, output, _) = Run("packs", "remove", "ada.echoes", "--folder", Folder, "--json");
+
+        code.ShouldBe(Exit.Ok);
+        JsonElement.Parse(output).GetProperty("removed")[0].GetProperty("version").GetString().ShouldBe("1.0.0");
+        Directory.GetFiles(Folder).Select(Path.GetFileName).ShouldBe(["tones.fbks"]);
+    }
+
+    [Fact]
+    public void Removing_a_pack_that_is_not_installed_fails_and_says_so()
+    {
+        var (code, _, error) = Run("packs", "remove", "ada.echoes", "--folder", Folder);
+
+        code.ShouldBe(Exit.Failed);
+        error.ShouldContain("ada.echoes: no pack ada.echoes is installed");
     }
 
     [Fact]

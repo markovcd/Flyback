@@ -172,6 +172,20 @@ Feature: The command line says whether a patch works, and whether two are the sa
     Then the command succeeds
     And it names "ada.echoes 1.0.0: ada.echoes.wobble"
 
+  Scenario: An installed module pack is removed from the packs folder
+    Given the text saved as "echoes.fbks":
+      """
+      pack ada.echoes 1.0.0
+
+      module wobble(rate = 3) = sine(freq: rate)
+      """
+    When flyback-cli packs install "echoes.fbks" into the folder "packs"
+    And flyback-cli packs remove "ada.echoes" from the folder "packs"
+    Then the command succeeds
+    And it names "Removed ada.echoes 1.0.0"
+    When flyback-cli packs list the folder "packs"
+    Then it names "No packs in"
+
   Scenario: A module pack shared on the preset site is found and installed by its id
     Given the preset site shares the pack:
       """

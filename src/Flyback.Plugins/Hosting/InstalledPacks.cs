@@ -43,10 +43,7 @@ internal static class InstalledPacks
 
         if (!Directory.Exists(folder)) return (modules, problems);
 
-        var files = Directory.EnumerateFiles(folder, "*" + Extension)
-            .Where(file => !Path.GetFileName(file).StartsWith('.'))
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        var files = Files(folder);
 
         foreach (var file in files.Skip(MostPacks))
             problems.Add(Problem(file, folder, $"not loaded: a folder loads at most {MostPacks} packs."));
@@ -112,6 +109,48 @@ internal static class InstalledPacks
 
         return (new PackInstalled(pack.Id, pack.Version, replaced, [.. pack.Modules.Select(def => def.TypeId)], file), []);
     }
+
+    /// <summary>Every pack file in <paramref name="folder"/> that reads cleanly against <paramref name="modules"/>, the catalog without packs, in file-name order.</summary>
+    public static IReadOnlyList<PackFile> Packs(ModuleCatalog modules, string? folder)
+    {
+        if (folder is null || !Directory.Exists(folder)) return [];
+
+        var found = new List<PackFile>();
+
+        foreach (var file in Files(folder).Take(MostPacks))
+        {
+            if (ReadFile(file) is not { } source || Read(modules, source).Pack is not { } pack) continue;
+
+            found.Add(new PackFile(pack.Id, pack.Version, [.. pack.Modules.Select(def => (def.TypeId, def.Name))], file));
+        }
+
+        return found;
+    }
+
+    /// <summary>Deletes every file in <paramref name="folder"/> that holds the pack <paramref name="id"/>.</summary>
+    /// <returns>What was removed, or why nothing was.</returns>
+    public static (IReadOnlyList<PackFile> Removed, string? Problem) Remove(ModuleCatalog modules, string folder, string id)
+    {
+        var holding = Packs(modules, folder).Where(pack => pack.Id == id).ToList();
+
+        if (holding.Count == 0) return ([], $"no pack {id} is installed in {folder}.");
+
+        try
+        {
+            foreach (var pack in holding) File.Delete(pack.File);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ([], $"it could not be removed from the packs folder: {ex.Message}");
+        }
+
+        return (holding, null);
+    }
+
+    private static List<string> Files(string folder) => Directory.EnumerateFiles(folder, "*" + Extension)
+        .Where(file => !Path.GetFileName(file).StartsWith('.'))
+        .Order(StringComparer.Ordinal)
+        .ToList();
 
     /// <summary>The pack in <paramref name="text"/> read against <paramref name="modules"/>, the catalog without packs, or what is wrong with it.</summary>
     public static (PackRead? Pack, IReadOnlyList<string> Problems) Read(ModuleCatalog modules, string text)

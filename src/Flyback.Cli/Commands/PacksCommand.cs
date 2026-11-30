@@ -9,7 +9,7 @@ using PluginRegistry = Flyback.Cli.Plugins;
 
 namespace Flyback.Cli.Commands;
 
-/// <summary>Installing a module pack into the packs folder from a file or the preset site, and saying which are there (ADR-0243).</summary>
+/// <summary>Installing a module pack into the packs folder from a file or the preset site, saying which are there, and removing one (ADR-0243).</summary>
 internal static class PacksCommand
 {
     public static Command Build(PluginRegistry plugins, Option<bool> json)
@@ -85,9 +85,27 @@ internal static class PacksCommand
             result.InvocationConfiguration.Error,
             cancel)));
 
-        var packs = new Command("packs", "Install module packs, modules written in the text, from a file or the preset site, and say which are installed.")
+        var removing = new Argument<string>("pack") { Description = "The installed pack's id, as its header names it." };
+
+        var removeFolder = new Option<string>("--folder")
         {
-            install, list, search, get,
+            Description = "The packs folder to use instead of this machine's.",
+            DefaultValueFactory = _ => InstalledPacks.DefaultFolder,
+        };
+
+        var remove = new Command("remove", "Delete a pack from the packs folder.") { removing, removeFolder, json };
+
+        remove.SetAction(result => Remove(
+            plugins.Catalog.Plain,
+            result.GetRequiredValue(removing),
+            result.GetRequiredValue(removeFolder),
+            result.GetValue(json),
+            result.InvocationConfiguration.Output,
+            result.InvocationConfiguration.Error));
+
+        var packs = new Command("packs", "Install module packs, modules written in the text, from a file or the preset site, say which are installed, and remove them.")
+        {
+            install, list, search, get, remove,
         };
 
         // Out of the help while packs are dark, as the language guide leaves them out.
@@ -230,6 +248,32 @@ internal static class PacksCommand
                 ? $"Installed {installed.Id} {installed.Version} over {was}: {string.Join(", ", installed.Modules)}."
                 : $"Installed {installed.Id} {installed.Version}: {string.Join(", ", installed.Modules)}.");
             output.WriteLine($"  {installed.File}");
+        }
+
+        return Exit.Ok;
+    }
+
+    public static int Remove(Core.Graph.ModuleCatalog plain, string pack, string folder, bool json, TextWriter output, TextWriter error)
+    {
+        var (removed, problem) = InstalledPacks.Remove(plain, folder, pack);
+
+        if (problem is not null)
+        {
+            error.WriteLine($"{GlobalConstants.ApplicationName}: {pack}: {problem}");
+            return Exit.Failed;
+        }
+
+        if (json)
+        {
+            output.WriteLine(JsonSerializer.Serialize(new
+            {
+                id = pack,
+                removed = removed.Select(p => new { version = p.Version, file = p.File }),
+            }));
+        }
+        else
+        {
+            foreach (var p in removed) output.WriteLine($"Removed {p.Id} {p.Version}: {p.File}");
         }
 
         return Exit.Ok;
