@@ -1,0 +1,37 @@
+{{ define "main" -}}
+<div class="canvas">
+  <div class="wrap">
+    <header class="doc-head shelf-head">
+      <span class="eyebrow">Module packs</span>
+      <h1>Modules written in the text.</h1>
+      <p class="lede">Packs of modules Flyback users wrote in the patch text and shared. Open a <code>.fbks</code> in
+        Flyback, or find it in the plugins window's Packs tab: its modules join the module list at once.</p>
+      <div class="actions">
+        <a class="button primary" href="submit-pack.html">Submit a pack</a>
+        <a class="button" href="docs/language.html">The patch text</a>
+      </div>
+    </header>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="note">
+    <span class="tag">What a pack can do</span>
+    <p>A pack is patch text: its modules are built from Flyback's own, so it can do nothing a patch cannot, and
+      installs without the warning a plugin needs. What is listed here is what the pack's own text says.</p>
+  </div>
+
+  <div class="filters">
+    <input type="search" id="search" placeholder="Search pack ids and module names" aria-label="Search packs">
+  </div>
+
+  <div class="shelf plugins" id="shelf" aria-live="polite"></div>
+  <p class="empty" id="empty" hidden>No packs match. <a href="submit-pack.html">Submit one?</a></p>
+
+  <nav class="pager" id="pager" aria-label="Pages" hidden>
+    <button type="button" class="button small" id="previous">Newer</button>
+    <span id="where"></span>
+    <button type="button" class="button small" id="next">Older</button>
+  </nav>
+</main>
+{{- end }}

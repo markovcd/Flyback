@@ -1,0 +1,36 @@
+{{ define "main" -}}
+<div class="canvas">
+  <div class="wrap">
+    <header class="doc-head shelf-head">
+      <span class="eyebrow">Module packs</span>
+      <h1>Submit a module pack.</h1>
+      <p class="lede">Send the pack's <code>.fbks</code>: the text that opens with <code>pack &lt;id&gt; &lt;version&gt;</code>
+        and holds its <code>module</code> definitions. It is offered in Flyback once it has been checked and reviewed.</p>
+    </header>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="submit">
+    <div class="note">
+      <span class="tag">Said by the pack</span>
+      <p>The id, version and modules come from the pack's own text. Flyback reads it the way the editor does, and refuses
+        one with a mistake, saying the line. Each version is published by hand, so a pack's id stays with
+        whoever shared it first.</p>
+    </div>
+
+    <form id="submit">
+      <label>Module pack <span class="quiet">A .fbks file of plain text, up to 1 MB</span>
+        <input type="file" name="file" id="file" accept=".fbks" required>
+      </label>
+
+      <div>
+        <button type="submit" class="button primary" id="send">Submit</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </form>
+
+    <div id="received" hidden></div>
+  </div>
+</main>
+{{- end }}
