@@ -29,6 +29,7 @@ import {
 import { changePack, deletePack, getPack, listPacks, packFileOf, packShown, submitPack } from "./packs";
 import { FRAMEWORK, KEPT_FOR_GOOD, largeFile, putLargeFile } from "./large";
 import { readCached } from "./readCache";
+import { ITEM_PAGES, itemPage } from "./pages";
 import { giveRating, readRating } from "./ratings";
 import { dismissReport, listReports, report } from "./reports";
 
@@ -136,6 +137,8 @@ async function answer(request: Request, env: Env, ctx: ExecutionContext): Promis
   if (pathname === "/admin.html" && !admin)
     return new Response("Sign in through Cloudflare Access to reach the admin page.", { status: 401 });
 
+  if (Object.hasOwn(ITEM_PAGES, pathname)) return itemPage(request, env, url);
+
   return asset(request, env, url);
 }
 
@@ -185,11 +188,20 @@ async function asset(request: Request, env: Env, url: URL): Promise<Response> {
   return kept;
 }
 
+/** A machine the site is tried on, which serves plain HTTP; everywhere else plain HTTP is sent to HTTPS, so each page has one address. */
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
 /** What a browser that came over HTTPS is told to keep to, as the .NET site told it. */
 const HSTS = "max-age=2592000";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const plain = new URL(request.url);
+    if (plain.protocol === "http:" && !LOCAL.test(plain.hostname)) {
+      plain.protocol = "https:";
+      return Response.redirect(plain.toString(), 301);
+    }
+
     const response = await answer(request, env, ctx);
     if (new URL(request.url).protocol !== "https:") return response;
 

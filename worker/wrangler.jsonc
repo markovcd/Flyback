@@ -19,7 +19,7 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/media/*", "/admin.html", "/viewer/_framework/*.wasm", "/editor/_framework/*.wasm"]
+    "run_worker_first": ["/api/*", "/media/*", "/admin.html", "/preset.html", "/plugin.html", "/viewer/_framework/*.wasm", "/editor/_framework/*.wasm"]
   },
 
   "d1_databases": [
