@@ -31,6 +31,7 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     private PageServer? server;
     private Chromium? browser;
     private string? answer;
+    private (string Query, string Title)? editorAt;
 
     private BrowserPage Page => browser?.Page ?? throw new InvalidOperationException("No page is open in the browser.");
 
@@ -65,7 +66,12 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     private void OpenEditor(string query, string title)
     {
         Open($"editor/?{query}");
+        editorAt = (query, title);
+        UntilTitled(title);
+    }
 
+    private void UntilTitled(string title)
+    {
         var titled = $"document.title.startsWith({JsonSerializer.Serialize(title + " ")})";
         Page.Until($"{titled} || /not open/i.test(flyback.state().said)", $"the web editor did not open {title}", Opening);
         ((bool?)Page.Evaluate(titled)).ShouldBe(true, (string?)Page.Evaluate("flyback.state().said"));
@@ -218,6 +224,22 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
 
         answer = (string?)Page.Evaluate($"flyback.apply({JsonSerializer.Serialize(text.Replace(from, to))})");
     }
+
+    [Given("the browser keeps the module pack {string}:")]
+    public void GivenTheBrowserKeepsAPack(string id, string text) =>
+        Page.Evaluate($"localStorage.setItem('flyback.editor.packs', {JsonSerializer.Serialize(JsonSerializer.Serialize(new Dictionary<string, string> { [id + ".fbks"] = text }))})");
+
+    [When("the web editor is opened again")]
+    public void WhenTheEditorIsOpenedAgain()
+    {
+        var (query, title) = editorAt ?? throw new InvalidOperationException("The web editor was never opened.");
+
+        Page.Go(new Uri(server!.Root, $"editor/?{query}"));
+        UntilTitled(title);
+    }
+
+    [When("a script applies the web editor's text:")]
+    public void WhenAScriptAppliesText(string text) => answer = (string?)Page.Evaluate($"flyback.apply({JsonSerializer.Serialize(text)})");
 
     [Then("the web editor tells the script nothing is wrong")]
     public void ThenNothingIsWrong() => answer.ShouldBeNull();

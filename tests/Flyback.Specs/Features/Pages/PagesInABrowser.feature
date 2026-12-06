@@ -62,3 +62,22 @@ Feature: The web viewer and the web editor work in a browser
     Given the web editor is open in a browser on the preset "Sidebands"
     Then the page lets the phone's keyboard shrink it
     And the field the editor types through is big enough that an iPhone does not zoom in on it
+
+  Scenario: A module pack the browser keeps is in the web editor's module list at the next visit
+    Given a 220 Hz sine is playing
+    And the web editor is open in a browser on the patch
+    And the browser keeps the module pack "ada.echoes":
+      """
+      pack ada.echoes 1.0.0
+
+      /// A steady level, halved.
+      module half(level = 0.8) = level * 0.5
+      """
+    When the web editor is opened again
+    And a script applies the web editor's text:
+      """
+      ada.echoes.half() |> out.left
+      out.volume = 1
+      """
+    Then the web editor tells the script nothing is wrong
+    And the web editor's text has "ada.echoes.half"

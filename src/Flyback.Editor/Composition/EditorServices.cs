@@ -88,6 +88,7 @@ internal static class EditorServices
         services.AddSingleton<IIlCompilerSetup>(setup.Launch);
         services.AddSingleton(setup.Usage);
         services.AddSingleton(setup.Plugins);
+        services.AddSingleton<Packs.BrowserPacks>();
         services.AddSingleton<Packs.PackShelf>();
         services.AddSingleton(setup.Assistants);
 
@@ -231,6 +232,7 @@ internal static class EditorServices
         services.AddSingleton<PatchLevels>();
         services.AddPart<PackOffer>();
         services.AddPart<PluginInstalls>();
+        services.AddPart<PackWindow>();
         services.AddPart<SoundFailureReport>();
         services.AddPart<PresetAudition>();
         services.AddPart<PresetSlot>();

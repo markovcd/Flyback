@@ -13,18 +13,15 @@ internal static class PluginTabs
     /// <param name="site">The site's packs, or null where there is no preset site.</param>
     public static TabControl Of(Control plugins, InstalledPackSection installed, PackSiteSection? site)
     {
-        var packs = new StackPanel { Name = "packsPage", Width = 640, Margin = new Thickness(16, 0, 16, 16), Spacing = 6, Children = { installed.View } };
+        var packs = PackPage.Of(installed, site);
         var packTab = new TabItem { Name = "packsTab", Header = "Packs", Content = packs };
 
         void Show() => packTab.IsVisible = installed.Any || site?.Shares == true;
 
         if (site is not null)
         {
-            packs.Children.Add(site.View);
             site.Shared += Show;
-            site.Installed += installed.Reread;
             site.Installed += Show;
-            installed.Removed += site.Reoffer;
         }
 
         Show();

@@ -10,7 +10,7 @@ namespace Flyback.Editor.Packs;
 /// anything needs the modules, it reads the folder again when a pack file was added, removed
 /// or written since it last looked (ADR-0243).
 /// </summary>
-internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, ReportLine report)
+internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, ReportLine report, BrowserPacks browser)
 {
     private string seen = InstalledPacks.Stamp(folders.PackFolder);
 
@@ -37,6 +37,7 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
         }
 
         plugins.Take(modules);
+        Changed?.Invoke();
 
         if (problems is [var first, ..])
             report.Say($"A pack in the packs folder has a problem: {first}", string.Join('\n', problems));
@@ -66,14 +67,20 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
 
         Refresh();
 
+        var kept = browser.Keep(folder);
         var names = string.Join(", ", installed.Modules.Select(id => plugins.Modules.Get(id)?.Name ?? id));
 
-        report.Say(installed.Replaced is { } was && was != installed.Version
+        var said = installed.Replaced is { } was && was != installed.Version
             ? $"Updated pack {installed.Id} from {was} to {installed.Version}: {names}."
-            : $"Installed pack {installed.Id} {installed.Version}: {names}. Its modules are in the module list.");
+            : $"Installed pack {installed.Id} {installed.Version}: {names}. Its modules are in the module list.";
+
+        report.Say(kept ? said : said + NotKept);
 
         return installed;
     }
+
+    /// <summary>Raised once the packs folder has been read again, with a pack added, written or removed.</summary>
+    public event Action? Changed;
 
     /// <summary>Whether this editor installs packs at all: it has a folder to keep them in.</summary>
     public bool Installs => folders.PackFolder is not null;
@@ -100,8 +107,13 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
 
         Refresh();
 
-        return Said($"Removed pack {id} {removed[0].Version}. Its modules stay in the module list until Flyback starts again.");
+        var kept = browser.Keep(folder);
+
+        return Said($"Removed pack {id} {removed[0].Version}. Its modules stay in the module list until Flyback starts again."
+            + (kept ? "" : NotKept));
     }
+
+    private const string NotKept = " This browser would not keep the change, so it lasts only until the page closes.";
 
     private string Said(string text)
     {

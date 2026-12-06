@@ -155,6 +155,8 @@ internal sealed class Toolbar
 
     public Button Plugins { get; } = ToolbarButtons.Drawn("plugins", Glyphs.Plug(), "Find, install and update plugins.", "PLUGINS");
 
+    public Button Packs { get; } = ToolbarButtons.Drawn("packs", Glyphs.Plug(), "Find, install and remove module packs.", "PACKS");
+
     public Button About { get; } = ToolbarButtons.Drawn("about", Glyphs.About(), "What this is, who wrote it, and what it may be done with.", "ABOUT");
 
     /// <summary>The Flyback mark, first on the bar, back to the site's front page. Only where the host has one.</summary>
@@ -169,7 +171,7 @@ internal sealed class Toolbar
     /// <param name="recording">Whether a take is running, which no other patch may be opened under.</param>
     /// <param name="host">Whether the editor is in a page, whose bar has none of what a page cannot do.</param>
     /// <param name="settings">Whether the buttons are labeled.</param>
-    public Toolbar(Document document, PresetSlot presets, Assistants assistants, Reactions reactions, IDialog dialog, RecordingState recording, EditorHost host, CanvasSection settings)
+    public Toolbar(Document document, PresetSlot presets, Assistants assistants, Reactions reactions, IDialog dialog, RecordingState recording, EditorHost host, CanvasSection settings, Flyback.Editor.Packs.PackShelf packs)
     {
         this.document = document;
         this.recording = recording;
@@ -197,6 +199,7 @@ internal sealed class Toolbar
         Measure.Click += (_, _) => reactions.Raise(new MeasureAsked());
         Settings.Click += (_, _) => reactions.Raise(new SettingsAsked());
         Plugins.Click += (_, _) => reactions.Raise(new PluginsAsked());
+        Packs.Click += (_, _) => reactions.Raise(new PacksAsked());
         About.Click += async (_, _) => await Controls.About.Show(dialog);
         Home.Click += (_, _) => host.Home?.Invoke();
 
@@ -277,7 +280,26 @@ internal sealed class Toolbar
 
         program.Children.Add(Settings);
 
+        Action? showPacks = null;
+
         if (host.InstallsPlugins) program.Children.Add(Plugins);
+
+        // Where plugins are not installed, packs have a window of their own, shown once one is installed.
+        else if (packs.Installs)
+        {
+            void ShowPacks()
+            {
+                var wanted = packs.Installed().Count > 0;
+
+                if (wanted == program.Children.Contains(Packs)) return;
+                if (wanted) program.Children.Insert(program.Children.IndexOf(Settings) + 1, Packs);
+                else program.Children.Remove(Packs);
+            }
+
+            ShowPacks();
+            showPacks = ShowPacks;
+        }
+
         if (host.ShowsAbout) program.Children.Add(About);
 
         // Left to right, rather than the program group docked to the far edge —
@@ -300,6 +322,7 @@ internal sealed class Toolbar
             [
                 (About, "About"),
                 (Plugins, "Plugins"),
+                (Packs, "Packs"),
                 (Settings, "Settings"),
                 (Swap, "Swap the preview and the canvas"),
                 (Assistant, "Assistant"),
@@ -333,11 +356,20 @@ internal sealed class Toolbar
 
         View.SizeChanged += (_, e) => Overflow.Fit(e.NewSize.Width);
 
+        if (showPacks is not null)
+        {
+            packs.Changed += () =>
+            {
+                showPacks();
+                Overflow.Fit(View.Bounds.Width);
+            };
+        }
+
         // Every button with a legend under its symbol.
         ContentControl[] labeled =
         [
             presets.Button, Viewer, Open, Save, Add, Frame, SelectAll, Paste, Undo, Redo, Tidy,
-            Assistant, Code, Knobs, Keys, Swap, Side, Transport, Measure, Record, Settings, Plugins, About,
+            Assistant, Code, Knobs, Keys, Swap, Side, Transport, Measure, Record, Settings, Plugins, Packs, About,
         ];
 
         Overflow.Legends = shown =>

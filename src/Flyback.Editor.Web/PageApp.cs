@@ -4,6 +4,7 @@ using Flyback.Editor.Bars;
 using Flyback.Editor.Composition;
 using Flyback.Editor.Controls;
 using Flyback.Editor.Gallery;
+using Flyback.Editor.Packs;
 using Flyback.Editor.Settings;
 using Flyback.Editor.Shell;
 using Flyback.Plugins.Audio;
@@ -20,6 +21,9 @@ namespace Flyback.Editor.Web;
 /// </summary>
 internal sealed class PageApp : Application
 {
+    /// <summary>The page's packs folder, in memory; <see cref="BrowserPacks"/> keeps what it holds.</summary>
+    private const string PackFolder = "/packs";
+
     public override void Initialize() => EditorTheme.Apply(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -27,9 +31,11 @@ internal sealed class PageApp : Application
         if (ApplicationLifetime is not ISingleViewApplicationLifetime page)
             throw new NotSupportedException("The web editor runs in a page.");
 
-        var plugins = PluginHost.LoadLinked(typeof(PageApp).Assembly).Install();
+        BrowserPacks.Restore(new PageStore(), PackFolder);
 
-        var provider = EditorServices.Provider(new EditorSetup { Plugins = plugins, Host = new() { Place = EditorPlace.Page, PresetSite = PageSite.Root, Home = PageSite.Home, WholeScreen = PageScreen.Take, PictureBehind = PageScreen.PictureBehind, ScrollPans = PagePlatform.OnMac(), ScrollIsMouse = PagePlatform.ScrollIsMouse } }, services =>
+        var plugins = PluginHost.LoadLinked(typeof(PageApp).Assembly).WithPacks(PackFolder).Install();
+
+        var provider = EditorServices.Provider(new EditorSetup { Plugins = plugins, Folders = new() { PackFolder = PackFolder }, Host = new() { Place = EditorPlace.Page, PresetSite = PageSite.Root, Home = PageSite.Home, WholeScreen = PageScreen.Take, PictureBehind = PageScreen.PictureBehind, ScrollPans = PagePlatform.OnMac(), ScrollIsMouse = PagePlatform.ScrollIsMouse } }, services =>
         {
             services.AddSingleton<Func<IGpuPreview>>(sp => () => new CanvasPreview(
                 sp.GetRequiredService<IDialog>(),
