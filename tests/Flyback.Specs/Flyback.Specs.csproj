@@ -56,13 +56,16 @@
   <!--
     Built first and never loaded: the web viewer runs in a browser, or under Node,
     which is where its scenarios run it from the folder named here. Built in All plugins,
-    as the specs install the site's plugins too and play their presets in it.
+    as the specs install the site's plugins too and play their presets in it. What it
+    references is built in All plugins too: a solution build would otherwise hand it
+    Release or Debug builds, and its boot list would not match the files it serves.
   -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flyback.Viewer.Web\Flyback.Viewer.Web.csproj"
                       ReferenceOutputAssembly="false"
                       SkipGetTargetFrameworkProperties="true"
-                      AdditionalProperties="Configuration=All plugins" />
+                      AdditionalProperties="Configuration=All plugins;ShouldUnsetParentConfigurationAndPlatform=false"
+                      GlobalPropertiesToRemove="CurrentSolutionConfigurationContents" />
     <AssemblyMetadata Include="WebViewer" Value="$(MSBuildThisFileDirectory)..\..\src\Flyback.Viewer.Web\bin\All plugins\net11.0" />
   </ItemGroup>
 
