@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Flyback.Editor.Bars;
 using Flyback.Editor.Composition;
 using Flyback.Editor.Controls;
@@ -63,6 +65,13 @@ internal sealed class PageApp : Application
 
         var view = provider.View();
         view.StartWhenShown();
+
+        // Avalonia reads a dropped file through its storage script, which it only starts
+        // loading on the first drop and does not wait for: loaded here, a drop cannot outrun it.
+        view.Loaded += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(view) is { } top) await top.StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Documents);
+        };
 
         page.MainView = view;
         PageExports.Provider = provider;

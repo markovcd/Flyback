@@ -32,6 +32,7 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     private Chromium? browser;
     private string? answer;
     private (string Query, string Title)? editorAt;
+    private DirectoryInfo? dropped;
 
     private BrowserPage Page => browser?.Page ?? throw new InvalidOperationException("No page is open in the browser.");
 
@@ -229,6 +230,32 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     public void GivenTheBrowserKeepsAPack(string id, string text) =>
         Page.Evaluate($"localStorage.setItem('flyback.editor.packs', {JsonSerializer.Serialize(JsonSerializer.Serialize(new Dictionary<string, string> { [id + ".fbks"] = text }))})");
 
+    /// <summary>A file dragged in from the desktop: the browser's own drag, which a script's events are not.</summary>
+    [When("the module pack {string} is dropped on the web editor:")]
+    public void WhenAPackIsDropped(string id, string text)
+    {
+        dropped ??= Directory.CreateTempSubdirectory("flyback-drop-");
+        var file = Path.Combine(dropped.FullName, id + ".fbks");
+        File.WriteAllText(file, text);
+
+        var (x, y) = ((double)Page.Evaluate("innerWidth / 2")!, (double)Page.Evaluate("innerHeight / 2")!);
+        var data = new JsonObject { ["items"] = new JsonArray(), ["files"] = new JsonArray(file), ["dragOperationsMask"] = 1 };
+
+        // Over a slow network, as the site is reached from far away: whatever the page has yet to fetch arrives after the drop.
+        Page.Send("Network.enable");
+        Page.Send("Network.emulateNetworkConditions", new JsonObject { ["offline"] = false, ["latency"] = 3000, ["downloadThroughput"] = -1, ["uploadThroughput"] = -1 });
+
+        foreach (var type in new[] { "dragEnter", "dragOver", "drop" })
+            Page.Send("Input.dispatchDragEvent", new JsonObject { ["type"] = type, ["x"] = x, ["y"] = y, ["data"] = data.DeepClone() });
+
+        Page.Send("Network.emulateNetworkConditions", new JsonObject { ["offline"] = false, ["latency"] = 0, ["downloadThroughput"] = -1, ["uploadThroughput"] = -1 });
+
+        Page.Until("/pack/i.test(flyback.state().said)", "the web editor said nothing about the pack", Answering);
+    }
+
+    [Then("the web editor says {string}")]
+    public void ThenTheEditorSays(string text) => ((string?)Page.Evaluate("flyback.state().said")).ShouldNotBeNull().ShouldContain(text);
+
     [When("the web editor is opened again")]
     public void WhenTheEditorIsOpenedAgain()
     {
@@ -273,5 +300,6 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     {
         browser?.Dispose();
         server?.Dispose();
+        dropped?.Delete(recursive: true);
     }
 }
