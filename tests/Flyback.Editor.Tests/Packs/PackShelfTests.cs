@@ -146,23 +146,39 @@ public sealed class PackShelfTests : EditorTest
     }
 
     [AvaloniaFact]
-    public void Removing_a_pack_deletes_its_file_and_keeps_its_modules_for_this_run()
+    public void Removing_a_pack_deletes_its_file_and_takes_its_modules_out_of_the_module_list()
     {
         var window = Window();
         var shelf = Service<PackShelf>(window);
 
         shelf.Install(Echoes).ShouldNotBeNull();
 
-        shelf.Remove("ada.echoes").ShouldBe("Removed pack ada.echoes 1.0.0. Its modules stay in the module list until Flyback starts again.");
+        shelf.Remove("ada.echoes", Editor(window).History.Patch).ShouldBe("Removed pack ada.echoes 1.0.0. Its modules are out of the module list.");
 
         folder.GetFiles().ShouldBeEmpty();
         shelf.Versions().ShouldBeEmpty();
-        Service<PluginCatalog>(window).Modules.Get("ada.echoes.wobble").ShouldNotBeNull("an open patch may use it");
+        Service<PluginCatalog>(window).Modules.Get("ada.echoes.wobble").ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void Removing_a_pack_the_open_patch_uses_keeps_its_modules_for_it()
+    {
+        var window = Window();
+        var shelf = Service<PackShelf>(window);
+
+        shelf.Install(Echoes).ShouldNotBeNull();
+        var modules = Service<PluginCatalog>(window).Modules;
+        Editor(window).History.Open(Flyback.Engine.Language.PatchLanguage.Build("ada.echoes.wobble() |> out.left", modules).Patch);
+
+        shelf.Remove("ada.echoes", Editor(window).History.Patch).ShouldBe("Removed pack ada.echoes 1.0.0. The open patch uses it, so its modules stay until Flyback starts again.");
+
+        folder.GetFiles().ShouldBeEmpty();
+        Service<PluginCatalog>(window).Modules.Get("ada.echoes.wobble").ShouldNotBeNull();
     }
 
     [AvaloniaFact]
     public void Removing_a_pack_that_is_not_installed_says_so()
     {
-        Service<PackShelf>(Window()).Remove("ada.echoes").ShouldStartWith("Pack not removed: no pack ada.echoes is installed");
+        Service<PackShelf>(Window()).Remove("ada.echoes", new Patch()).ShouldStartWith("Pack not removed: no pack ada.echoes is installed");
     }
 }

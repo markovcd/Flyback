@@ -91,8 +91,11 @@ internal static class InfoCommand
 
         var groups = byGroup ? Groups(patch, picture, sound, samples, pictures) : null;
 
+        var used = PatchBundle.Packs(patch);
+        var packs = used.Select(pack => $"{pack.Id} {pack.Version}").ToArray();
         var requires = (patch.Requires ?? [])
             .Select(r => r.Id)
+            .Where(id => used.All(pack => pack.Id != id))
             .DefaultIfEmpty(NodeCatalog.BuiltInProvider.Id)
             .ToArray();
 
@@ -106,6 +109,7 @@ internal static class InfoCommand
                     modules = patch.Nodes.Count,
                     wires = patch.Connections.Count,
                     requires,
+                    packs,
                     length = new { seconds = patch.Lasts, set = patch.Length is not null },
                     wired = new { picture = reaches.Picture, sound = reaches.Sound },
                     voices = new { most, modules = voices.Count },
@@ -122,6 +126,7 @@ internal static class InfoCommand
         Line("modules", patch.Nodes.Count.ToString(CultureInfo.InvariantCulture));
         Line("wires", patch.Connections.Count.ToString(CultureInfo.InvariantCulture));
         Line("requires", string.Join(", ", requires));
+        if (packs.Length > 0) Line("packs", string.Join(", ", packs));
         Line("length", Length(patch));
 
         if (voices.Count > 0)

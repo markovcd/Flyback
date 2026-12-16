@@ -32,9 +32,14 @@ export interface PresetRow {
   media_rev: number;
   peaks: string | null;
   tag_list: string | null;
+  /** How many of the plugins it lacks are not module packs the site shares, which the pages fetch. */
+  unshared: number | null;
 }
 
-const COLUMNS = `p.*, (SELECT group_concat(t.tag, char(31)) FROM preset_tags t WHERE t.preset_id = p.id) AS tag_list`;
+const UNSHARED = `(SELECT count(*) FROM json_each(p.lacks, '$.plugins') j
+  WHERE NOT EXISTS (SELECT 1 FROM packs k WHERE k.status = 'checked' AND k.published = 1 AND k.pack = json_extract(j.value, '$.id'))) AS unshared`;
+
+const COLUMNS = `p.*, (SELECT group_concat(t.tag, char(31)) FROM preset_tags t WHERE t.preset_id = p.id) AS tag_list, ${UNSHARED}`;
 
 export function presetView(row: PresetRow, rating: Rating) {
   return {
@@ -51,10 +56,18 @@ export function presetView(row: PresetRow, rating: Rating) {
     file: `/api/v1/presets/${row.id}/file`,
     media: mediaOf(row),
     rating: { average: rating.average, count: rating.count },
-    lacks: row.lacks ? (JSON.parse(row.lacks) as unknown) : null,
+    lacks: lacking(row),
     status: row.status,
     reason: row.reason,
   };
+}
+
+/** What the pages lack to open it, or null where they open it: the only plugins it lacks are packs the site shares. */
+function lacking(row: PresetRow): unknown {
+  if (!row.lacks) return null;
+
+  const lacks = JSON.parse(row.lacks) as { plugins?: unknown[] };
+  return row.unshared === 0 && (lacks.plugins?.length ?? 0) > 0 ? null : lacks;
 }
 
 const PRESETS: Store<PresetRow> = {

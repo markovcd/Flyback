@@ -124,6 +124,27 @@ public static partial class WebExports
         return new Opened(bundle.Patch, files, files);
     }, width, height, part);
 
+    /// <summary>The bundle <see cref="Carry"/> made last, for <see cref="Carried"/>.</summary>
+    private static byte[] carried = [];
+
+    /// <summary>
+    /// Asks the preset site at <paramref name="site"/> for the packs a patch file uses and this
+    /// page lacks: true where it found some, and <see cref="Carried"/> is the file as a bundle carrying them.
+    /// </summary>
+    [JSExport]
+    public static async Task<bool> Carry(string name, byte[] bytes, string site)
+    {
+        carried = Uri.TryCreate(site, UriKind.Absolute, out var root)
+            ? await SitePackFetch.CarryingAsync(name, bytes, Plugins.Modules, root) ?? []
+            : [];
+
+        return carried.Length > 0;
+    }
+
+    /// <summary>The bundle <see cref="Carry"/> made last.</summary>
+    [JSExport]
+    public static byte[] Carried() => carried;
+
     /// <summary>A patch this page cannot build all of is not played in part, as the editor opens none of it.</summary>
     private static InvalidDataException Refused(PatchLoad load) =>
         new(load.TooNew ? load.Detail : $"Not opened. {load.Summary}");

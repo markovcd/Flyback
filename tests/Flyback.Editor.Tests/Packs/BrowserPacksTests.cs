@@ -75,7 +75,7 @@ public sealed class BrowserPacksTests : EditorTest
         var shelf = Service<PackShelf>(Page(browser));
         shelf.Install(Echoes);
 
-        shelf.Remove("ada.echoes");
+        shelf.Remove("ada.echoes", new Flyback.Core.Graph.Patch());
 
         browser.Kept[BrowserPacks.Section].ShouldBe("{}");
     }

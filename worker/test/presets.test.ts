@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admin, ask, askJson, form, PATCH, published, submit } from "./site";
+import { admin, ask, askJson, form, freshAddress, PATCH, published, submit } from "./site";
 
 const names = (page: { items: { name: string }[] }) => page.items.map((i) => i.name);
 
@@ -62,6 +62,25 @@ describe("a submitted preset", () => {
     const id = await published("Lantern", { lacks });
 
     expect((await askJson(`/api/v1/presets/${id}`)).lacks).toEqual(lacks);
+  });
+
+  it("lacks nothing where what it lacks is a module pack the site shares, which the pages fetch", async () => {
+    const lacks = { plugins: [{ id: "example.toys", name: "example.toys 1.0.0" }], modules: 1, said: "Needs the example.toys 1.0.0 plugin" };
+    const id = await published("Siren", { lacks });
+
+    expect((await askJson(`/api/v1/presets/${id}`)).lacks).toEqual(lacks);
+
+    const sent = await ask("/api/v1/packs", { method: "POST", body: form("toys.fbks", "pack example.toys 1.0.0\n"), from: freshAddress() });
+    const { id: pack } = await sent.json<{ id: string }>();
+    const checked = { accepted: true, pack: "example.toys", version: "1.0.0", modules: [{ id: "example.toys.siren", name: "Siren" }] };
+    expect((await admin(`/api/v1/admin/packs/${pack}/check`, "PUT", checked)).status).toBe(200);
+
+    expect((await askJson(`/api/v1/presets/${id}`)).lacks).toEqual(lacks);
+
+    await admin(`/api/v1/admin/packs/${pack}`, "PATCH", { published: true });
+
+    expect((await askJson(`/api/v1/presets/${id}`)).lacks).toBeNull();
+    expect((await askJson("/api/v1/presets")).items.find((p: { id: string }) => p.id === id).lacks).toBeNull();
   });
 
   it.each([

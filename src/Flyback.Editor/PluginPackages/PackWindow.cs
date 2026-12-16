@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Flyback.Editor.Canvas;
 using Flyback.Editor.Controls;
 using Flyback.Editor.Notices;
 using Flyback.Editor.Packs;
@@ -10,7 +11,7 @@ using Flyback.Ui.Controls;
 namespace Flyback.Editor.PluginPackages;
 
 /// <summary>The packs installed here and the ones the preset site shares, where plugins are not installed: in a page and on a phone.</summary>
-internal sealed class PackWindow(PackShelf packs, SiteAccess site, IDialog dialog) : IReactTo<PacksAsked>
+internal sealed class PackWindow(PackShelf packs, SiteAccess site, IDialog dialog, CanvasHistory canvas) : IReactTo<PacksAsked>
 {
     public Task On(PacksAsked notice) => ShowAsync();
 
@@ -24,7 +25,7 @@ internal sealed class PackWindow(PackShelf packs, SiteAccess site, IDialog dialo
             Margin = new Thickness(16, 8, 16, 2),
         };
 
-        var installed = new InstalledPackSection(packs.Installed, packs.Remove);
+        var installed = new InstalledPackSection(packs.Installed, id => packs.Remove(id, canvas.Patch));
 
         using var shared = site.Root is { } root
             ? new PackSiteSection(new PackSite(site.Http, root), packs.Versions, pack => InstallAsync(new PackSite(site.Http, root), pack), search)

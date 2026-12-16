@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
 using Flyback.Core.Graph;
+using Flyback.Editor.Canvas;
 using Flyback.Editor.Controls;
 using Flyback.Editor.Hubs;
 using Flyback.Editor.Notices;
@@ -32,6 +33,7 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
     private readonly Usage usage;
     private readonly Packs.PackShelf packs;
     private readonly PackOffer packOffer;
+    private readonly CanvasHistory canvas;
 
     /// <summary>
     /// The patch the plugins window was opened for, which a restart from inside it opens
@@ -57,9 +59,11 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
         Reactions reactions,
         Usage usage,
         Packs.PackShelf packs,
-        PackOffer packOffer)
+        PackOffer packOffer,
+        CanvasHistory canvas)
     {
         this.packs = packs;
+        this.canvas = canvas;
         this.packOffer = packOffer;
         this.reactions = reactions;
         this.usage = usage;
@@ -235,7 +239,7 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
             (plugin, downloaded) => InstallFromSiteAsync(pluginSite!, plugin, downloaded),
             plugin => ShowInstalledAsync(pluginSite, plugin), wanted, run);
 
-        var installedPacks = packs.Installs ? new InstalledPackSection(packs.Installed, packs.Remove) : null;
+        var installedPacks = packs.Installs ? new InstalledPackSection(packs.Installed, id => packs.Remove(id, canvas.Patch)) : null;
 
         using var packSection = installedPacks is not null && site.Root is { } root
             ? new PackSiteSection(new PackSite(site.Http, root), packs.Versions, pack => InstallPackAsync(new PackSite(site.Http, root), pack), hub.Search)

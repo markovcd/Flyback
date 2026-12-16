@@ -9,6 +9,7 @@ using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
+using Flyback.Engine.Packs;
 using PluginRegistry = Flyback.Cli.Plugins;
 
 namespace Flyback.Cli.Commands;
@@ -166,13 +167,13 @@ internal static class CheckCommand
         if (json)
         {
             output.WriteLine(JsonSerializer.Serialize(
-                new { patch = name, plugins = Loaded(), errors, warnings = complaints.Length - errors, issues = complaints },
+                new { patch = name, plugins = Loaded(NodeCatalog.Current), packs = Packed(NodeCatalog.Current), errors, warnings = complaints.Length - errors, issues = complaints },
                 Writing.Json));
         }
         else
         {
             Write(name, complaints, errors, output);
-            output.WriteLine(Loading());
+            output.WriteLine(Loading(NodeCatalog.Current));
         }
 
         // Warnings are things worth saying about a patch somebody meant, so only
@@ -195,7 +196,7 @@ internal static class CheckCommand
             var errors = complaints.Count(c => c.Severity == "error");
 
             output.WriteLine(JsonSerializer.Serialize(
-                new { patch = name, plugins = Loaded(), errors, warnings = complaints.Length - errors, issues = complaints },
+                new { patch = name, plugins = Loaded(NodeCatalog.Current), packs = Packed(NodeCatalog.Current), errors, warnings = complaints.Length - errors, issues = complaints },
                 Writing.Json));
         }
         else
@@ -204,21 +205,31 @@ internal static class CheckCommand
 
             foreach (var issue in issues) error.WriteLine($"    {name}:{issue}");
 
-            error.WriteLine(Loading());
+            error.WriteLine(Loading(NodeCatalog.Current));
         }
 
         return Exit.Problems;
     }
 
     /// <summary>The plugins this run had loaded, which decide what a module's short name means.</summary>
-    private static string[] Loaded() => [.. NodeCatalog.Current.Providers
+    internal static string[] Loaded(ModuleCatalog modules) => [.. modules.Providers
         .Where(p => p != NodeCatalog.BuiltInProvider)
         .Select(p => p.Id)
+        .Except(Packed(modules))
         .Order(StringComparer.Ordinal)];
 
-    private static string Loading() => Loaded() is [_, ..] ids
-        ? $"plugins: {string.Join(", ", ids)}."
-        : "plugins: none.";
+    /// <summary>The module packs this run had, installed or brought by a bundle.</summary>
+    internal static string[] Packed(ModuleCatalog modules) => [.. modules.All
+        .Select(PackModules.SourceOf)
+        .OfType<PackSource>()
+        .Select(pack => pack.Id)
+        .Distinct()
+        .Order(StringComparer.Ordinal)];
+
+    /// <summary>The plugins and packs a run had, as the check's last line says them.</summary>
+    internal static string Loading(ModuleCatalog modules) =>
+        (Loaded(modules) is [_, ..] ids ? $"plugins: {string.Join(", ", ids)}." : "plugins: none.")
+        + (Packed(modules) is [_, ..] packs ? $" packs: {string.Join(", ", packs)}." : "");
 
     private static Complaint Complained(LanguageIssue issue) =>
         new(issue.IsError ? "error" : "warning", null, issue.Message, issue.Line, issue.Column, issue.Code);

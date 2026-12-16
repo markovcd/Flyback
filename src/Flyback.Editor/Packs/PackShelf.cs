@@ -1,5 +1,6 @@
 using Flyback.Core.Graph;
 using Flyback.Editor.Shell;
+using Flyback.Engine.Graph;
 using Flyback.Engine.Packs;
 using Flyback.Plugins.Hosting;
 
@@ -19,7 +20,10 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
     /// Packs a bundle brought stay, as do packs whose file went, so an open patch keeps its modules.
     /// </summary>
     /// <returns>Whether the folder had changed.</returns>
-    public bool Refresh()
+    public bool Refresh() => Refresh(removed: null);
+
+    /// <param name="removed">A pack removed on purpose, which leaves the module list: kept only where the patch open uses it.</param>
+    private bool Refresh((string Id, bool InUse)? removed)
     {
         var now = InstalledPacks.Stamp(folders.PackFolder);
 
@@ -29,7 +33,7 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
 
         var (modules, problems) = InstalledPacks.Into(plugins.Plain, folder);
 
-        foreach (var kept in Packs(plugins.Modules).Where(pack => !modules.HasProvider(pack.Id)))
+        foreach (var kept in Packs(plugins.Modules).Where(pack => !modules.HasProvider(pack.Id) && (pack.Id != removed?.Id || removed.Value.InUse)))
         {
             var (added, issues) = PackModules.Into(modules, kept.Text);
 
@@ -93,11 +97,13 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
     public IReadOnlyList<PackFile> Installed() => InstalledPacks.Packs(plugins.Plain, folders.PackFolder);
 
     /// <summary>
-    /// Deletes the pack <paramref name="id"/> from the packs folder, saying what it did or why not.
-    /// Its modules stay in the module list until Flyback starts again, so an open patch keeps them.
+    /// Deletes the pack <paramref name="id"/> from the packs folder and takes its modules out of the
+    /// module list, saying what it did or why not. Where <paramref name="open"/> uses it, its modules stay for that patch.
     /// </summary>
+    /// <param name="id"></param>
+    /// <param name="open">The patch open in the editor.</param>
     /// <returns>What became of it, for the row that asked.</returns>
-    public string Remove(string id)
+    public string Remove(string id, Patch open)
     {
         if (folders.PackFolder is not { } folder) return Said("Pack not removed: this editor has no packs folder.");
 
@@ -105,12 +111,16 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
 
         if (problem is not null) return Said($"Pack not removed: {problem}");
 
-        Refresh();
+        var inUse = PatchBundle.Packs(open, plugins.Modules).Any(pack => pack.Id == id);
+
+        Refresh((id, inUse));
 
         var kept = browser.Keep(folder);
+        var said = inUse
+            ? $"Removed pack {id} {removed[0].Version}. The open patch uses it, so its modules stay until Flyback starts again."
+            : $"Removed pack {id} {removed[0].Version}. Its modules are out of the module list.";
 
-        return Said($"Removed pack {id} {removed[0].Version}. Its modules stay in the module list until Flyback starts again."
-            + (kept ? "" : NotKept));
+        return Said(said + (kept ? "" : NotKept));
     }
 
     private const string NotKept = " This browser would not keep the change, so it lasts only until the page closes.";

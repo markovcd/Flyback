@@ -34,6 +34,9 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     private (string Query, string Title)? editorAt;
     private DirectoryInfo? dropped;
 
+    /// <summary>The built-in modules with the pack the preset site shares.</summary>
+    private Flyback.Core.Graph.ModuleCatalog? sitePacks;
+
     private BrowserPage Page => browser?.Page ?? throw new InvalidOperationException("No page is open in the browser.");
 
     [Given("the web viewer is open in a browser on the preset {string}")]
@@ -44,6 +47,49 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
 
     [Given("the web viewer is open in a browser on the patch")]
     public void GivenTheViewerOnThePatch() => OpenViewer(OfferPatch());
+
+    [Given("the preset site shares the module pack {string}:")]
+    public void GivenTheSiteSharesAPack(string id, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var (modules, issues) = Flyback.Engine.Packs.PackModules.Into(Flyback.Core.Graph.NodeCatalog.BuiltIn, text);
+        issues.ShouldBeEmpty();
+
+        var listing = new JsonObject
+        {
+            ["items"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "v1",
+                ["pack"] = id,
+                ["version"] = text.Split('\n', 2)[0].Split(' ')[2],
+                ["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)),
+                ["file"] = "/api/v1/packs/v1/file",
+                ["modules"] = new JsonArray([.. modules.All
+                    .Where(def => def.TypeId.StartsWith(id + ".", StringComparison.Ordinal))
+                    .Select(def => (JsonNode)new JsonObject { ["id"] = def.TypeId, ["name"] = def.Name })]),
+            }),
+            ["total"] = 1,
+            ["page"] = 1,
+            ["pageSize"] = 24,
+        };
+
+        server ??= new PageServer();
+        server.Answer("/api/v1/packs", "packs.json", Encoding.UTF8.GetBytes(listing.ToJsonString()));
+        server.Answer("/api/v1/packs/v1/file", "pack.fbks", bytes);
+        sitePacks = modules;
+    }
+
+    [Given("the web viewer is open in a browser on a patch file using it:")]
+    public void GivenTheViewerOnAPatchUsingIt(string text)
+    {
+        var load = Flyback.Engine.Language.PatchLanguage.Build(text, sitePacks ?? throw new InvalidOperationException("No pack is shared."));
+        load.Issues.ShouldBeEmpty(load.Report);
+
+        server ??= new PageServer();
+        var file = server.Offer("patch.fbk", Encoding.UTF8.GetBytes(PatchIO.ToJson(load.Patch, sitePacks)));
+
+        OpenViewer($"file={Uri.EscapeDataString(file.AbsolutePath)}&name=patch.fbk");
+    }
 
     [Given("the web editor is open in a browser on the preset {string}")]
     public void GivenTheEditorOnAPreset(string preset) => OpenEditor($"preset={Uri.EscapeDataString(preset)}", preset);
@@ -229,6 +275,20 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
     [Given("the browser keeps the module pack {string}:")]
     public void GivenTheBrowserKeepsAPack(string id, string text) =>
         Page.Evaluate($"localStorage.setItem('flyback.editor.packs', {JsonSerializer.Serialize(JsonSerializer.Serialize(new Dictionary<string, string> { [id + ".fbks"] = text }))})");
+
+    /// <summary>Local storage filled to its quota, a few megabytes, as many packs would fill it.</summary>
+    [Given("the browser's local storage is full")]
+    public void GivenLocalStorageIsFull() => Page.Evaluate("""
+        (() => {
+          let key = 0;
+          for (let size = 256 * 1024; size >= 1; size = Math.floor(size / 2)) {
+            const chunk = 'x'.repeat(size);
+            for (;;) {
+              try { localStorage.setItem(`filler.${key++}`, chunk); } catch { break; }
+            }
+          }
+        })()
+        """);
 
     /// <summary>A file dragged in from the desktop: the browser's own drag, which a script's events are not.</summary>
     [When("the module pack {string} is dropped on the web editor:")]

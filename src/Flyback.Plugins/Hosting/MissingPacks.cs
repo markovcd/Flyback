@@ -1,8 +1,7 @@
 using System.Text.Json;
 using Flyback.Engine.Graph;
-using Flyback.Plugins.Hosting;
 
-namespace Flyback.Editor.PluginPackages;
+namespace Flyback.Plugins.Hosting;
 
 /// <summary>The module packs a patch's modules come from and this Flyback does not have, looked for on the preset site.</summary>
 internal static class MissingPacks

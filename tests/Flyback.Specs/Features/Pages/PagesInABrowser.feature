@@ -101,6 +101,42 @@ Feature: The web viewer and the web editor work in a browser
       """
     Then the web editor tells the script nothing is wrong
 
+  Scenario: A module pack is kept for the next visit with local storage full
+    Given a 220 Hz sine is playing
+    And the web editor is open in a browser on the patch
+    And the browser's local storage is full
+    When the module pack "ada.echoes" is dropped on the web editor:
+      """
+      pack ada.echoes 1.0.0
+
+      /// A steady level, halved.
+      module half(level = 0.8) = level * 0.5
+      """
+    Then the web editor says "Installed pack ada.echoes 1.0.0: Half. Its modules are in the module list."
+    When the web editor is opened again
+    And a script applies the web editor's text:
+      """
+      ada.echoes.half() |> out.left
+      out.volume = 1
+      """
+    Then the web editor tells the script nothing is wrong
+
+  Scenario: The web viewer plays a patch using a module pack the preset site shares
+    Given the preset site shares the module pack "ada.toys":
+      """
+      pack ada.toys 1.0.0
+
+      /// A tone that slides between two pitches.
+      module siren(low = 300, high = 600, rate = 0.5) = sine(freq: low + (high - low) * (sine(freq: rate) * 0.5 + 0.5))
+      """
+    And the web viewer is open in a browser on a patch file using it:
+      """
+      ada.toys.siren(low: 220, high: 440, rate: 0.3) |> out.left
+      out.volume = 0.5
+      """
+    When the web viewer's picture is tapped
+    Then the web viewer plays, its sound heard
+
   Scenario: A module pack's module is heard in the web editor
     Given a 220 Hz sine is playing
     And the web editor is open in a browser on the patch

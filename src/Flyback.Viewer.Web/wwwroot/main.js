@@ -816,8 +816,16 @@ async function openPreset(preset) {
   await open({ picture: (w, h) => flyback.OpenFile(file, bytes, w, h, 'picture'), sound: { file, bytes } }, preset);
 }
 
-async function openBytes(file, bytes) {
-  return open({ picture: (w, h) => flyback.OpenFile(file, bytes, w, h, 'picture'), sound: { file, bytes } }, file);
+async function openBytes(name, given) {
+  let [file, bytes] = [name, given];
+
+  // A patch may use packs shared on the preset site, which come along as a bundle carries them.
+  if (await flyback.Carry(name, given, new URL('/', location.href).href)) {
+    file = `${name.replace(/\.[^./]*$/, '')}.fbkb`;
+    bytes = flyback.Carried();
+  }
+
+  return open({ picture: (w, h) => flyback.OpenFile(file, bytes, w, h, 'picture'), sound: { file, bytes } }, name);
 }
 
 async function openUrl(url, name) {

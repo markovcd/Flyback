@@ -52,6 +52,43 @@ function downloaded(done, total) {
   }
 }
 
+// Sections too big for local storage's few megabytes live in IndexedDB, read in before the runtime starts.
+const LARGE_SECTIONS = ['packs'];
+const large = await openLarge();
+
+async function openLarge() {
+  const kept = new Map();
+
+  try {
+    const db = await new Promise((resolve, reject) => {
+      const opening = indexedDB.open('flyback.editor', 1);
+      opening.onupgradeneeded = () => opening.result.createObjectStore('sections');
+      opening.onsuccess = () => resolve(opening.result);
+      opening.onerror = () => reject(opening.error);
+    });
+    const store = db.transaction('sections').objectStore('sections');
+    const read = await Promise.all(LARGE_SECTIONS.map(section => new Promise(resolve => {
+      const asking = store.get(section);
+      asking.onsuccess = () => resolve(asking.result);
+      asking.onerror = () => resolve(undefined);
+    })));
+
+    LARGE_SECTIONS.forEach((section, at) => { if (typeof read[at] === 'string') kept.set(section, read[at]); });
+    return { db, kept };
+  } catch {
+    return { db: null, kept };
+  }
+}
+
+function writeLarge(section, json) {
+  try {
+    const putting = large.db.transaction('sections', 'readwrite');
+    putting.objectStore('sections').put(json, section);
+    putting.oncomplete = () => { try { localStorage.removeItem(`flyback.editor.${section}`); } catch { } };
+    large.kept.set(section, json);
+  } catch { }
+}
+
 const runtime = await dotnet
   .withModuleConfig({ onDownloadResourceProgress: downloaded })
   .create()
@@ -131,9 +168,11 @@ runtime.setModuleImports('page', {
   },
   // A browser that keeps nothing (a private window, storage blocked) forgets the settings rather than failing.
   readSetting: section => {
+    if (large.kept.has(section)) return large.kept.get(section);
     try { return localStorage.getItem(`flyback.editor.${section}`); } catch { return null; }
   },
   writeSetting: (section, json) => {
+    if (large.db && LARGE_SECTIONS.includes(section)) return writeLarge(section, json);
     try { localStorage.setItem(`flyback.editor.${section}`, json); } catch { }
   },
   stillsUrl: () => new URL('../stills/', location.href).href,

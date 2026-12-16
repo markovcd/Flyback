@@ -47,7 +47,7 @@ public sealed class PackWindowTests : EditorTest
         Settle(window);
         HasPacksButton(window).ShouldBeTrue();
 
-        shelf.Remove("ada.echoes");
+        shelf.Remove("ada.echoes", new Flyback.Core.Graph.Patch());
         Settle(window);
         HasPacksButton(window).ShouldBeFalse();
     }

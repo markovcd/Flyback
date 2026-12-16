@@ -67,6 +67,16 @@ public class CommandTests
     }
 
     [Fact]
+    public void A_check_names_the_packs_it_ran_with_apart_from_the_plugins()
+    {
+        var (modules, issues) = Flyback.Engine.Packs.PackModules.Into(NodeCatalog.BuiltIn, "pack ada.echoes 1.0.0\nmodule wobble(rate = 3) = sine(freq: rate)\n");
+        issues.ShouldBeEmpty();
+
+        CheckCommand.Loading(modules).ShouldBe("plugins: none. packs: ada.echoes.");
+        CheckCommand.Loading(NodeCatalog.BuiltIn).ShouldBe("plugins: none.");
+    }
+
+    [Fact]
     public void A_patch_with_nothing_wrong_with_it_says_so_and_succeeds()
     {
         var (code, output, _) = Run((o, e) => CheckCommand.Run(Preset("Plasma"), "plasma.fbk", false, o, e));
