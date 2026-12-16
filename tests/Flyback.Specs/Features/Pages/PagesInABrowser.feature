@@ -100,3 +100,24 @@ Feature: The web viewer and the web editor work in a browser
       out.volume = 1
       """
     Then the web editor tells the script nothing is wrong
+
+  Scenario: A module pack's module is heard in the web editor
+    Given a 220 Hz sine is playing
+    And the web editor is open in a browser on the patch
+    When the module pack "ada.toys" is dropped on the web editor:
+      """
+      pack ada.toys 1.0.0
+
+      /// A tone that slides between two pitches.
+      module siren(low = 300, high = 600, rate = 0.5) = sine(freq: low + (high - low) * (sine(freq: rate) * 0.5 + 0.5))
+      """
+    And a script applies the web editor's text:
+      """
+      ada.toys.siren(low: 220, high: 440, rate: 0.3) |> out.left
+      out.volume = 0.5
+      """
+    Then the web editor tells the script nothing is wrong
+    And the web editor's sound plays more operations than the text:
+      """
+      out.volume = 0.5
+      """

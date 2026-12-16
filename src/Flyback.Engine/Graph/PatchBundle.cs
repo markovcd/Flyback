@@ -182,15 +182,34 @@ public static class PatchBundle
 
         var conversation = zip.GetEntry(ConversationEntry) is { } kept ? Text(kept, ref left) : null;
 
-        var packs = new List<PackSource>();
-        var modules = against ?? NodeCatalog.Current;
+        var carried = new List<(string Path, string Text)>();
 
-        foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+        foreach (var entry in zip.Entries)
         {
-            if (!entry.FullName.StartsWith(PacksFolder, StringComparison.Ordinal)) continue;
-            if (!Flat(entry.FullName[PacksFolder.Length..])) continue;
+            if (entry.FullName.StartsWith(PacksFolder, StringComparison.Ordinal) && Flat(entry.FullName[PacksFolder.Length..]))
+                carried.Add((entry.FullName, Text(entry, ref left)));
+        }
 
-            var text = Text(entry, ref left);
+        var (modules, packs) = WithCarriedPacks(against ?? NodeCatalog.Current, carried);
+
+        var load = PatchIO.Read(json, modules);
+
+        return new LoadedBundle(load.Patch, files, conversation, load, packs, packs.Count > 0 ? modules : null);
+    }
+
+    /// <summary>
+    /// <paramref name="modules"/> with each pack in <paramref name="files"/> that sits flat under
+    /// <see cref="PacksFolder"/>, in path order, and which packs those were.
+    /// </summary>
+    public static (ModuleCatalog Modules, IReadOnlyList<PackSource> Packs) WithCarriedPacks(
+        ModuleCatalog modules, IEnumerable<(string Path, string Text)> files)
+    {
+        var packs = new List<PackSource>();
+
+        foreach (var (path, text) in files.OrderBy(file => file.Path, StringComparer.Ordinal))
+        {
+            if (!path.StartsWith(PacksFolder, StringComparison.Ordinal) || !Flat(path[PacksFolder.Length..])) continue;
+
             var (added, issues) = PackModules.Into(modules, text);
 
             // Where the pack is installed already, the installed one stands and this adds nothing.
@@ -201,9 +220,7 @@ public static class PatchBundle
             modules = added;
         }
 
-        var load = PatchIO.Read(json, modules);
-
-        return new LoadedBundle(load.Patch, files, conversation, load, packs, packs.Count > 0 ? modules : null);
+        return (modules, packs);
     }
 
     /// <summary>The packs the modules in <paramref name="patch"/> come from, once each, by id.</summary>

@@ -253,6 +253,40 @@ public sealed class BrowserSteps(PatchContext context, IUnitTestRuntimeProvider 
         Page.Until("/pack/i.test(flyback.state().said)", "the web editor said nothing about the pack", Answering);
     }
 
+    /// <summary>
+    /// The size of the program the worker plays, against that of <paramref name="text"/>, applied after it:
+    /// a module the worker cannot build plays as nothing, so a patch of it sizes as one without it.
+    /// </summary>
+    [Then("the web editor's sound plays more operations than the text:")]
+    public void ThenTheSoundPlaysMoreThan(string text)
+    {
+        var playing = SettledOperations();
+
+        Page.Evaluate($"flyback.apply({JsonSerializer.Serialize(text)})").ShouldBeNull();
+
+        playing.ShouldBeGreaterThan(SettledOperations());
+    }
+
+    /// <summary>How many operations the worker's program has once the last edit has reached it and it has said so twice alike.</summary>
+    private int SettledOperations()
+    {
+        var settling = TimeSpan.FromSeconds(1);
+        var deadline = DateTime.UtcNow + Answering;
+        int? last = null;
+
+        while (DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(settling);
+
+            var now = (int)Page.Evaluate("flyback.sound().soundOps")!;
+            if (now == last && now > 0) return now;
+
+            last = now;
+        }
+
+        throw new TimeoutException($"the web editor's sound did not settle within {Answering.TotalSeconds:0} s.");
+    }
+
     [Then("the web editor says {string}")]
     public void ThenTheEditorSays(string text) => ((string?)Page.Evaluate("flyback.state().said")).ShouldNotBeNull().ShouldContain(text);
 

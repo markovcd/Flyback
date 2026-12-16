@@ -30,6 +30,9 @@ public static partial class WebExports
 
     private static readonly PluginCatalog Plugins = Load();
 
+    /// <summary>The linked plugins' modules, before any pack an edit or a bundle brings.</summary>
+    private static readonly ModuleCatalog Linked = Plugins.Modules;
+
     private static readonly WebGl Gl = new();
 
     private static WebSound? sound;
@@ -161,8 +164,11 @@ public static partial class WebExports
     {
         try
         {
-            var load = PatchIO.Read(text, Plugins.Modules);
+            var (modules, _) = PatchBundle.WithCarriedPacks(Linked, Kept.Select(file => (file.Key, System.Text.Encoding.UTF8.GetString(file.Value))));
+            var load = PatchIO.Read(text, modules);
             if (load.TooNew) return load.Detail;
+
+            if (!ReferenceEquals(modules, Plugins.Modules)) Plugins.Take(modules);
 
             var next = new WebSound(new Opened(load.Patch, keptFiles, keptFiles), (float)aspect, sound);
             if (sound is null && oversample is { } asked) next.Oversample = asked;

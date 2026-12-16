@@ -4,6 +4,7 @@ using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
+using Flyback.Plugins.Hosting;
 using Flyback.Ui.Audio;
 
 namespace Flyback.Editor.Web;
@@ -17,8 +18,11 @@ namespace Flyback.Editor.Web;
 /// the knobs and the keys write into is this side's, and what changes in it is handed
 /// over once a frame. Nothing is recorded and no preset is auditioned in a page.
 /// </remarks>
-internal sealed partial class PageSound : UnplayedSound
+internal sealed partial class PageSound(PluginCatalog plugins) : UnplayedSound
 {
+    /// <summary>The text of each pack the worker was handed since it last forgot its files, by id.</summary>
+    private readonly Dictionary<string, string> packsHanded = new(StringComparer.Ordinal);
+
     private float aspect = 1f;
     private float gain = 1f;
 
@@ -97,8 +101,19 @@ internal sealed partial class PageSound : UnplayedSound
             handed = samples;
             JsForget();
 
+            packsHanded.Clear();
+
             if (samples is BundleFiles files)
                 foreach (var (path, bytes) in files.Bytes) JsKeep(path, bytes);
+        }
+
+        // The worker reads the patch against its own modules, so it is handed each pack the patch uses, as a bundle carries them.
+        foreach (var pack in PatchBundle.Packs(patch, plugins.Modules))
+        {
+            if (packsHanded.GetValueOrDefault(pack.Id) == pack.Text) continue;
+
+            packsHanded[pack.Id] = pack.Text;
+            JsKeep(PatchBundle.PacksFolder + pack.Id + InstalledPacks.Extension, System.Text.Encoding.UTF8.GetBytes(pack.Text));
         }
 
         JsEdit(PatchIO.ToJson(patch), aspect);
