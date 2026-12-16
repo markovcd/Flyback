@@ -126,11 +126,11 @@ public static class PatchBundle
         using (var writing = new StreamWriter(zip.CreateEntry(PatchEntry).Open()))
             writing.Write(PatchIO.ToJson(packed, catalog));
 
-        foreach (var pack in Packs(packed, catalog))
+        foreach (var (path, text) in PackFiles(packed, catalog))
         {
-            using var writing = new StreamWriter(zip.CreateEntry(PacksFolder + pack.Id + ".fbks").Open());
+            using var writing = new StreamWriter(zip.CreateEntry(path).Open());
 
-            writing.Write(pack.Text);
+            writing.Write(text);
         }
 
         if (conversation is not null)
@@ -222,6 +222,13 @@ public static class PatchBundle
 
         return (modules, packs);
     }
+
+    /// <summary>
+    /// The packs <paramref name="patch"/> uses, each at the path a bundle carries it under:
+    /// whatever reads the patch elsewhere is handed these, and reads them with <see cref="WithCarriedPacks"/>.
+    /// </summary>
+    public static IReadOnlyList<(string Path, string Text)> PackFiles(Patch patch, ModuleCatalog? against = null) =>
+        [.. Packs(patch, against).Select(pack => (PacksFolder + pack.Id + ".fbks", pack.Text))];
 
     /// <summary>The packs the modules in <paramref name="patch"/> come from, once each, by id.</summary>
     public static IReadOnlyList<PackSource> Packs(Patch patch, ModuleCatalog? against = null)

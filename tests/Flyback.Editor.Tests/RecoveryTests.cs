@@ -26,7 +26,7 @@ public class RecoveryTests : IDisposable
     }
 
     private static RecoveredWork Work(string name = "drift") =>
-        new(name, @"C:\patches", "{}", "osc -> out", null, new Dictionary<string, byte[]> { ["a.wav"] = [1, 2, 3] });
+        new(name, @"C:\patches", "{}", "osc -> out", null, new Dictionary<string, byte[]> { ["a.wav"] = [1, 2, 3] }, new Dictionary<string, string> { ["packs/ada.echoes.fbks"] = "pack ada.echoes 1.0.0" });
 
     [Fact]
     public void What_a_running_window_keeps_is_not_offered()
@@ -53,6 +53,7 @@ public class RecoveryTests : IDisposable
         work.Beside.ShouldBe(@"C:\patches");
         work.Source.ShouldBe("osc -> out");
         work.Files.ShouldNotBeNull()["a.wav"].ShouldBe([1, 2, 3]);
+        work.Packs.ShouldNotBeNull()["packs/ada.echoes.fbks"].ShouldBe("pack ada.echoes 1.0.0");
     }
 
     [Fact]
@@ -132,5 +133,18 @@ public class RecoveryTests : IDisposable
         File.WriteAllText(broken, "{ not json");
 
         Recovery.Read(broken).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_snapshot_kept_before_packs_were_kept_reads_with_none()
+    {
+        Directory.CreateDirectory(folder);
+        var older = Path.Combine(folder, "older.json");
+        File.WriteAllText(older, """{"name":"drift","beside":null,"patch":"{}","source":null,"conversation":null,"files":null}""");
+
+        var work = Recovery.Read(older).ShouldNotBeNull();
+
+        work.Patch.ShouldBe("{}");
+        work.Packs.ShouldBeNull();
     }
 }

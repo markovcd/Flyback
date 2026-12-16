@@ -35,7 +35,9 @@ public class RecoveryWindowTests : EditorTest
         GC.SuppressFinalize(this);
     }
 
-    private (MainWindow Window, WorkRecovery Recovery) Open(string? recoveryFolder = null)
+    private (MainWindow Window, WorkRecovery Recovery) Open(string? recoveryFolder = null) => Open(recoveryFolder, out _);
+
+    private (MainWindow Window, WorkRecovery Recovery) Open(string? recoveryFolder, out IServiceProvider services)
     {
         var provider = Container(new EditorSetup { Folders = new() { RecoveryFolder = recoveryFolder } });
         var window = Owned(provider.GetRequiredService<MainWindow>());
@@ -45,6 +47,8 @@ public class RecoveryWindowTests : EditorTest
         window.Show();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
+
+        services = provider;
 
         return (window, provider.GetRequiredService<WorkRecovery>());
     }
@@ -114,5 +118,27 @@ public class RecoveryWindowTests : EditorTest
         window.Close();
 
         Directory.EnumerateFiles(folder).ShouldBeEmpty("a window closed on purpose leaves nothing to offer");
+    }
+
+    /// <summary>Work on a patch whose pack came in a bundle comes back in a run that has not got the pack.</summary>
+    [AvaloniaFact]
+    public void Work_using_a_pack_from_a_bundle_comes_back_without_the_pack_installed()
+    {
+        var (modules, issues) = Flyback.Engine.Packs.PackModules.Into(NodeCatalog.BuiltIn, "pack ada.echoes 1.2.0\nmodule wobble(rate = 3) = sine(freq: rate)\n");
+        issues.ShouldBeEmpty();
+
+        var (crashed, _) = Open(null, out var before);
+        before.GetRequiredService<Flyback.Plugins.Hosting.PluginCatalog>().Take(modules);
+        All<NodeEditor>(crashed).Single().History.Open(PatchLanguage.Build("ada.echoes.wobble() |> out.left", modules).Patch);
+        All<NodeEditor>(crashed).Single().History.MarkUnsaved();
+        var work = before.GetRequiredService<UnsavedWork>().Work().ShouldNotBeNull();
+
+        var (window, recovery) = Open(null, out var after);
+        after.GetRequiredService<Flyback.Plugins.Hosting.PluginCatalog>().Modules.Get("ada.echoes.wobble").ShouldBeNull("this run has not got the pack");
+
+        recovery.Restore(work with { Name = "drift" }).ShouldBeTrue();
+
+        All<NodeEditor>(window).Single().History.Patch.Nodes.ShouldContain(n => n.TypeId == "ada.echoes.wobble");
+        after.GetRequiredService<Flyback.Plugins.Hosting.PluginCatalog>().Modules.Get("ada.echoes.wobble").ShouldNotBeNull();
     }
 }

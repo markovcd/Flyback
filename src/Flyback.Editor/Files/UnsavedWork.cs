@@ -12,6 +12,7 @@ using Flyback.Editor.Hubs;
 using Flyback.Editor.Notices;
 using Flyback.Editor.Shell;
 using Flyback.Engine.Graph;
+using Flyback.Plugins.Hosting;
 using Flyback.Ui.Controls;
 using Colors = Flyback.Ui.Controls.Colors;
 
@@ -34,7 +35,8 @@ internal sealed class UnsavedWork(
     EditorHost host,
     IDialog dialog,
     IClose close,
-    RecordingState recording)
+    RecordingState recording,
+    PluginCatalog plugins)
     : IReactTo<SaveAsked>, IReactTo<RestartAsked>, IReactTo<HandBackAsked>
 {
     public Task On(SaveAsked notice) => SavePatchAsync();
@@ -203,7 +205,8 @@ internal sealed class UnsavedWork(
         PatchIO.ToJson(History.Patch),
         Document.Owned ? Document.Text : null,
         conversation.ConversationToSave(),
-        files.Carried?.Bytes);
+        files.Carried?.Bytes,
+        PatchBundle.PackFiles(History.Patch, plugins.Modules) is { Count: > 0 } packs ? packs.ToDictionary(StringComparer.Ordinal) : null);
 
     /// <summary>
     /// Whether a save that makes <paramref name="name"/> the document may empty text

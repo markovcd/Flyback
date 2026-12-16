@@ -3,6 +3,7 @@ using Flyback.Editor.Canvas;
 using Flyback.Editor.Hubs;
 using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
+using Flyback.Plugins.Hosting;
 
 namespace Flyback.Editor.Files;
 
@@ -14,18 +15,23 @@ internal sealed class WorkRecovery(
     AssistantPanel assistant,
     NodeEditor editor,
     WorkKeeper keeper,
+    PluginCatalog plugins,
     ReportLine report)
 {
     /// <summary>Restores complete work and keeps it until this run saves or closes.</summary>
     public bool Restore(RecoveredWork work)
     {
-        var loaded = PatchIO.Read(work.Patch);
+        // The packs the work was made with, where they are not installed, as a bundle brings them.
+        var (modules, packs) = PatchBundle.WithCarriedPacks(plugins.Modules, work.Packs?.Select(pack => (pack.Key, pack.Value)) ?? []);
+        var loaded = PatchIO.Read(work.Patch, modules);
 
         if (!loaded.IsComplete)
         {
             report.Say($"Not restored. {loaded.Summary}", loaded.Detail);
             return false;
         }
+
+        if (packs.Count > 0) plugins.Take(modules);
 
         files.Became(
             work.Name,

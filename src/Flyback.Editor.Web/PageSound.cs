@@ -108,12 +108,12 @@ internal sealed partial class PageSound(PluginCatalog plugins) : UnplayedSound
         }
 
         // The worker reads the patch against its own modules, so it is handed each pack the patch uses, as a bundle carries them.
-        foreach (var pack in PatchBundle.Packs(patch, plugins.Modules))
+        foreach (var (path, text) in PatchBundle.PackFiles(patch, plugins.Modules))
         {
-            if (packsHanded.GetValueOrDefault(pack.Id) == pack.Text) continue;
+            if (packsHanded.GetValueOrDefault(path) == text) continue;
 
-            packsHanded[pack.Id] = pack.Text;
-            JsKeep(PatchBundle.PacksFolder + pack.Id + InstalledPacks.Extension, System.Text.Encoding.UTF8.GetBytes(pack.Text));
+            packsHanded[path] = text;
+            JsKeep(path, System.Text.Encoding.UTF8.GetBytes(text));
         }
 
         JsEdit(PatchIO.ToJson(patch), aspect);
