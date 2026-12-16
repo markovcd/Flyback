@@ -72,15 +72,30 @@ public static class PatchCompiler
         IImageLibrary? pictures = null)
     {
         var sockets = new List<MeasuredSocket>();
-        var roots = measured ?? [.. patch.Nodes.Select(node => node.Id)];
+        var asked = measured ?? [.. patch.Nodes.Select(node => node.Id)];
+
+        // A placed pack module is gone once expanded, so it is read where its outputs come from inside it.
+        var outlets = new Dictionary<Guid, (Guid Node, int Port)[]>();
+        var expanded = Packs.PackExpansion.Expand(patch, modules ?? NodeCatalog.Current, outlets);
+        var placed = outlets.Where(outlet => asked.Contains(outlet.Key)).ToList();
+        var roots = placed.Count == 0 ? asked : [.. asked.Concat(placed.SelectMany(outlet => outlet.Value.Select(inside => inside.Node)))];
 
         var compiled = Compile(
-            patch,
+            expanded,
             sound ? OutputModule.Speakers : OutputModule.Screen,
             modules,
             samples: samples,
             pictures: pictures,
             measured: (roots, sockets));
+
+        foreach (var (id, outputs) in placed)
+        {
+            for (var port = 0; port < outputs.Length; port++)
+            {
+                if (sockets.Find(socket => socket.Node == outputs[port].Node && socket.Port == outputs[port].Port) is { } inside)
+                    sockets.Add(inside with { Node = id, Port = port });
+            }
+        }
 
         return new MeasureProgram(compiled.Program, sockets, compiled.Issues);
     }

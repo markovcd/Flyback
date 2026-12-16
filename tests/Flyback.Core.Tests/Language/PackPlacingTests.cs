@@ -2,6 +2,7 @@ using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
+using Flyback.Engine.Measure;
 using Flyback.Engine.Packs;
 using Shouldly;
 
@@ -179,6 +180,22 @@ public class PackPlacingTests
         var measured = Built("ada.echoes.wobble() |> out.left", catalog).CompileForMeasure(null, sound: true, catalog);
 
         measured.Issues.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Measuring_reads_each_output_of_a_pack_module_where_it_comes_from_inside()
+    {
+        var catalog = Catalog();
+        var patch = Built("""
+            let parts = ada.echoes.wobble(rate: 5) |> ada.echoes.split()
+            parts.out_1 |> out.left
+            """, catalog);
+        var split = patch.Nodes.Single(n => n.TypeId == "ada.echoes.split");
+
+        var report = Measurements.Take(patch, new MeasureOptions(1d, Modules: [split.Id]), catalog, cancel: TestContext.Current.CancellationToken);
+
+        report.Measurements.Where(m => m.Node == split.Id).Select(m => (m.Port, Math.Round(m.Sound.Single().Max, 3)))
+            .ShouldBe([(0, 0.25d), (1, 0.25d)]);
     }
 
     [Fact]

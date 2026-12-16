@@ -9,7 +9,10 @@ namespace Flyback.Engine.Packs;
 internal static class PackExpansion
 {
     /// <summary><paramref name="patch"/> itself where it holds no pack module, else an expanded copy; the original is never changed.</summary>
-    public static Patch Expand(Patch patch, ModuleCatalog catalog)
+    /// <param name="patch"></param>
+    /// <param name="catalog"></param>
+    /// <param name="outlets">Told, for each placed module switched on, the inside socket each of its outputs comes from.</param>
+    public static Patch Expand(Patch patch, ModuleCatalog catalog, IDictionary<Guid, (Guid Node, int Port)[]>? outlets = null)
     {
         var placed = patch.Nodes
             .Select(node => (Node: node, Def: catalog.Get(node.TypeId)))
@@ -21,12 +24,19 @@ internal static class PackExpansion
         var nodes = patch.Nodes.ToList();
         var wires = patch.Connections.ToList();
 
-        foreach (var (node, def) in placed) Swap(node, def!, PackModules.StencilOf(def!, node)!, nodes, wires, catalog);
+        foreach (var (node, def) in placed) Swap(node, def!, PackModules.StencilOf(def!, node)!, nodes, wires, catalog, outlets);
 
         return patch.With(nodes, wires);
     }
 
-    private static void Swap(NodeInstance node, NodeDef def, PackStencil stencil, List<NodeInstance> nodes, List<Connection> wires, ModuleCatalog catalog)
+    private static void Swap(
+        NodeInstance node,
+        NodeDef def,
+        PackStencil stencil,
+        List<NodeInstance> nodes,
+        List<Connection> wires,
+        ModuleCatalog catalog,
+        IDictionary<Guid, (Guid Node, int Port)[]>? outlets)
     {
         var feeding = wires.Where(w => w.TargetNode == node.Id).ToDictionary(w => w.TargetPort, w => (w.SourceNode, w.SourcePort));
         var outputs = new (Guid Node, int Port)?[def.Outputs.Count];
@@ -42,6 +52,7 @@ internal static class PackExpansion
         else
         {
             Copy(node, stencil, feeding, outputs, nodes, wires, catalog);
+            outlets?.Add(node.Id, [.. outputs.Select(output => output!.Value)]);
         }
 
         var leaving = wires.Where(w => w.SourceNode == node.Id).ToList();
