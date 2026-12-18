@@ -107,22 +107,29 @@ await() {
   done
 }
 
-# The first booted simulator, else the first iPad, as its UDID.
+# The first booted simulator, else the first iPad on the runtime of Xcode's own SDK, as its UDID.
+# A machine with several runtimes lists them in no set order, and an older or a device-only
+# runtime boots and builds far slower.
 pick() {
-  xcrun simctl list devices available -j | python3 -c '
-import json, sys
-devices = [d for runtime, ds in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in ds]
+  local sdk
+  sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>/dev/null | tr . -)"
+  xcrun simctl list devices available -j | SDK="$sdk" python3 -c '
+import json, os, sys
+runtimes = json.load(sys.stdin)["devices"]
+own = "com.apple.CoreSimulator.SimRuntime.iOS-" + os.environ["SDK"]
+devices = [d for runtime, ds in runtimes.items() if "iOS" in runtime for d in ds]
+matching = runtimes.get(own, [])
 booted = [d for d in devices if d["state"] == "Booted"]
-ipads = [d for d in devices if d["name"].startswith("iPad")]
-chosen = (booted or ipads or devices or [None])[0]
-print(chosen["udid"] + " " + chosen["state"] if chosen else "")'
+ipads = [d for d in matching if d["name"].startswith("iPad")] or [d for d in devices if d["name"].startswith("iPad")]
+chosen = (booted or ipads or matching or devices or [None])[0]
+print(chosen["udid"] + " " + chosen["state"] + " " + chosen["name"].replace(" ", "_") if chosen else "")'
 }
 
-read -r device state <<< "$(pick)" || true
+read -r device state name <<< "$(pick)" || true
 [ -n "${device:-}" ] || { echo "no iOS simulator: add one in Xcode's Devices and Simulators" >&2; exit 2; }
 
 if [ "$state" != Booted ]; then
-  echo "booting the simulator $device" >&2
+  echo "booting the simulator $device (${name//_/ })" >&2
   xcrun simctl boot "$device"
   booted_here="$device"
 fi
