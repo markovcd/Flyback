@@ -25,6 +25,10 @@ on:
         description: The preset the simulator plays.
         type: string
         default: Sidebands
+      ref:
+        description: The commit to build, to tell whether a break is the code's or the image's. Empty is the branch's tip.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -48,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       # The image links Xcode_27.2.0.app to Xcode_27.2.app; the iOS SDK cannot find
