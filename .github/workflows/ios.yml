@@ -73,7 +73,9 @@ jobs:
       - name: Install the ios workload
         run: dotnet workload install ios --version 11.0.100
 
+      # Inside the job's limit, so a hang still leaves the step's log and the artifact.
       - name: Build and play in the simulator
+        timeout-minutes: 40
         env:
           SMOKE_SHOTS: ios-shots
         run: ./scripts/ios-smoke.sh "$PRESET"
