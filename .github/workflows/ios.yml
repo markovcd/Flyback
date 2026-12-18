@@ -6,8 +6,9 @@
 # Like the Android editor it is outside the gate, since the ios workload and Xcode
 # need a Mac; Flyback.slnx lists the project without building it.
 #
-# GitHub's image carries several Xcodes; the newest is picked and, not being the
-# image's default, set up with -runFirstLaunch, or its tools cannot be found.
+# GitHub's image carries several Xcodes, newer ones too; the newest of the version
+# the ios workload asks for is picked and, not being the image's default, set up
+# with -runFirstLaunch, or its tools cannot be found.
 #
 # Every action is pinned to a commit rather than a tag; Dependabot says when a
 # pin should move.
@@ -42,6 +43,8 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       PRESET: ${{ inputs.preset || 'Sidebands' }}
+      # The one Xcode the pinned ios workload builds with; it moves with the workload.
+      XCODE: "27.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,9 +52,9 @@ jobs:
 
       # The image links Xcode_27.2.0.app to Xcode_27.2.app; the iOS SDK cannot find
       # clang through the link, so the real folder is selected.
-      - name: Use the newest Xcode
+      - name: Use the workload's Xcode
         run: |
-          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          xcode="$(ls -d /Applications/Xcode_"$XCODE"*.app | sort -V | tail -n 1)"
           sudo xcode-select -s "$(cd -P "$xcode" && pwd)"
           sudo xcodebuild -runFirstLaunch
 
