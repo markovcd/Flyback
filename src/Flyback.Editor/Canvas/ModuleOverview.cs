@@ -30,7 +30,7 @@ internal static class ModuleOverview
     internal static bool At(double zoom) => zoom < Below;
 
     /// <summary>Names laid out at a zoom, kept while the zoom holds, as it does through a pan.</summary>
-    private static readonly Remembered<(string Name, double Size, IBrush Brush, double Room, int Lines), FormattedText> Names = new(1024);
+    private static readonly Remembered<(string Name, double Size, IBrush Brush, double Room, int Lines), FormattedText> Names = new(1024, static () => FontManager.Current);
 
     private static FormattedText Lay(string name, double size, IBrush brush, double room, int lines) =>
         new(name, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush)

@@ -77,7 +77,7 @@ internal static class CanvasText
     private static readonly ConditionalWeakTable<FormattedText, DrawingGroup> Glyphs = [];
 
     /// <summary>Laid-out text, which is shaped once and drawn again on every frame it stays the same.</summary>
-    private static readonly Remembered<(string Text, double Size, IBrush Brush, double MaxWidth, bool Trim), FormattedText> Laid = new(4096);
+    private static readonly Remembered<(string Text, double Size, IBrush Brush, double MaxWidth, bool Trim), FormattedText> Laid = new(4096, static () => FontManager.Current);
 
     private static string Cut(string label, double width)
     {
