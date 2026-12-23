@@ -103,21 +103,16 @@ internal static class PacksCommand
             result.InvocationConfiguration.Output,
             result.InvocationConfiguration.Error));
 
-        var packs = new Command("packs", "Install module packs, modules written in the text, from a file or the preset site, say which are installed, and remove them.")
+        return new Command("packs", "Install module packs, modules written in the text, from a file or the preset site, say which are installed, and remove them.")
         {
             install, list, search, get, remove,
         };
-
-        // Out of the help while packs are dark, as the language guide leaves them out.
-        packs.Hidden = true;
-
-        return packs;
     }
 
     private static Option<string> Server() => new("--server")
     {
-        Description = "The preset site, e.g. https://flybackmodular.app/.",
-        Required = true,
+        Description = "The preset site to ask.",
+        DefaultValueFactory = _ => SiteAddress.Flyback,
     };
 
     private static async Task<int> WithSite(string server, TextWriter error, Func<PackSite, Task<int>> run)

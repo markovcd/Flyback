@@ -924,6 +924,69 @@ sum(voices) |> out.left
 
 A printing writes out the branch that was taken.
 
+### Module packs
+
+A def works in the patch it is written in. A **module pack** is a text file of defs that
+every patch can use: install it, and each of its modules is in the module list, placed as
+one module with its own sockets
+([0241](adr/0241-a-module-pack-is-a-text-that-offers-modules-by-id.md),
+[0242](adr/0242-a-pack-module-is-one-module-expanded-before-it-is-compiled.md)).
+
+```
+pack ada.echoes 1.0.0
+
+/// A tape echo: what goes in comes back later, quieter each time.
+/// category: Effects · words: delay, tape, repeat
+module tape(
+  in = 0 in -1..1 "The sound to repeat.",
+  time = 0.25 in 0.01..2 "Seconds between repeats.",
+  feedback = 0.5 in 0..0.95
+) = delay(in: in, time: time, feedback: feedback, mix: 0.5)
+
+/// A tone at one of two heights.
+module tone(freq = 220 in 20..2000, height = "low" in ["low", "high"]) = {
+  let hertz = if height == "high" { freq * 2 } else { freq }
+  let wave = sine(freq: hertz)
+
+  out out = wave "The tone."
+  out half = wave * 0.5 "The same, half as loud."
+}
+```
+
+A patch places them by the pack's id and their own name:
+
+```
+ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
+```
+
+- **`pack <id> <version>` opens the file.** The id is two or more lower-case words
+  joined by points, and the version three whole numbers joined by points. `language 1`
+  may stand beside it, naming the version of the text it is written in; a Flyback too
+  old for it refuses the pack rather than misread it.
+- **`module` is a def the pack offers.** Its name is lower case, every parameter has a
+  default that is a number, and it is written at the top of the file. A `def` beside it is
+  a helper the pack keeps to itself.
+- **`in` after a default** says how far the socket turns, `0.25 in 0.01..2`. A list there,
+  `"low" in ["low", "high"]`, makes it a choice on the module rather than a socket, which
+  an `if` can read. A socket with a range carries one number, so a color wired into it
+  is narrowed to its brightness; one without takes a color as it comes. A socket whose range starts above nought and reaches a hundred times
+  as far, as `20..2000` does, turns in decades, an octave to the same stretch throughout.
+- **A text after an input** says what it is for, where a person rests on its socket.
+- **`///` lines above a module are its card**: `category:`, `words:` and `glyph:` on a line
+  of their own, apart by `·`, and everything else its help. A glyph is SVG path data on a
+  24 by 24 square, 2000 characters at most, drawn in the category's color.
+- **`out` lines end a body with several outputs**, each with a name and its help. A body
+  with none has the one output `out`.
+- **A body with memory** is a cycle, as in section 12. `interval()` gives it the seconds
+  since the last sample and whether it remembers at all, so a filter can turn hertz.
+
+Install a pack by opening its `.fbks` in Flyback, from the Packs tab of the plugins window
+(PACKS on the toolbar in the web editor and on a phone), or with
+`flyback-cli packs install`. The [shelf of shared packs](https://flybackmodular.app/shared-packs.html)
+has the ones people have made, and [takes yours](https://flybackmodular.app/submit-pack.html).
+A pack holds no code and can do nothing a patch cannot. A bundle (`.fbkb`) carries the
+packs its patch uses; a `.fbk` or `.fbks` only names them.
+
 ---
 
 ## 11. Groups
@@ -1099,12 +1162,14 @@ beside the first.
 ## 15. Grammar
 
 ```ebnf
-patch      = { statement } ;
+patch      = { header } { statement } ;
+header     = "pack" name version | "language" number ;
 
 statement  = comment
            | "let" ident "=" pipeline
            | "let" "(" ident { "," ident } ")" "=" ( call | loop )
            | "def" ident "(" [ param { "," param } ] ")" "=" body
+           | "module" ident "(" [ offered { "," offered } ] ")" "=" body   (* in a pack *)
            | pipeline
            | selector "=" expr
            | selector "<-" pipeline
@@ -1119,8 +1184,10 @@ statement  = comment
            | "length" ( number [ ":" number ] | duration ) ;
 
 param      = ident [ "=" expr ] ;
+offered    = ident "=" expr [ "in" ( expr | list ) ] [ string ] ;
 body       = pipeline | "{" { statement } result "}" ;
-result     = pipeline | "(" pipeline { "," pipeline } ")" ;
+result     = pipeline | "(" pipeline { "," pipeline } ")" | { output } ;
+output     = "out" ident [ "=" pipeline ] [ string ] ;   (* in a module *)
 
 pipeline   = expr { "|>" stage } ;
 stage      = call outputs | selector ;
@@ -1153,6 +1220,7 @@ selector   = ident [ "." ident ] ;
 name       = ident { "." ident } ;
 
 literal    = number | note | duration | string ;
+version    = digits "." digits "." digits ;
 plugin     = name | string ;
 note       = ("A".."G") [ "#" | "b" ] [ "-" ] digit ;
 duration   = number ( "us" | "ms" | "s" ) ;

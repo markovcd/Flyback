@@ -15,6 +15,9 @@ window.flybackHighlight = (function () {
     "\\b(?:held|switch|button|latching)\\b(?=[ \\t]*(?:,|\/\/|\\n|$))",
     "\\bkeyboard[ \\t]+(?:piano|scale)\\b",
     "\\blength\\b(?=[ \\t]+\\d)",
+    "\\bpack\\b(?=[ \\t]+\\w+\\.\\w)",
+    "\\blanguage\\b(?=[ \\t]+\\d)",
+    "\\bmodule\\b(?=[ \\t]+\\w+[ \\t]*\\()",
   ].join("|"), "y");
 
   var code = [

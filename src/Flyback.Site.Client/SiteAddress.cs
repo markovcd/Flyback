@@ -3,6 +3,9 @@ namespace Flyback.Site.Client;
 /// <summary>The preset site's address as <c>--server</c> gives it.</summary>
 internal static class SiteAddress
 {
+    /// <summary>Flyback's own preset site.</summary>
+    public const string Flyback = "https://flybackmodular.app/";
+
     /// <summary>The address, ending in a slash so relative paths land under it, or null with why not.</summary>
     public static Uri? Parse(string server, out string? problem)
     {

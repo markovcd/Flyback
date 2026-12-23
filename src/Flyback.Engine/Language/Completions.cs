@@ -57,8 +57,16 @@ internal static class Completions
         }
 
         private IEnumerable<Completion> Statement() =>
-            StatementWords.Select(w => new Completion(w, CompletionKind.Keyword, "starts a statement", w + " "))
+            StatementWords.Concat(PackWords()).Select(w => new Completion(w, CompletionKind.Keyword, "starts a statement", w + " "))
                 .Concat(Values(false));
+
+        /// <summary>The words of a module pack: its header where a text opens, and what only a pack holds once it has one.</summary>
+        private string[] PackWords() => caret.Tokens switch
+        {
+            [] => ["pack"],
+            [{ Kind: TokenKind.Identifier, Text: "pack" }, { Kind: TokenKind.Identifier }, ..] => ["module", "language"],
+            _ => [],
+        };
 
         /// <summary>After a word with no operator between: only what follows a keyword.</summary>
         private IEnumerable<Completion> AfterWord(string word) => word switch

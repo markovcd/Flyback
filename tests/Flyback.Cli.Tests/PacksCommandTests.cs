@@ -55,6 +55,28 @@ public sealed class PacksCommandTests : IDisposable
     }
 
     [Fact]
+    public void Checking_a_pack_with_nothing_wrong_has_nothing_to_report()
+    {
+        var (code, output, _) = Run("check", Written("echoes.fbks", Echoes));
+
+        code.ShouldBe(Exit.Ok);
+        output.ShouldContain("echoes.fbks: nothing to report.");
+    }
+
+    [Fact]
+    public void Checking_a_pack_finds_a_mistake_inside_a_module_and_says_the_line()
+    {
+        var (code, output, _) = Run("check", Written("bad.fbks", "pack ada.bad 1.0.0\nmodule m(in = 0) = sine(fre: in)\n"), "--json");
+
+        code.ShouldBe(Exit.Problems);
+        JsonElement.Parse(output).GetProperty("issues")[0].GetProperty("line").GetInt32().ShouldBe(2);
+    }
+
+    [Fact]
+    public void The_help_lists_the_packs_command() =>
+        Run("--help").Out.ShouldContain("Install module packs");
+
+    [Fact]
     public void Removing_a_pack_deletes_its_file_by_the_id_inside_it()
     {
         Directory.CreateDirectory(Folder);

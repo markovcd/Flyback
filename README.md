@@ -195,6 +195,7 @@ flyback-cli decide --status
 flyback-cli modules --find "a mirror maze of shards"
 flyback-cli ask --preset "Plasma" -o plasma.fbkb --model gpt-4.1 "make it blue"
 flyback-cli viewer nebula.fbk
+flyback-cli packs install echoes.fbks
 ```
 
 ### Commands
@@ -207,6 +208,7 @@ flyback-cli viewer nebula.fbk
 - `measure`: runs the patch offline for `--seconds` from `--from` with nothing played in, and says what each output carried, to the speakers and to the screen apart: its value when it holds still, otherwise its range, mean and how fast it moves (the hertz it repeats at, the steps a second it jumps at, or its steepest slope), and whether it varies across the picture. Every output of every module, wired or not, unless modules or `module.output`s are named; two modules sharing a title are numbered in patch order, `Oscillator 2`
 - `pack`: packs a patch together with the files it references; `--preset` packs a shipped preset with the files it carries
 - `pack-plugin`: builds a plugin into a `.fbkp`, signed with the key `--key` names
+- `packs`: installs module packs, modules written in the text: `packs install <file>` from a file, `packs search [words]` and `packs get <id>` from the preset site, `packs list` says which are installed and `packs remove <id>` takes one away; `check` on a pack's file says what is wrong with it before anybody installs it
 - `plugin-key`: makes the key a plugin's packages are signed with, which every update must be signed with too
 - `shot`: draws the editor's window with the patch open into a PNG, with no screen and no sound: `--at` is the second the picture is of, run up to from a second and a half before; `--size` is the window's, 1440x900 unless given; `--select` selects a box or module by name, so the inspector shows it; `--canvas` shows the canvas for a patch whose text is the document; `--crop` writes only the canvas around the modules, with 24 pixels of room; `--measure` measures the outputs from `--at`, the selected module's or every one's, and pins them before the picture is taken; `--assistant` opens the assistant's column on the conversation the patch carries, under the provider and model this machine's settings choose; `--gallery` draws the preset gallery open over it; `--colors` draws it in a color scheme, `Phosphor` unless given, `Amber`, `Graphite`, `Midnight`, `Paper` or a scheme's `.json` file; `--editor` is the program to draw with when none is beside this one, as in a dev build. `Flyback --shot`, beside it, does the drawing (ADR-0166)
 - `viewer`: starts `flyback-viewer` with everything after the word, so `flyback-cli viewer --help` is the viewer's own help

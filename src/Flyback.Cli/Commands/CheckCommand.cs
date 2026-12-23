@@ -87,6 +87,16 @@ internal static class CheckCommand
                     result.InvocationConfiguration.Error);
             }
 
+            // A pack offers modules rather than playing, so it is checked as installing it does.
+            if (read is { Pack: not null })
+            {
+                var (_, wrong) = PackModules.Into(plugins.Catalog.Plain, File.ReadAllText(file.FullName));
+
+                return wrong.Count > 0
+                    ? Unread(wrong, file.Name, result.GetValue(json), result.InvocationConfiguration.Output, error)
+                    : Say(file.Name, [.. read.Issues.Select(Complained)], result.GetValue(json), result.InvocationConfiguration.Output, result.GetValue(strict));
+            }
+
             return Patches.Open(file, result.InvocationConfiguration.Error) is not { } opened
                 ? Exit.Failed
                 : Run(
@@ -162,6 +172,12 @@ internal static class CheckCommand
         if (complaints.Length > 1 && rank?.Invoke(complaints) is { } likely)
             complaints = [.. IssueTriage.Ordered([.. complaints.Select((c, i) => c with { Likely = Math.Round(likely[i], 2) })], likely)];
 
+        return Say(name, complaints, json, output, strict);
+    }
+
+    /// <summary>Writes what was found, as prose or as JSON, and answers with the exit code it comes to.</summary>
+    private static int Say(string name, Complaint[] complaints, bool json, TextWriter output, bool strict)
+    {
         var errors = complaints.Count(c => c.Severity == "error");
 
         if (json)

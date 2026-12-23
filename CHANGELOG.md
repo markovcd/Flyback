@@ -19,6 +19,7 @@
 
 ### Editor
 
+- Module packs: modules written in the text language, one `.fbks` file that every patch can use, on the desktop, on a phone and in the web editor. Install one from the plugins window's Packs tab, from PACKS on the toolbar where there are no plugins, by opening its file or with `flyback-cli packs`, and share yours on the preset site.
 - The text language has `if`: `if k % 4 == 0 { kick() } else { hat() }` builds one branch as the text is read, deciding on the numbers, notes and texts it writes down.
 - The text language reads a list by position, `chords[i]` counted from one, and counts it with `len(chords)`.
 - The text language has `fold`, a loop whose passes each take what the last ended with: `fold 1..4 from 1 with n { n * 2 }` is 16.

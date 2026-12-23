@@ -87,6 +87,11 @@
     <Rule color="Keyword">\bkeyboard\s+(?:piano|scale)\b</Rule>
     <Rule color="Keyword">\blength\b(?=\s+\d)</Rule>
 
+    <!-- A module pack's header, and the modules it offers. -->
+    <Rule color="Keyword">\bpack\b(?=\s+\w+\.\w)</Rule>
+    <Rule color="Keyword">\blanguage\b(?=\s+\d)</Rule>
+    <Rule color="Keyword">\bmodule\b(?=\s+\w+\s*\()</Rule>
+
     <!-- The Output, which every patch has exactly one of. -->
     <Rule color="Sink">\bout\s*\.\s*\w+</Rule>
 

@@ -35,6 +35,15 @@ public class CompletionTests
     }
 
     [Fact]
+    public void A_text_opens_with_a_packs_header_and_only_a_pack_offers_modules()
+    {
+        Labels("¦").ShouldContain("pack");
+        Labels("let a = 1\n¦").ShouldNotContain("pack");
+        Labels("let a = 1\n¦").ShouldNotContain("module");
+        Labels("pack ada.echoes 1.0.0\n¦").ShouldContain("module");
+    }
+
+    [Fact]
     public void A_socket_the_call_already_names_is_not_offered_again()
     {
         var labels = Labels("sine(freq: 2, ¦");
