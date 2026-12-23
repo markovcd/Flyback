@@ -7,4 +7,5 @@ namespace Flyback.Engine.Language;
 /// <param name="Options">Each choice as the text writes it, without quotes.</param>
 /// <param name="Default">The choice a module placed fresh holds.</param>
 /// <param name="Texts">Whether the choices are texts, quoted when the body is built, rather than numbers.</param>
-public sealed record PackChoice(string Name, IReadOnlyList<string> Options, string Default, bool Texts);
+/// <param name="Help">What it decides, or empty.</param>
+public sealed record PackChoice(string Name, IReadOnlyList<string> Options, string Default, bool Texts, string Help = "");

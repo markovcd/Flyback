@@ -75,9 +75,8 @@ public static class PatchCompiler
         var asked = measured ?? [.. patch.Nodes.Select(node => node.Id)];
 
         // A placed pack module is gone once expanded, so it is read where its outputs come from inside it.
-        var outlets = new Dictionary<Guid, (Guid Node, int Port)[]>();
-        var expanded = Packs.PackExpansion.Expand(patch, modules ?? NodeCatalog.Current, outlets);
-        var placed = outlets.Where(outlet => asked.Contains(outlet.Key)).ToList();
+        var expanded = Packs.PackExpansion.Expand(patch, modules ?? NodeCatalog.Current);
+        var placed = expanded.Outlets.Where(outlet => asked.Contains(outlet.Key)).ToList();
         var roots = placed.Count == 0 ? asked : [.. asked.Concat(placed.SelectMany(outlet => outlet.Value.Select(inside => inside.Node)))];
 
         var compiled = Compile(
@@ -108,9 +107,19 @@ public static class PatchCompiler
         Guid? probe = null,
         ISampleLibrary? samples = null,
         IImageLibrary? pictures = null,
+        bool played = false) =>
+        Compile(Packs.PackExpansion.Expand(patch, modules ?? NodeCatalog.Current), sink, modules, probe, samples, pictures, played);
+
+    private static CompileResult Compile(
+        Packs.Expansion expanded,
+        OutputModule.SinkKind sink,
+        ModuleCatalog? modules,
+        Guid? probe = null,
+        ISampleLibrary? samples = null,
+        IImageLibrary? pictures = null,
         bool played = false,
         (IReadOnlyCollection<Guid> Roots, List<MeasuredSocket> Sockets)? measured = null) =>
-        new PatchWalk(Packs.PackExpansion.Expand(patch, modules ?? NodeCatalog.Current), sink, modules, probe, samples, pictures, played, measured).Run();
+        new PatchWalk(expanded, sink, modules, probe, samples, pictures, played, measured).Run();
 
     /// <summary>
     /// How much of the past a Scope is asking for, in seconds: its first duration

@@ -373,7 +373,21 @@ public sealed class Parser
                     }
                 }
 
-                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within });
+                var help = "";
+
+                if (fallback is not null && Current.Kind == TokenKind.Text)
+                {
+                    if (!module)
+                    {
+                        Complain(IssueCode.Syntax, $"only a module's inputs carry help. Say what '{parameter.Text}' is for in a comment.");
+                        return null;
+                    }
+
+                    help = Current.Text;
+                    at++;
+                }
+
+                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Help = help });
             }
             while (Take(TokenKind.Comma) && Current.Kind != TokenKind.CloseParen);
 

@@ -241,4 +241,7 @@ public static class IssueCode
 
     /// <summary>A module's <c>out</c> line whose name another of its outputs already has.</summary>
     public const string ModuleDuplicateOutput = "module-duplicate-output";
+
+    /// <summary>A module's <c>glyph:</c> is longer than a card's drawing may be.</summary>
+    public const string ModuleGlyphTooLong = "module-glyph-too-long";
 }

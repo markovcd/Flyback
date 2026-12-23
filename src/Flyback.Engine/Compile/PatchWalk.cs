@@ -81,10 +81,14 @@ internal sealed class PatchWalk
     // is one delayed value read twice rather than two planes holding the same
     // number.
     private readonly IReadOnlySet<Connection> backwards;
+
+    // Sockets that take one number however wide they are declared.
+    private readonly IReadOnlySet<(Guid Node, int Port)> narrowed;
+
     private readonly Dictionary<(Guid Node, int Port, int Voice), int> planes = [];
     private readonly Queue<(Connection Wire, int Slot, int Voice)> loops = new();
 
-    /// <param name="patch">The graph to lower.</param>
+    /// <param name="expanded">The graph to lower.</param>
     /// <param name="sink">Which of the Output's results this program reads.</param>
     /// <param name="modules">
     /// Which catalog the type ids mean, defaulting to the installed one. Naming
@@ -109,7 +113,7 @@ internal sealed class PatchWalk
     /// which half's files the walk reads.
     /// </param>
     public PatchWalk(
-        Patch patch,
+        Packs.Expansion expanded,
         OutputModule.SinkKind sink,
         ModuleCatalog? modules,
         Guid? probe,
@@ -127,7 +131,7 @@ internal sealed class PatchWalk
         catalog = modules ?? NodeCatalog.Current;
 
         // Buses first, so everything below sees them as the wires they stand for.
-        this.patch = patch = Buses.Joined(patch, (node, message) => issues.Add(new CompileIssue(node, message, IssueSeverity.Warning)));
+        var patch = this.patch = Buses.Joined(expanded.Patch, (node, message) => issues.Add(new CompileIssue(node, message, IssueSeverity.Warning)));
 
         // Plain numbers where a wire reaches something with no range, which is said.
         spans = AutoRemap.Resolve(patch, catalog);
@@ -158,7 +162,8 @@ internal sealed class PatchWalk
         hears = plays || (measured is not null && sink.Name == OutputModule.Speakers.Name);
 
         emitter = new Emitter { Length = patch.Lasts };
-        backwards = Cycles.Backwards(patch);
+        backwards = Cycles.Backwards(patch, expanded.Delayed);
+        narrowed = expanded.Narrowed;
     }
 
     public CompileResult Run()
@@ -493,8 +498,7 @@ internal sealed class PatchWalk
                 slotValue = Knob(node, port, spec);
             }
 
-            // An Any port takes whatever arrives; typed ports coerce.
-            inputs[port] = spec.Kind == PortKind.Any ? slotValue : emitter.Coerce(slotValue, spec.Width);
+            inputs[port] = Fitted(slotValue, node, port, spec);
         }
 
         // Whatever this module carries that is not a knob, each kind reading
@@ -663,8 +667,12 @@ internal sealed class PatchWalk
         else
             slotValue = Knob(node, port, spec);
 
-        return spec.Kind == PortKind.Any ? slotValue : emitter.Coerce(slotValue, spec.Width);
+        return Fitted(slotValue, node, port, spec);
     }
+
+    // An Any port takes whatever arrives; typed ports coerce.
+    private Slot Fitted(Slot value, NodeInstance node, int port, PortSpec spec) =>
+        spec.Kind == PortKind.Any && !narrowed.Contains((node.Id, port)) ? value : emitter.Coerce(value, spec.Width);
 
     // What an unwired socket rests on: its own knob, or the panel knob it
     // follows. Scaled here rather than by whoever turns the knob, because one

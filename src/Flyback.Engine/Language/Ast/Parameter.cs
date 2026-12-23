@@ -9,4 +9,7 @@ public sealed record Parameter(string Name, Expr? Default, int Line, int Column)
     /// through, or a list (<c>[16, 32, 64]</c>) of the choices a module's setting offers; null for neither.
     /// </summary>
     public Expr? Within { get; init; }
+
+    /// <summary>What a module's socket or setting is for, from the text that ends it, or empty.</summary>
+    public string Help { get; init; } = "";
 }

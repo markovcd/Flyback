@@ -15,8 +15,14 @@ internal static class PackModules
     private static readonly ConditionalWeakTable<NodeDef, PackStencils> Stencils = new();
     private static readonly ConditionalWeakTable<NodeDef, PackSource> Sources = new();
 
-    /// <summary>What the settings a pack's module keeps are filed under on each placed instance.</summary>
+    /// <summary>What the settings an installed pack's module keeps are filed under on each placed instance.</summary>
     public const string SettingsKey = "pack";
+
+    /// <summary>The longest <c>glyph:</c> a card draws, in characters of path data.</summary>
+    public const int MostGlyph = 2000;
+
+    /// <summary>How many times over a range reaches from its low end before a socket sweeps it in decades.</summary>
+    private const float Decades = 100f;
 
     /// <summary>Whether <paramref name="def"/> is a pack's module, placed by copying what its body is made of.</summary>
     public static bool Offers(NodeDef def) => Stencils.TryGetValue(def, out _);
@@ -51,11 +57,18 @@ internal static class PackModules
             return (catalog, [new LanguageIssue(1, 1, IssueCode.ModuleOutsidePack, "this text is not a pack: it opens with 'pack <id> <version>'.")]);
 
         var issues = new List<LanguageIssue>();
-        var defs = new List<(NodeDef Def, PackStencils Stencils)>();
+        var defs = new List<NodeDef>();
 
         foreach (var module in load.Modules)
         {
-            var built = new Dictionary<string, PackStencil>(StringComparer.Ordinal);
+            if (module.Card.Glyph is { Length: > MostGlyph })
+            {
+                issues.Add(new LanguageIssue(module.Line, 1, IssueCode.ModuleGlyphTooLong,
+                    $"'{module.Name}' has a glyph of {module.Card.Glyph.Length} characters, and it is drawn on every frame of the canvas: at most {MostGlyph}."));
+                continue;
+            }
+
+            var built = new Dictionary<string, Lazy<PackStencil>>(StringComparer.Ordinal);
             var said = new List<LanguageIssue>();
 
             foreach (var chosen in Settings(module.Choices))
@@ -63,30 +76,63 @@ internal static class PackModules
                 var (stencil, wrong) = PackStencil.Build(source, module, chosen, catalog);
 
                 if (stencil is null) said.AddRange(wrong);
-                else built[PackStencils.Key(chosen)] = stencil;
+                else built[PackStencils.Key(chosen)] = new Lazy<PackStencil>(stencil);
             }
 
             if (said.Count > 0) issues.AddRange(said.DistinctBy(issue => (issue.Line, issue.Column, issue.Code)));
-            else defs.Add((Def(module), new PackStencils([.. module.Choices.Select(c => c.Name)], [.. module.Choices.Select(c => c.Default)], built)));
+            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], [.. module.Choices.Select(c => c.Default)], built)));
         }
 
         if (issues.Count > 0 || defs.Count == 0) return (catalog, issues);
 
         // The version rides in the name a saved patch keeps, so a patch says which one it was made with.
-        var added = catalog.With(new ModuleProvider(pack.Id, $"{pack.Id} {pack.Version}"), [.. defs.Select(d => d.Def)]);
+        var added = catalog.With(new ModuleProvider(pack.Id, $"{pack.Id} {pack.Version}"), defs);
 
         if (added.Rejected.Count > 0)
             return (catalog, [.. added.Rejected.Select(said => new LanguageIssue(1, 1, IssueCode.ModuleOutsidePack, said))]);
 
         var read = new PackSource(pack.Id, pack.Version, source);
 
-        foreach (var (def, stencils) in defs)
-        {
-            Stencils.AddOrUpdate(def, stencils);
-            Sources.AddOrUpdate(def, read);
-        }
+        foreach (var def in defs) Sources.AddOrUpdate(def, read);
 
         return (added.Catalog, []);
+    }
+
+    /// <summary>
+    /// The modules the pack in <paramref name="source"/> offers, for a plugin that ships its
+    /// modules as text. They are the plugin's: no patch or bundle names a pack for them.
+    /// </summary>
+    /// <remarks>
+    /// Each body is built when a patch first places it, since a start pays for every module of
+    /// every plugin. Its settings are filed under the module's own name, as a C# module's are.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The text is not a pack, or a module in it does not build.</exception>
+    public static IReadOnlyList<NodeDef> Shipped(string source, string name)
+    {
+        var load = PatchLanguage.Build(source, NodeCatalog.BuiltIn);
+
+        if (!load.Ok || load.Pack is null || load.Modules.Count == 0)
+            throw new InvalidOperationException($"{name} is not a pack of modules that builds:{Environment.NewLine}{load.Report}");
+
+        return [.. load.Modules.Select(module => Placed(module, module.Name, new PackStencils(
+            [.. module.Choices.Select(c => c.Name)],
+            [.. module.Choices.Select(c => c.Default)],
+            Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(source, name, module, chosen))))))];
+    }
+
+    private static PackStencil Built(string source, string name, PackModule module, IReadOnlyList<string> chosen)
+    {
+        var (stencil, wrong) = PackStencil.Build(source, module, chosen, NodeCatalog.BuiltIn);
+
+        return stencil ?? throw new InvalidOperationException(
+            $"'{module.Name}' in {name} does not build: {string.Join("; ", wrong.Select(issue => $"line {issue.Line}: {issue.Message}"))}");
+    }
+
+    private static NodeDef Placed(PackModule module, string settings, PackStencils stencils)
+    {
+        var def = Def(module, settings);
+        Stencils.AddOrUpdate(def, stencils);
+        return def;
     }
 
     /// <summary>Every way the choices combine, each one value per choice, in order.</summary>
@@ -95,7 +141,7 @@ internal static class PackModules
             (IEnumerable<IReadOnlyList<string>>)[[]],
             (ways, choice) => ways.SelectMany(way => choice.Options.Select(option => (IReadOnlyList<string>)[.. way, option])));
 
-    private static NodeDef Def(PackModule module) => new(
+    private static NodeDef Def(PackModule module, string settings) => new(
         module.TypeId,
         Title(module.Name),
         module.Card.Category ?? "Packs",
@@ -105,17 +151,24 @@ internal static class PackModules
         module.Card.Help)
     {
         Words = module.Card.Words,
+        Skin = module.Card.Glyph is { } glyph
+            ? new ModuleSkin.Palette(CategoryAccents.Of(module.Card.Category ?? "")) { Glyph = glyph }
+            : null,
         Extras = module.Choices.Count == 0
             ? []
-            : [new SettingsExtra(SettingsKey, [.. module.Choices.Select(Field)])],
+            : [new SettingsExtra(settings, [.. module.Choices.Select(Field)])],
     };
 
+    /// <remarks>
+    /// A range says the socket carries one number, and a socket without one takes a color as it comes.
+    /// A range from above nought to a hundred times as far, as hertz and seconds have, is swept in decades.
+    /// </remarks>
     private static PortSpec Port(PackSocket socket) => socket is { Min: { } min, Max: { } max }
-        ? new(socket.Name, PortKind.Any, socket.Default, min, max)
-        : new(socket.Name, PortKind.Any, socket.Default);
+        ? new(socket.Name, PortKind.Scalar, socket.Default, min, max) { Help = socket.Help, Knee = min > 0f && max / min >= Decades ? min : 0f }
+        : new(socket.Name, PortKind.Any, socket.Default) { Help = socket.Help };
 
     private static ExtraField Field(PackChoice choice) =>
-        new ExtraField.Choice(choice.Name, choice.Name, [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default);
+        new ExtraField.Choice(choice.Name, choice.Name.Replace('_', ' '), [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default) { Help = choice.Help };
 
     /// <summary><c>tape_echo</c> as a card says it: "Tape echo".</summary>
     private static string Title(string name) =>

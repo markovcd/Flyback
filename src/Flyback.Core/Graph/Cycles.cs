@@ -18,7 +18,9 @@ internal static class Cycles
     /// The wires that close a loop, or an empty set for the usual patch that has
     /// none.
     /// </summary>
-    public static IReadOnlySet<Connection> Backwards(Patch patch)
+    /// <param name="patch"></param>
+    /// <param name="already">Sockets whose wires run backwards whatever the walk finds, so a loop through one is cut there and nowhere else.</param>
+    public static IReadOnlySet<Connection> Backwards(Patch patch, IReadOnlySet<(Guid Node, int Port)>? already = null)
     {
         ArgumentNullException.ThrowIfNull(patch);
 
@@ -27,6 +29,12 @@ internal static class Cycles
 
         foreach (var wire in patch.Connections)
         {
+            if (already?.Contains((wire.TargetNode, wire.TargetPort)) == true)
+            {
+                backwards.Add(wire);
+                continue;
+            }
+
             if (!into.TryGetValue(wire.TargetNode, out var list))
                 into[wire.TargetNode] = list = [];
 

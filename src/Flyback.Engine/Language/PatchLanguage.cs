@@ -75,8 +75,8 @@ public static class PatchLanguage
     }
 
     private static PackSocket Socket(Parameter parameter) => parameter.Within is RangeExpr range
-        ? new(parameter.Name, Value(parameter.Default), Value(range.Low), Value(range.High))
-        : new(parameter.Name, Value(parameter.Default));
+        ? new(parameter.Name, Value(parameter.Default), Value(range.Low), Value(range.High), parameter.Help)
+        : new(parameter.Name, Value(parameter.Default), Help: parameter.Help);
 
     private static float Value(Expr? expr) => (float)(PackOffers.Number(expr) ?? 0d);
 
@@ -84,6 +84,6 @@ public static class PatchLanguage
     {
         var options = PackOffers.Options((ListExpr)parameter.Within!)!;
 
-        return new(parameter.Name, [.. options.Select(o => o.Value)], PackOffers.Option(parameter.Default!)!.Value.Value, options[0].Text);
+        return new(parameter.Name, [.. options.Select(o => o.Value)], PackOffers.Option(parameter.Default!)!.Value.Value, options[0].Text, parameter.Help);
     }
 }

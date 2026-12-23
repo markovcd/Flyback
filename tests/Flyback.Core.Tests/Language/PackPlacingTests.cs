@@ -147,8 +147,8 @@ public class PackPlacingTests
         var catalog = Catalog();
         var patch = Built("ada.echoes.wobble() |> out.left", catalog);
 
-        PackExpansion.Expand(patch, catalog).Nodes.Select(n => n.Id)
-            .ShouldBe(PackExpansion.Expand(patch, catalog).Nodes.Select(n => n.Id));
+        PackExpansion.Expand(patch, catalog).Patch.Nodes.Select(n => n.Id)
+            .ShouldBe(PackExpansion.Expand(patch, catalog).Patch.Nodes.Select(n => n.Id));
     }
 
     [Theory]
@@ -262,4 +262,61 @@ public class PackPlacingTests
     public void A_default_that_is_not_a_number_is_refused() =>
         PatchLanguage.Build("pack ada.echoes 1.0.0\nmodule tape(file = \"a.wav\") = 0", NodeCatalog.BuiltIn)
             .Issues.ShouldHaveSingleItem().Code.ShouldBe(IssueCode.ModuleDefaultNotANumber);
+
+    /// <summary>The canvas draws the delay on the wires going back round, so the module's own outputs stay in step.</summary>
+    [Fact]
+    public void A_loop_round_a_pack_module_is_delayed_outside_it_and_never_between_its_outputs()
+    {
+        const string pack = """
+            pack ada.steps 1.0.0
+
+            module stairs(in = 0) = {
+              let first = in + 1
+              out first = first
+              out second = first * 2
+            }
+            """;
+        var catalog = Catalog(pack);
+        var b = new PatchBuilder(catalog);
+        var stairs = b.Add("ada.steps.stairs");
+        var both = b.Add("math.add");
+        var quieter = b.Add("math.mul", (1, 0.25f));
+        var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
+
+        b.Wire(stairs, 0, both, 0).Wire(stairs, 1, both, 1).Wire(both, 0, quieter, 0).Wire(quieter, 0, stairs, 0)
+            .Wire(stairs, 0, sink, OutputModule.LeftPort).Wire(stairs, 1, sink, OutputModule.RightPort);
+
+        var program = b.Patch.CompileForAudio(catalog).Program;
+        var state = new DelayState(program, GlobalConstants.SampleRate);
+        var registers = program.AllocateRegisters();
+
+        foreach (var expected in new[] { 1d, 1.75d, 2.3125d })
+        {
+            program.Evaluate(0d, 0d, 0d, registers, default, state);
+
+            registers[program.OutputBase].ShouldBe(expected, 1e-6);
+            registers[program.OutputBase + 1].ShouldBe(expected * 2, 1e-6);
+        }
+    }
+
+    /// <summary>A range says the socket is a number, whatever the body does with it.</summary>
+    [Theory]
+    [InlineData("in = 0 in 0..1", true)]
+    [InlineData("in = 0", false)]
+    public void A_color_is_narrowed_to_a_number_only_by_a_socket_with_a_range(string socket, bool narrowed)
+    {
+        var catalog = Catalog($"pack ada.tints 1.0.0\n\nmodule same({socket}) = in * 1");
+        var b = new PatchBuilder(catalog);
+        var color = b.Add("color.rgb", (0, 0.9f), (1, 0.3f), (2, 0.1f));
+        var tint = b.Add("ada.tints.same");
+
+        b.Wire(color, 0, tint, 0).Wire(tint, 0, b.Add(OutputModule.TypeId), OutputModule.ColorPort);
+
+        var program = b.Patch.CompileForVideo(catalog).Program;
+        var registers = program.AllocateRegisters();
+
+        program.Evaluate(0d, 0d, 0d, registers, default);
+
+        (registers[program.OutputBase] == registers[program.OutputBase + 2]).ShouldBe(narrowed);
+    }
 }

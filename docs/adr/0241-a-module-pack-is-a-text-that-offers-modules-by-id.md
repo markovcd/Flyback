@@ -91,3 +91,21 @@ numbers.
   editor's completions leave the words out until a patch can place a pack's module.
 - A module's body is checked where it is called, as a def's is. Placing one in a patch,
   which will expand and so check every module, is the next step of the plan.
+
+## Amendment · 2026-12-24
+
+**A text after an input is its help**, `rate = 0.8 in 0.02..8 "In hertz."`, as a text after
+an `out` line is an output's. A plugin's socket has it, and a pack's module is meant to read
+as a plugin's does. A plain `def` refuses one: its parameters are no sockets anybody rests on.
+
+**A range that starts above nought and reaches a hundred times as far turns in decades**,
+its knee at its low end. It is read off the range rather than written, since a range that
+wide is a frequency or a time, and a linear knob leaves its bottom tenth unreachable.
+
+**A socket with a range carries one number**, so a color wired into it is narrowed to its
+brightness, as a plugin's scalar input narrows it. A bare socket takes a color as it comes.
+
+**The card's `glyph:` is drawn** in the category's accent, at most 2000 characters: it is
+drawn on every frame of the canvas, and a pack may come from anybody.
+
+The words are in the language guide, the completions and the coloring.

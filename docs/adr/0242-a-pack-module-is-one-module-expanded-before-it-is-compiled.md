@@ -43,3 +43,12 @@ switched off hands its `in` on, as any module does.
 - Not yet covered: a panel knob or MIDI linked to a pack module's socket, a probe or a
   meter on the module itself, and a bundle carrying the packs its patch uses. They are the
   next steps in `docs/handoff/module-packs.md`.
+
+## Amendment · 2026-12-24
+
+**A loop round a placed module is delayed on the wires that close it on the canvas**, never
+on a wire inside. Expanded, a module with two outputs is several modules, and finding the
+loop afresh among them cut it between the first output and the second, so the second ran an
+evaluation behind. `PackExpansion` finds the backward wires in the patch as drawn and hands
+their sockets to the walk (`Expansion.Delayed`); only a loop wholly inside a module is found
+after expanding.
