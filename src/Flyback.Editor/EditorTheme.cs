@@ -24,6 +24,7 @@ internal static class EditorTheme
     public static void Apply(Application application, Scheme? scheme = null)
     {
         Colors.Use(scheme ?? SchemeLibrary.Default);
+        TipPlacement.Use();
 
         var fluent = new FluentTheme();
         var variant = Colors.LightGrounds ? ThemeVariant.Light : ThemeVariant.Dark;

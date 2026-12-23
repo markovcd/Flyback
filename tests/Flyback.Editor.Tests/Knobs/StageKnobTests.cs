@@ -171,6 +171,26 @@ public class StageKnobTests : EditorTest
     }
 
     [AvaloniaFact]
+    public void A_knob_turns_with_its_tip_up()
+    {
+        var (patch, knob) = Board();
+        var window = FullScreen(patch);
+        var stage = Stage(window);
+        var turned = stage.Knobs[knob!.Id];
+
+        // The pointer rests on the knob before it opens the tip, as a hand's does.
+        Reach(window, stage);
+        window.MouseMove(turned.TranslatePoint(new Point(turned.Bounds.Width / 2, turned.Bounds.Height / 2), window)!.Value);
+        ToolTip.SetIsOpen(turned, true);
+        Settle(window);
+        All<ToolTip>(window).ShouldNotBeEmpty();
+
+        TurnUp(window, turned, 80);
+
+        knob.Value.ShouldBeGreaterThan(0.5f);
+    }
+
+    [AvaloniaFact]
     public void A_knob_turned_on_the_panel_is_where_the_panel_left_it_over_the_picture()
     {
         var (patch, knob) = Board();

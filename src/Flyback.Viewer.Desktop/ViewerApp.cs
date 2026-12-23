@@ -6,6 +6,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Flyback.Core;
 using Flyback.Ui;
+using Flyback.Ui.Controls;
 
 namespace Flyback.Viewer.Desktop;
 
@@ -25,6 +26,7 @@ public sealed class ViewerApp : Application
         Name = Title;
         NativeMenu.SetMenu(this, Menu());
         Styles.Add(new FluentTheme());
+        TipPlacement.Use();
         RequestedThemeVariant = ThemeVariant.Dark;
     }
 
