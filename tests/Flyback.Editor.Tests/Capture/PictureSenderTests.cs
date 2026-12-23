@@ -84,7 +84,8 @@ public class PictureSenderTests
     {
         var output = new HeldOutput();
 
-        using (var sender = new PictureSender(output, SettingValues.None, 1, _ => { }))
+        // A frame a minute: a rate whose interval a stalled machine cannot sit out between two frames.
+        using (var sender = new PictureSender(output, SettingValues.None, 1.0 / 60, _ => { }))
         {
             sender.Accept(Drawn, 2, 2);
             Until(() => sender.Sent == 1);

@@ -15,5 +15,6 @@ public static class HeadlessApp
         .Configure<TApp>()
         .UseSkia()
         .WithInterFont()
-        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .AfterPlatformServicesSetup(_ => UnhurriedClicks.Use());
 }

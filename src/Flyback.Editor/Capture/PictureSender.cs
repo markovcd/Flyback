@@ -104,7 +104,13 @@ internal sealed class PictureSender : IFrameSink, IDisposable
                 // Waits out the rest of the frame's interval before taking one, so a
                 // frame drawn too soon is replaced by a later one rather than lost.
                 while (!stopping && lastSent + TimeSpan.FromSeconds(1 / framesPerSecond) - clock.Elapsed is { Ticks: > 0 } early)
-                    lock (drawn) Monitor.Wait(drawn, early);
+                {
+                    // Looked at again under the lock, or a stop pulsed just before it is slept through.
+                    lock (drawn)
+                    {
+                        if (!stopping) Monitor.Wait(drawn, early);
+                    }
+                }
 
                 if (stopping || Volatile.Read(ref waiting) is not { } box) continue;
 
