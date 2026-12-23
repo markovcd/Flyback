@@ -5,9 +5,9 @@
 # image and would grow it for every push. So this is the only place the project
 # is compiled in CI, and /release refuses a commit it has not passed on.
 #
-# On main it runs when Build passes on a push or on a run started by hand (as
-# dependabot-prs.yml does after a merge), however late, so a red main is
-# not built. The run is named for the built commit, which is how /release finds
+# On main it runs when Build passes, however late, so a red main is not built:
+# after a Build a person started by workflow_run, after one a bot started by that
+# Build's follow job, which names the commit (ADR-0244). The run is named for the built commit, which is how /release finds
 # it: a workflow_run run belongs to the branch's tip, not the commit it built.
 #
 # It builds only: an emulator run is slow and flaky, so scripts/android-smoke.sh runs
@@ -18,7 +18,7 @@
 
 name: Android
 
-run-name: Android on ${{ github.event.workflow_run.head_sha || github.sha }}
+run-name: Android on ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
 
 on:
   workflow_run:
@@ -27,6 +27,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit to build; the branch's tip when empty.
+        type: string
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ permissions:
 # On main every push runs to its verdict, in a group of its own commit, as Build
 # does: /release looks for this run on the exact commit.
 concurrency:
-  group: android-${{ github.event.workflow_run.head_sha || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: android-${{ github.event.workflow_run.head_sha || inputs.commit || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_run' && github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -51,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0

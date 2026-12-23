@@ -51,3 +51,9 @@ NuGet pull request a week this is rare.
 **No secret and no repository setting.** Everything runs on `GITHUB_TOKEN`; the
 cost is the two dispatches and Android and Worker accepting a Build started by
 hand.
+
+## Amendment, 2026-12-23: Build starts what follows a bot's run
+
+No `workflow_run` follows a run started with `GITHUB_TOKEN`, so the merge, Android
+and Worker are started by that Build's own last job
+([0244](0244-ci-restarts-a-job-github-dropped-and-a-bots-build-starts-what-follows-it.md)).

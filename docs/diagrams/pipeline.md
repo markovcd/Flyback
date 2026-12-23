@@ -1,7 +1,7 @@
 # The pipeline
 
 What runs on GitHub Actions, by the name each workflow has in the Actions tab and the
-file it is in. The rules it keeps are in [pipeline.md](../agents/rules/pipeline.md);
+file it is in. The rules it keeps are in the [pipeline skill](../../.claude/skills/pipeline/SKILL.md);
 why it runs where it does is ADR-0212. `PipelineDiagramTests` fails when a workflow is
 added, renamed or removed and this page does not say so.
 
@@ -15,6 +15,7 @@ flowchart TB
         b_gate["build<br/>Docker gate on ubuntu-latest"]
         b_win["native / test (windows)<br/>Native tests · native-tests.yml"]
         b_mac["native / test (macos)"]
+        b_follow["follow<br/>only when a bot started the run:<br/>starts what follows Build"]
     end
 
     subgraph cloud["Cloud gate · cloud-gate.yml"]
@@ -24,6 +25,8 @@ flowchart TB
         c_android["android<br/>the APK on an emulator, daily too"]
     end
 
+    build -- "not green" --> restart["Restart · restart.yml<br/>restarts jobs GitHub dropped, three times at most"]
+    restart --> build
     build -- "green on main" --> apk["Android · android.yml<br/>builds the APK"]
     build -- "green on main" --> site["Worker · worker.yml<br/>deploys the site"]
     build -- "green on the commit" --> release
@@ -56,6 +59,9 @@ flowchart TB
     end
     build -- "green on a Dependabot branch" --> d_merge
 ```
+
+An arrow out of Build is `workflow_run` after a run a person started, and the `follow` job
+after one a bot started or restarted, which GitHub sends no `workflow_run` for (ADR-0244).
 
 Every job runs on GitHub's standard runners; nothing runs on a self-hosted machine.
 

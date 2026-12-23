@@ -6,8 +6,9 @@
 # head Build passes on, the merge job squashes its pull request into main.
 #
 # A push or a merge made with GITHUB_TOKEN starts no workflow, so each of those
-# jobs starts Build by hand on what it wrote: the branch, or main. Android and
-# Worker follow a Build started by hand on main as they follow a push.
+# jobs starts Build by hand on what it wrote: the branch, or main. No workflow_run
+# follows such a Build either, so its follow job starts what waits on it: this
+# workflow's merge job, or Android and Worker (ADR-0244).
 #
 # Only the locks job runs anything from the branch, and its token reads. The jobs
 # that write run nothing from it, and the push job commits lock files only.
@@ -22,6 +23,16 @@ on:
   workflow_run:
     workflows: [Build]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: The Dependabot branch Build passed on; its follow job fills this in.
+        required: true
+        type: string
+      commit:
+        description: The commit Build passed on, which must still be the pull request's head.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -105,11 +116,12 @@ jobs:
 
   merge:
     if: >-
-      github.event_name == 'workflow_run' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
-      !startsWith(github.event.workflow_run.head_branch, 'dependabot/github_actions/')
+      github.event.workflow_run.head_repository.full_name == github.repository)) &&
+      startsWith(github.event.workflow_run.head_branch || inputs.branch, 'dependabot/') &&
+      !startsWith(github.event.workflow_run.head_branch || inputs.branch, 'dependabot/github_actions/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -123,8 +135,8 @@ jobs:
       - name: Squash the pull request into main and start Build on main
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          BUILT: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || inputs.branch }}
+          BUILT: ${{ github.event.workflow_run.head_sha || inputs.commit }}
         run: |
           pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
             --json number,author,headRefOid,isCrossRepository,baseRefName \

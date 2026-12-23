@@ -7,7 +7,7 @@ namespace Flyback.Core.Tests.Architecture;
 /// <summary>
 /// Every workflow under <c>.github/workflows</c> keeps the rules in <c>.claude/skills/pipeline/SKILL.md</c>:
 /// it says what it does, declares its permissions, pins every action to a commit, times out every job,
-/// leaves no token behind a checkout and keeps expressions out of its scripts.
+/// leaves no token behind a checkout, keeps expressions out of its scripts and follows a bot's Build as it does a person's.
 /// </summary>
 [TestCategory(TestCategory.Unmeasured)]
 public partial class WorkflowTests
@@ -110,6 +110,22 @@ public partial class WorkflowTests
 
         expanded.ShouldBeEmpty($"{workflow}: an expression is pasted into the script before the shell parses it; pass it through env: (lines)");
     }
+
+    /// <summary>GitHub sends no <c>workflow_run</c> for a run started with <c>GITHUB_TOKEN</c>, so Build's <c>follow</c> job starts the same workflows.</summary>
+    [Fact]
+    public void Every_workflow_that_follows_Build_is_started_by_a_bots_Build_too()
+    {
+        string[] followers = [.. Directory.GetFiles(Repository.Path(".github", "workflows"), "*.yml").Select(file => Path.GetFileName(file))
+            .Where(workflow => Lines(workflow).Any(line => line.Trim() == "workflows: [Build]")).Order(StringComparer.Ordinal)];
+        string[] started = [.. Lines("ci.yml").Select(line => Started().Match(line)).Where(match => match.Success)
+            .Select(match => match.Groups["file"].Value).Order(StringComparer.Ordinal)];
+
+        followers.ShouldNotBeEmpty();
+        started.ShouldBe(followers);
+    }
+
+    [GeneratedRegex(@"^\s*gh workflow run (?<file>[\w.-]+\.yml)\s")]
+    private static partial Regex Started();
 
     [GeneratedRegex(@"^\s*(-\s+)?uses:\s*(?<action>\S+)(?<rest>.*)$")]
     private static partial Regex Uses();

@@ -83,3 +83,42 @@ jobs:
     uses: ./.github/workflows/native-tests.yml
     with:
       machines: '["windows","macos"]'
+
+  # A run started or restarted with GITHUB_TOKEN, as dependabot-prs.yml and
+  # restart.yml do, is followed by no workflow_run, so what waits on Build is
+  # started from here (ADR-0244). It checks nothing out, and a pull request of
+  # anyone's but Dependabot's never reaches it.
+  follow:
+    needs: [build, native]
+    if: >-
+      always() &&
+      (github.actor == 'github-actions[bot]' || github.triggering_actor == 'github-actions[bot]') &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start what follows Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PASSED: ${{ needs.build.result == 'success' && needs.native.result == 'success' }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$PASSED" != true ]; then
+            gh workflow run restart.yml --ref main -f build="$GITHUB_RUN_ID"
+            exit 0
+          fi
+          case "$BRANCH" in
+            main)
+              gh workflow run android.yml --ref main -f commit="$COMMIT"
+              gh workflow run worker.yml --ref main -f commit="$COMMIT" -f build="$GITHUB_RUN_ID"
+              ;;
+            dependabot/*)
+              gh workflow run dependabot-prs.yml --ref main -f branch="$BRANCH" -f commit="$COMMIT"
+              ;;
+          esac

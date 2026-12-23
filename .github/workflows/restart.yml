@@ -1,0 +1,49 @@
+# Restarts the jobs of a Build that GitHub dropped, up to three times (ADR-0244).
+#
+# GitHub cancels a job no machine has picked up in about fifteen minutes, and on
+# macOS that is common. The run is red though nothing failed. A job that ran and
+# failed is never restarted; scripts/restart-dropped.sh tells the two apart.
+#
+# Runs after every Build that did not pass. A Build started or restarted with
+# GITHUB_TOKEN is followed by no workflow_run, so its own follow job starts this
+# one by hand. That job does not run on a pull request that is not Dependabot's, so
+# a second drop there is restarted by hand.
+
+name: Restart
+
+run-name: Restart Build ${{ github.event.workflow_run.id || inputs.build }}
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: The id of the Build run whose dropped jobs start again.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # main's own script, whatever branch the Build was on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restart what was dropped
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || inputs.build }}
+        run: scripts/restart-dropped.sh "$RUN"

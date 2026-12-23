@@ -4,7 +4,11 @@
 # it starts with and says again what the web pages lack for every preset
 # (deploy/cloudflare/README.md). Runs when Build passes on a push to
 # main that touches what the site is built from, however late Build finishes, and
-# by hand.
+# by hand. A Build a bot started is followed by no workflow_run, so its follow job
+# starts this by hand and names the commit and the run (ADR-0244).
+#
+# What it deploys is the newest commit on main Build has passed on, so a Build
+# restarted late never puts an older site over a newer one.
 #
 # A workflow_run takes no paths filter, so the first job reads the pushed range
 # against the list itself, and the deploy is skipped rather than started and
@@ -18,7 +22,7 @@
 
 name: Worker
 
-run-name: Worker on ${{ github.event.workflow_run.head_sha || github.sha }}
+run-name: Worker on ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
 
 on:
   workflow_run:
@@ -26,6 +30,13 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit a Build passed on, given with build; deploys the branch's tip when both are empty.
+        type: string
+      build:
+        description: That Build's run id. The deploy is skipped when its range touches nothing the site is built from.
+        type: string
 
 permissions:
   contents: read
@@ -33,13 +44,16 @@ permissions:
 jobs:
   # Whether the pushed range touches what the site is built from. Only a push to
   # this repository's main, or a Build started on it by hand, that passed: a
-  # fork's pull request can have a branch called main too. The range starts at the commit the Build before this one
-  # built, since every push to main gets a Build of its own.
+  # fork's pull request can have a branch called main too. The range starts at the
+  # commit the Build before this one built, since every push to main gets a Build
+  # of its own.
   changes:
     if: >-
-      vars.WORKER_ENVIRONMENT != '' && github.event_name == 'workflow_run' &&
+      vars.WORKER_ENVIRONMENT != '' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build != '') ||
+      (github.event_name == 'workflow_run' &&
       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -47,10 +61,11 @@ jobs:
       contents: read
     outputs:
       touched: ${{ steps.range.outputs.touched }}
+      newest: ${{ steps.range.outputs.newest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || inputs.commit }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -58,9 +73,21 @@ jobs:
         id: range
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILT: ${{ github.event.workflow_run.head_sha }}
-          RUN: ${{ github.event.workflow_run.id }}
+          BUILT: ${{ github.event.workflow_run.head_sha || inputs.commit }}
+          RUN: ${{ github.event.workflow_run.id || inputs.build }}
         run: |
+          # The checkout holds this repository's branches only, so a fork's commit
+          # is never an answer here.
+          newest="$BUILT"
+          while read -r passed; do
+            if git merge-base --is-ancestor "$newest" "$passed" 2> /dev/null \
+              && git merge-base --is-ancestor "$passed" origin/main; then
+              newest="$passed"
+            fi
+          done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 50 \
+            --json event,headSha --jq '.[] | select(.event == "push" or .event == "workflow_dispatch") | .headSha')
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+
           base="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --limit 100 \
             --json databaseId,headSha --jq "map(select(.databaseId < $RUN))[0].headSha // empty")"
           # No earlier Build, or one off this line: deploy rather than guess.
@@ -90,10 +117,10 @@ jobs:
 
   deploy:
     needs: changes
-    # By hand there is nothing to wait for; after Build, only a range that touched the site.
+    # By hand, with no Build named, there is nothing to wait for; after Build, only a range that touched the site.
     if: >-
       ${{ !cancelled() && vars.WORKER_ENVIRONMENT != '' &&
-      (github.event_name == 'workflow_dispatch' || needs.changes.outputs.touched == 'true') }}
+      ((github.event_name == 'workflow_dispatch' && inputs.build == '') || needs.changes.outputs.touched == 'true') }}
     # A deploy finishes what it started, as Pages does.
     concurrency:
       group: worker
@@ -108,7 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.changes.outputs.newest || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
