@@ -42,9 +42,6 @@ internal sealed class InstalledPackSection
 
     public Control View { get; }
 
-    /// <summary>Whether the packs folder holds any pack, or held one when this window opened.</summary>
-    public bool Any { get; private set; }
-
     /// <summary>Raised once a pack is installed from a file, or removed.</summary>
     public event Action? Changed;
 
@@ -53,7 +50,6 @@ internal sealed class InstalledPackSection
     {
         var packs = installed();
 
-        Any |= packs.Count > 0;
         rows.Children.Clear();
 
         if (packs.Count == 0) rows.Children.Add(Text.Quiet("No packs are installed.", Text.Body));

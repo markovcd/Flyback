@@ -49,12 +49,6 @@ internal sealed class PackSiteSection : IDisposable
 
                 listed.AddRange(found);
 
-                if (found.Count > 0 && !Shares)
-                {
-                    Shares = true;
-                    Shared?.Invoke();
-                }
-
                 foreach (var pack in found) rows.Children.Add(Row(pack));
             },
             Empty = () => listed.Count == 0,
@@ -74,12 +68,6 @@ internal sealed class PackSiteSection : IDisposable
     }
 
     public Control View { get; }
-
-    /// <summary>Whether the site has answered with any pack at all.</summary>
-    public bool Shares { get; private set; }
-
-    /// <summary>Raised the first time the site answers with a pack.</summary>
-    public event Action? Shared;
 
     /// <summary>Raised once a pack from the site is installed.</summary>
     public event Action? Installed;

@@ -7,7 +7,7 @@ using Shouldly;
 
 namespace Flyback.Specs.Steps;
 
-/// <summary>The Packs window of an editor in a page, and a pack its picker hands it.</summary>
+/// <summary>The lists of packs, in the Packs window or the plugins window's tab, and a pack the picker hands them.</summary>
 [Binding]
 public sealed class PackWindowSteps(EditorDriver editor) : IDisposable
 {
@@ -15,6 +15,7 @@ public sealed class PackWindowSteps(EditorDriver editor) : IDisposable
     private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("flyback-page-packs-");
 
     [Given("the page keeps module packs")]
+    [Given("the editor keeps module packs")]
     public void GivenThePageKeepsPacks()
     {
         editor.Setup = editor.Setup with { Folders = editor.Setup.Folders with { PackFolder = folder.FullName } };
@@ -24,6 +25,9 @@ public sealed class PackWindowSteps(EditorDriver editor) : IDisposable
     [When("PACKS is pressed")]
     public void WhenPacksPressed() => editor.PressPanelButton("packs");
 
+    [When("the plugins window's Packs tab is opened")]
+    public void WhenPacksTabOpened() => editor.OpenPacksTab();
+
     [When("a module pack is installed there from a file:")]
     public void WhenInstalledFromAFile(string text)
     {
@@ -32,6 +36,7 @@ public sealed class PackWindowSteps(EditorDriver editor) : IDisposable
     }
 
     [Then("the Packs window says {string}")]
+    [Then("the Packs tab says {string}")]
     public void ThenThePacksWindowSays(string text) => editor.PacksWindowText.ShouldContain(text);
 
     public void Dispose() => folder.Delete(recursive: true);

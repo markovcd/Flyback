@@ -651,7 +651,19 @@ public sealed class EditorDriver(PatchContext context, HeadlessTurn turn) : Head
         DoWindow((open, _) =>
             UiTest.Press(Named<Button>(open, name)));
 
-    /// <summary>Every line of words the Packs window shows.</summary>
+    /// <summary>Opens the plugins window from the toolbar, on its Packs tab.</summary>
+    public void OpenPacksTab() =>
+        DoWindow((open, _) =>
+        {
+            UiTest.Press(Named<Button>(open, "plugins"));
+
+            // The window is put up once the plugins folder has been read, on a later turn than the click.
+            UiTest.Pump(() => open.GetVisualDescendants().OfType<TabControl>().Any(tabs => tabs.Name == "pluginTabs"), open);
+
+            Named<TabControl>(open, "pluginTabs").SelectedItem = Named<TabItem>(open, "packsTab");
+        });
+
+    /// <summary>Every line of words the packs page shows, in its own window or the plugins window's tab.</summary>
     public IReadOnlyList<string> PacksWindowText => ReadWindow(open => (IReadOnlyList<string>)[..
         Named<StackPanel>(open, "packsPage").GetVisualDescendants().OfType<TextBlock>()
             .Where(line => line.IsEffectivelyVisible)

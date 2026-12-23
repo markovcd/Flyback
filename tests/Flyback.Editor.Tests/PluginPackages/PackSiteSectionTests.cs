@@ -39,7 +39,6 @@ public sealed class PackSiteSectionTests : EditorTest
 
         using (section)
         {
-            section.Shares.ShouldBeTrue();
             All<TextBlock>(section.View).Select(t => t.Text).ShouldContain("ada.echoes 1.2.0");
             All<TextBlock>(section.View).Select(t => t.Text).ShouldContain("Wobble");
 
@@ -61,7 +60,7 @@ public sealed class PackSiteSectionTests : EditorTest
     }
 
     [AvaloniaFact]
-    public void A_site_with_no_packs_shares_none()
+    public void A_site_with_no_packs_says_so()
     {
         var search = new TextBox();
         var empty = new FakePackSite(Echoes) { Empty = true };
@@ -71,33 +70,15 @@ public sealed class PackSiteSectionTests : EditorTest
         _ = section.AskAsync();
         Pump(() => Named<TextBlock>(section.View, "packStatus").Text is { Length: > 0 } said && said != "Looking…", window);
 
-        section.Shares.ShouldBeFalse();
         Named<TextBlock>(section.View, "packStatus").Text.ShouldBe("No packs are shared on the preset site yet.");
     }
 
     private static Task<string?> NoFile() => Task.FromResult<string?>(null);
 
     [AvaloniaFact]
-    public void The_packs_tab_shows_once_the_site_shares_a_pack()
+    public void The_packs_tab_shows_with_no_pack_and_no_site()
     {
-        var search = new TextBox();
-        using var section = new PackSiteSection(new FakePackSite(Echoes).Site(), () => new Dictionary<string, string>(), _ => Task.FromResult<string?>(null), search);
-        var tabs = PluginTabs.Of(new StackPanel(), new InstalledPackSection(() => [], _ => "", NoFile), section);
-        var window = Show(new StackPanel { Children = { search, tabs } }, width: 700);
-
-        Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeFalse();
-
-        _ = section.AskAsync();
-        Pump(() => section.Shares, window);
-
-        Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeTrue();
-    }
-
-    [AvaloniaFact]
-    public void The_packs_tab_shows_an_installed_pack_with_no_site()
-    {
-        var installed = new InstalledPackSection(() => [new PackFile("ada.echoes", "1.2.0", [("ada.echoes.wobble", "Wobble")], "ada.echoes.fbks")], _ => "", NoFile);
-        var tabs = PluginTabs.Of(new StackPanel(), installed, site: null);
+        var tabs = PluginTabs.Of(new StackPanel(), new InstalledPackSection(() => [], _ => "", NoFile), site: null);
 
         Show(tabs, width: 700);
 
