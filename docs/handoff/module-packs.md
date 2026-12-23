@@ -52,8 +52,8 @@ in the project's shared files.
 ## Placing (landed, ADR-0242)
 
 A pack's module is one module in the catalog, expanded into its body just before the
-compiler walks the patch. Still to do: panel knobs and MIDI linked to its sockets, a probe
-or meter on the module itself.
+compiler walks the patch. A panel knob linked to one of its sockets, and MIDI through it,
+turns what the body reads there.
 
 ## Installing and bundles (landed, ADR-0243)
 

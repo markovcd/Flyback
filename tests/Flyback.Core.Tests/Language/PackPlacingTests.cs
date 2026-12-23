@@ -151,6 +151,50 @@ public class PackPlacingTests
             .ShouldBe(PackExpansion.Expand(patch, catalog).Nodes.Select(n => n.Id));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_panel_knob_linked_to_a_socket_turns_what_the_body_reads_there(bool played)
+    {
+        var catalog = Catalog();
+
+        Fingerprint(Turned("ada.echoes.wobble() |> out.left", catalog, "ada.echoes.wobble", "rate").CompileForAudio(catalog, played: played).Program)
+            .ShouldBe(Fingerprint(Turned("sine(freq: 3, amp: 0.25) |> out.left", NodeCatalog.BuiltIn, "osc.sine", "freq").CompileForAudio(NodeCatalog.BuiltIn, played: played).Program));
+    }
+
+    [Fact]
+    public void A_panel_knob_turns_an_input_that_is_handed_straight_out()
+    {
+        const string pack = "pack ada.wires 1.0.0\nmodule wire(in = 0 in 0..8) = in";
+        var catalog = Catalog(pack);
+
+        SameSound(
+            Turned("ada.wires.wire() |> out.left", catalog, "ada.wires.wire", "in"), catalog,
+            Turned("value() |> out.left", NodeCatalog.BuiltIn, "value", "value"));
+    }
+
+    [Fact]
+    public void An_unwired_input_holds_still_a_socket_that_would_otherwise_run_on_time()
+    {
+        var catalog = Catalog("pack ada.still 1.0.0\nmodule still(at = 0.25) = sine(in: at, freq: 1)");
+
+        SameSound(
+            Built("ada.still.still() |> out.left", catalog), catalog,
+            Built("sine(in: value(0.25), freq: 1) |> out.left", NodeCatalog.BuiltIn));
+    }
+
+    /// <summary>A patch with one knob, at a quarter, linked to a socket over 0 to 8.</summary>
+    private static Patch Turned(string source, ModuleCatalog catalog, string type, string socket)
+    {
+        var patch = Built(source, catalog);
+        var knob = patch.AddControl("Glow", 0.25f);
+        var port = catalog.Require(type).Inputs.Select(p => p.Name).ToList().IndexOf(socket);
+
+        ControlMap.Link(patch.Nodes.Single(n => n.TypeId == type), port, new ControlLink(knob.Id, 0f, 8f));
+
+        return patch;
+    }
+
     [Fact]
     public void A_module_switched_off_hands_its_in_on()
     {

@@ -34,6 +34,17 @@ public sealed class PackSteps
         patch = load.Patch;
     }
 
+    [When("a panel knob is linked to the {string} of its {string}, over {float} to {float}")]
+    public void WhenAKnobIsLinked(string socket, string typeId, float low, float high)
+    {
+        var port = modules.Require(typeId).Inputs.Select(input => input.Name).ToList().IndexOf(socket);
+
+        ControlMap.Link(Patch.Nodes.Single(n => n.TypeId == typeId), port, new ControlLink(Patch.AddControl("Glow").Id, low, high));
+    }
+
+    [When("that panel knob is turned to {float}")]
+    public void WhenTheKnobIsTurned(float value) => Patch.Controls.ShouldNotBeNull().Single().Value = value;
+
     [Then("the patch holds the one module {string} besides the Output")]
     public void ThenOneModule(string typeId) =>
         Patch.Nodes.Select(n => n.TypeId).Where(id => id != "output").ShouldBe([typeId]);

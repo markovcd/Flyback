@@ -18,6 +18,23 @@ Feature: Module packs
     Then the patch holds the one module "ada.echoes.half" besides the Output
     And with the pack the speakers play 0.4
 
+  Scenario: A panel knob turns an input of a pack's module
+    Given the pack:
+      """
+      pack ada.echoes 1.0.0
+
+      /// A steady level, halved.
+      module half(level = 0.8) = level * 0.5
+      """
+    When the text is read with the pack:
+      """
+      ada.echoes.half() |> out.left
+      out.volume = 1
+      """
+    And a panel knob is linked to the "level" of its "ada.echoes.half", over 0 to 1
+    And that panel knob is turned to 0.5
+    Then with the pack the speakers play 0.25
+
   Scenario: A pack's module offers choices, and the text picks one by name
     Given the pack:
       """

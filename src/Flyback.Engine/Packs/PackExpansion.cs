@@ -121,7 +121,15 @@ internal static class PackExpansion
             }
             else
             {
-                nodes.Single(n => n.Id == target).InputValues[wire.TargetPort] = node.InputValues[input];
+                var reads = nodes.Single(n => n.Id == target);
+
+                // A socket that rests on a signal reads a number only from a wire.
+                if (catalog.Require(reads.TypeId).Inputs[wire.TargetPort].NormalledTo is not null)
+                {
+                    var held = Held(input);
+                    wires.Add(new Connection(held.Node, held.Port, target, wire.TargetPort));
+                }
+                else Rest(reads, wire.TargetPort, input);
             }
         }
 
@@ -138,14 +146,29 @@ internal static class PackExpansion
         }
 
         // An output wired straight from an input is what feeds that input, or the number it holds.
-        (Guid Node, int Port)? Fed(int input)
-        {
-            if (feeding.TryGetValue(input, out var source)) return source;
+        (Guid Node, int Port)? Fed(int input) => feeding.TryGetValue(input, out var source) ? source : Held(input);
 
-            var held = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, Inside(node.Id, stencil.Sockets[input]));
-            held.InputValues[0] = node.InputValues[input];
-            nodes.Add(held);
-            return (held.Id, 0);
+        // A module inside giving the number an unwired input rests on.
+        (Guid Node, int Port) Held(int input)
+        {
+            var id = Inside(node.Id, stencil.Sockets[input]);
+
+            if (nodes.All(n => n.Id != id))
+            {
+                var held = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, id);
+                Rest(held, 0, input);
+                nodes.Add(held);
+            }
+
+            return (id, 0);
+        }
+
+        // Rests a socket inside where an unwired input does: on its number, or the panel knob it follows.
+        void Rest(NodeInstance inside, int port, int input)
+        {
+            inside.InputValues[port] = node.InputValues[input];
+
+            if (ControlMap.Of(node, input) is { } link) ControlMap.Link(inside, port, link);
         }
     }
 
