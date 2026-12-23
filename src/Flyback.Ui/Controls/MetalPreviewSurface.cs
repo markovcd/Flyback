@@ -33,8 +33,18 @@ public sealed class MetalPreviewSurface : PreviewSurface, IGpuPreview, ICaptured
 
     public bool ProcessorStandsIn => true;
 
+    private IFrameSink? capture;
+
     /// <summary>Who wants the frames, handed each one on the thread that drew it.</summary>
-    IFrameSink? ICapturedPreview.Capture { get => picture.Capture; set => picture.Capture = value; }
+    IFrameSink? ICapturedPreview.Capture
+    {
+        get => capture;
+        set
+        {
+            capture = value;
+            Refresh();
+        }
+    }
 
     /// <summary>Every frame is in memory already, so a recording is never refused here.</summary>
     string? ICapturedPreview.CaptureUnavailable => null;
@@ -50,6 +60,9 @@ public sealed class MetalPreviewSurface : PreviewSurface, IGpuPreview, ICaptured
     }
 
     private protected override void Retire() => picture.Dispose();
+
+    /// <summary>A frame goes to whoever wanted it when it began, so a recording's first is none drawn before it, perhaps at another size.</summary>
+    private protected override void Snapshot() => picture.Sink = capture;
 
     /// <summary>Handed to Metal, which smooths the frame as it resolves it.</summary>
     public override Smoothing Smoothing
@@ -82,11 +95,8 @@ public sealed class MetalPreviewSurface : PreviewSurface, IGpuPreview, ICaptured
         private bool retired;
         private byte[] captured = [];
 
-        public IFrameSink? Capture
-        {
-            get => Volatile.Read(ref field);
-            set => Volatile.Write(ref field, value);
-        }
+        /// <summary>Who takes the frame about to be drawn; set on the UI thread with no frame in flight.</summary>
+        public IFrameSink? Sink { get; set; }
 
         /// <summary>Set from the UI thread, read by the next frame.</summary>
         public Smoothing Smoothing { get; set; }
@@ -129,7 +139,7 @@ public sealed class MetalPreviewSurface : PreviewSurface, IGpuPreview, ICaptured
             renderer.Smoothing = Smoothing;
             renderer.Render(patch, time, width, height, destination, stride, live);
 
-            if (Capture is { } sink) Hand(sink, destination, width, height, stride);
+            if (Sink is { } sink) Hand(sink, destination, width, height, stride);
         }
 
         /// <summary>Whether the frame last handed back is one behind the frame drawn last.</summary>
@@ -142,7 +152,7 @@ public sealed class MetalPreviewSurface : PreviewSurface, IGpuPreview, ICaptured
 
             renderer.CatchUp(width, height, destination, stride);
 
-            if (Capture is { } sink) Hand(sink, destination, width, height, stride);
+            if (Sink is { } sink) Hand(sink, destination, width, height, stride);
         }
 
         /// <summary>

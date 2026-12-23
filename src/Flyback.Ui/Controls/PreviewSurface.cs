@@ -79,6 +79,11 @@ public class PreviewSurface : Control, IPreviewSurface
     /// <summary>Whether the frame on screen is one behind the last one drawn, as a renderer that overlaps its frames leaves it.</summary>
     private protected virtual bool Behind => false;
 
+    /// <summary>Takes what the next frame needs beyond the base's own snapshot, on the UI thread before it is drawn.</summary>
+    private protected virtual void Snapshot()
+    {
+    }
+
     /// <summary>Reads the frame still in flight into <paramref name="destination"/>, on the thread that draws.</summary>
     private protected virtual void CatchUp(Span<byte> destination, int stride, PixelSize size)
     {
@@ -315,6 +320,7 @@ public class PreviewSurface : Control, IPreviewSurface
         // than halfway down this one.
         var played = live;
         var smoothing = Smoothing;
+        Snapshot();
 
         if (bufferSize != size)
         {

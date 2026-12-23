@@ -58,6 +58,30 @@ public class MetalPreviewTests : EditorTest
         sink.Alpha.ShouldBe((byte)255);
     }
 
+    [AvaloniaFact]
+    [TestCategory(TestCategory.Gpu)]
+    public void A_recording_takes_no_frame_begun_before_it()
+    {
+        TestCategory.Gpu.Require(MetalHere(out var why), $"No Metal here. {why}");
+
+        var host = new PreviewHost(() => new MetalPreviewSurface());
+        var sink = new Sink();
+        var window = Show(host, width: 320);
+
+        host.Resolution = new PixelSize(320, 180);
+        host.Program = Program("Plasma");
+
+        // The first frame opens the device and compiles the patch, so it is still being drawn below.
+        _ = host.Child.ShouldBeAssignableTo<PreviewSurface>()!.Tick();
+
+        host.Resolution = new PixelSize(160, 90);
+        host.BeginCapture(sink).ShouldBeNull();
+
+        Draw(host, window, () => sink.Frames >= 1);
+
+        sink.Sizes.ShouldAllBe(size => size == new PixelSize(160, 90));
+    }
+
     /// <summary>
     /// Metal hands back each frame a frame late, so a picture held still must not stop
     /// on the one before: a patch opened while paused shows itself, not the last patch.
@@ -111,6 +135,9 @@ public class MetalPreviewTests : EditorTest
     {
         public int Frames { get; private set; }
 
+        /// <summary>Every frame's size, in order.</summary>
+        public List<PixelSize> Sizes { get; } = [];
+
         public int Width { get; private set; }
 
         public int Height { get; private set; }
@@ -122,6 +149,7 @@ public class MetalPreviewTests : EditorTest
 
         public void Accept(ReadOnlySpan<byte> rgba, int width, int height)
         {
+            Sizes.Add(new PixelSize(width, height));
             Width = width;
             Height = height;
             Alpha = rgba[3];
