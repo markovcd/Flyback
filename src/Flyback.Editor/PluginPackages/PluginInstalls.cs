@@ -1,6 +1,5 @@
 using Avalonia.Platform.Storage;
 using Flyback.Core.Graph;
-using Flyback.Editor.Canvas;
 using Flyback.Editor.Controls;
 using Flyback.Editor.Hubs;
 using Flyback.Editor.Notices;
@@ -31,9 +30,8 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
     private readonly Playback playback;
     private readonly Reactions reactions;
     private readonly Usage usage;
-    private readonly Packs.PackShelf packs;
+    private readonly PackSections packs;
     private readonly PackOffer packOffer;
-    private readonly CanvasHistory canvas;
 
     /// <summary>
     /// The patch the plugins window was opened for, which a restart from inside it opens
@@ -58,12 +56,10 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
         PluginInstallerFactory installers,
         Reactions reactions,
         Usage usage,
-        Packs.PackShelf packs,
-        PackOffer packOffer,
-        CanvasHistory canvas)
+        PackSections packs,
+        PackOffer packOffer)
     {
         this.packs = packs;
-        this.canvas = canvas;
         this.packOffer = packOffer;
         this.reactions = reactions;
         this.usage = usage;
@@ -239,11 +235,9 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
             (plugin, downloaded) => InstallFromSiteAsync(pluginSite!, plugin, downloaded),
             plugin => ShowInstalledAsync(pluginSite, plugin), wanted, run);
 
-        var installedPacks = packs.Installs ? new InstalledPackSection(packs.Installed, id => packs.Remove(id, canvas.Patch)) : null;
+        var installedPacks = packs.Installed();
 
-        using var packSection = installedPacks is not null && site.Root is { } root
-            ? new PackSiteSection(new PackSite(site.Http, root), packs.Versions, pack => InstallPackAsync(new PackSite(site.Http, root), pack), hub.Search)
-            : null;
+        using var packSection = installedPacks is null ? null : packs.Shared(hub.Search);
 
         // Read before the window goes up, so the rows do not arrive above whatever is showing.
         await hub.RereadAsync();
@@ -269,9 +263,6 @@ internal sealed class PluginInstalls : IReactTo<PluginsAsked>, IReactTo<PluginsM
 
         return MissingPlugins.StillNeeded(Awaited, had);
     }
-
-    private async Task<string?> InstallPackAsync(PackSite packSite, SitePack pack) =>
-        await packs.InstallAsync(packSite, pack, CancellationToken.None);
 
     private async Task<string?> InstallFromSiteAsync(PluginSite pluginSite, SitePlugin plugin, Action downloaded)
     {

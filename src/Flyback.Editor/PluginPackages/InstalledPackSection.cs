@@ -8,22 +8,34 @@ using Colors = Flyback.Ui.Controls.Colors;
 
 namespace Flyback.Editor.PluginPackages;
 
-/// <summary>The packs in the packs folder, on the plugins window's Packs tab, each with a Remove button.</summary>
+/// <summary>The packs in the packs folder, each with a Remove button, under what a pack is and a button that installs one from a file.</summary>
 internal sealed class InstalledPackSection
 {
     private readonly Func<IReadOnlyList<PackFile>> installed;
     private readonly Func<string, string> remove;
     private readonly StackPanel rows = new() { Name = "installedPacks", Spacing = 10 };
-    private readonly TextBlock said = new() { Name = "removedNotice", FontSize = Text.Body, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock said = new() { Name = "installedNotice", FontSize = Text.Body, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
     /// <param name="installed">Reads the packs folder.</param>
     /// <param name="remove">Deletes a pack by its id, and says how that went.</param>
-    public InstalledPackSection(Func<IReadOnlyList<PackFile>> installed, Func<string, string> remove)
+    /// <param name="fromFile">Asks for a pack file and installs it, and says how that went, or null where none was picked.</param>
+    public InstalledPackSection(Func<IReadOnlyList<PackFile>> installed, Func<string, string> remove, Func<Task<string?>> fromFile)
     {
         this.installed = installed;
         this.remove = remove;
 
-        View = new StackPanel { Name = "installedPackSection", Spacing = 6, Children = { Heading(), said, rows } };
+        var about = Text.Quiet("A module pack is a text file (.fbks) that adds modules to the module list.", Text.Body);
+        about.Name = "aboutPacks";
+        about.TextWrapping = TextWrapping.Wrap;
+
+        var pick = new Button { Name = "installPackFile", Content = "Install from a file…", FontSize = Text.Body, Margin = new Thickness(0, 4, 0, 4) };
+
+        pick.Click += async (_, _) =>
+        {
+            if (await fromFile() is { } answer) Say(answer);
+        };
+
+        View = new StackPanel { Name = "installedPackSection", Spacing = 6, Children = { Heading(), about, pick, said, rows } };
 
         Reread();
     }
@@ -33,8 +45,8 @@ internal sealed class InstalledPackSection
     /// <summary>Whether the packs folder holds any pack, or held one when this window opened.</summary>
     public bool Any { get; private set; }
 
-    /// <summary>Raised once a pack is removed.</summary>
-    public event Action? Removed;
+    /// <summary>Raised once a pack is installed from a file, or removed.</summary>
+    public event Action? Changed;
 
     /// <summary>Reads the packs folder again and lists what it holds.</summary>
     public void Reread()
@@ -57,13 +69,7 @@ internal sealed class InstalledPackSection
 
         var button = new Button { Name = "removePack", Content = "Remove", FontSize = Text.Body, VerticalAlignment = VerticalAlignment.Center };
 
-        button.Click += (_, _) =>
-        {
-            said.Text = remove(pack.Id);
-            said.IsVisible = true;
-            Reread();
-            Removed?.Invoke();
-        };
+        button.Click += (_, _) => Say(remove(pack.Id));
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Tag = pack };
 
@@ -72,6 +78,14 @@ internal sealed class InstalledPackSection
         row.Children.Add(button);
 
         return row;
+    }
+
+    private void Say(string answer)
+    {
+        said.Text = answer;
+        said.IsVisible = true;
+        Reread();
+        Changed?.Invoke();
     }
 
     private static TextBlock Heading() => new()

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace Flyback.Plugins.Hosting;
@@ -8,8 +7,6 @@ namespace Flyback.Plugins.Hosting;
 /// <summary>The module packs shared on the preset site, as <c>/api/v1/packs</c> lists them.</summary>
 internal sealed class PackSite(HttpClient http, Uri root)
 {
-    private static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
     public Uri Root { get; } = root;
 
     /// <summary>
@@ -51,37 +48,14 @@ internal sealed class PackSite(HttpClient http, Uri root)
         if (response.Content.Headers.ContentLength is > InstalledPacks.MostBytes)
             throw new InvalidDataException($"The pack is over {InstalledPacks.MostBytes / 1024} KB.");
 
-        var bytes = await Limited(await response.Content.ReadAsStreamAsync(cancel), cancel);
+        await using var body = await response.Content.ReadAsStreamAsync(cancel);
+
+        var bytes = await PackText.ReadAsync(body, cancel);
 
         if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), pack.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("What was downloaded is not the pack the site lists.");
 
-        try
-        {
-            return Strict.GetString(bytes).TrimStart('﻿');
-        }
-        catch (DecoderFallbackException)
-        {
-            throw new InvalidDataException("What was downloaded is not a pack's text.");
-        }
-    }
-
-    private static async Task<byte[]> Limited(Stream stream, CancellationToken cancel)
-    {
-        await using var _ = stream;
-        using var kept = new MemoryStream();
-        var buffer = new byte[81920];
-
-        int read;
-        while ((read = await stream.ReadAsync(buffer, cancel)) > 0)
-        {
-            if (kept.Length + read > InstalledPacks.MostBytes)
-                throw new InvalidDataException($"The pack is over {InstalledPacks.MostBytes / 1024} KB.");
-
-            kept.Write(buffer, 0, read);
-        }
-
-        return kept.ToArray();
+        return PackText.Decode(bytes) ?? throw new InvalidDataException("What was downloaded is not a pack's text.");
     }
 
     /// <summary>The listing, read. A pack missing its id, pack, version or hash, or whose file is on another site, is left out.</summary>

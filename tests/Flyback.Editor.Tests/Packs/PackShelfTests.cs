@@ -145,6 +145,22 @@ public sealed class PackShelfTests : EditorTest
         Directory.EnumerateFiles(folder.FullName).ShouldBeEmpty();
     }
 
+    [AvaloniaTheory]
+    [Xunit.InlineData(InstalledPacks.MostBytes + 1, (byte)'/', "Pack not installed: mine.fbks. The pack is over 1024 KB.")]
+    [Xunit.InlineData(64, 0xFF, "Pack not installed: mine.fbks is not text.")]
+    public async Task A_file_too_long_or_not_text_is_refused(long length, byte filling, string said)
+    {
+        var path = Path.Combine(folder.CreateSubdirectory("picked").FullName, "mine.fbks");
+        var bytes = new byte[length];
+        Array.Fill(bytes, filling);
+        await File.WriteAllBytesAsync(path, bytes, Xunit.TestContext.Current.CancellationToken);
+
+        var shelf = Service<PackShelf>(Window());
+
+        (await shelf.InstallAsync(StorageFiles.OnDisk(path), Xunit.TestContext.Current.CancellationToken)).ShouldBe(said);
+        shelf.Versions().ShouldBeEmpty();
+    }
+
     [AvaloniaFact]
     public void Removing_a_pack_deletes_its_file_and_takes_its_modules_out_of_the_module_list()
     {

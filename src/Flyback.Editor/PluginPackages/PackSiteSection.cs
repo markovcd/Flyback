@@ -58,7 +58,7 @@ internal sealed class PackSiteSection : IDisposable
                 foreach (var pack in found) rows.Children.Add(Row(pack));
             },
             Empty = () => listed.Count == 0,
-            Nothing = () => "Nothing on the preset site matches.",
+            Nothing = () => string.IsNullOrWhiteSpace(search.Text) ? "No packs are shared on the preset site yet." : "Nothing on the preset site matches.",
             Failed = (fresh, _) => { if (fresh) Clear(); },
         };
 

@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using Flyback.Core.Graph;
 using Flyback.Editor.Shell;
 using Flyback.Engine.Graph;
@@ -41,7 +42,6 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
         }
 
         plugins.Take(modules);
-        Changed?.Invoke();
 
         if (problems is [var first, ..])
             report.Say($"A pack in the packs folder has a problem: {first}", string.Join('\n', problems));
@@ -53,20 +53,20 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
     /// Writes the pack in <paramref name="text"/> into the packs folder and takes its modules
     /// into the module list, saying what it did or why not.
     /// </summary>
-    public PackInstalled? Install(string text)
+    public PackInstalled? Install(string text) => Take(text).Installed;
+
+    /// <summary><see cref="Install"/>, with what it said.</summary>
+    private (PackInstalled? Installed, string Said) Take(string text)
     {
-        if (folders.PackFolder is not { } folder)
-        {
-            report.Say("Pack not installed: this editor has no packs folder.");
-            return null;
-        }
+        if (folders.PackFolder is not { } folder) return (null, Said("Pack not installed: this editor has no packs folder."));
 
         var (installed, problems) = InstalledPacks.Install(plugins.Plain, folder, text);
 
         if (installed is null)
         {
-            report.Say($"Pack not installed: {problems[0]}", string.Join('\n', problems));
-            return null;
+            var refused = $"Pack not installed: {problems[0]}";
+            report.Say(refused, string.Join('\n', problems));
+            return (null, refused);
         }
 
         Refresh();
@@ -78,13 +78,29 @@ internal sealed class PackShelf(PluginCatalog plugins, EditorFolders folders, Re
             ? $"Updated pack {installed.Id} from {was} to {installed.Version}: {names}."
             : $"Installed pack {installed.Id} {installed.Version}: {names}. Its modules are in the module list.";
 
-        report.Say(kept ? said : said + NotKept);
-
-        return installed;
+        return (installed, Said(kept ? said : said + NotKept));
     }
 
-    /// <summary>Raised once the packs folder has been read again, with a pack added, written or removed.</summary>
-    public event Action? Changed;
+    /// <summary>Reads the pack in <paramref name="file"/> and installs it, saying how that went.</summary>
+    /// <returns>What became of it, for the window that asked.</returns>
+    public async Task<string> InstallAsync(IStorageFile file, CancellationToken cancel)
+    {
+        byte[] bytes;
+
+        try
+        {
+            await using var stream = await file.OpenReadAsync();
+            bytes = await PackText.ReadAsync(stream, cancel);
+        }
+        catch (Exception ex)
+        {
+            return Said($"Pack not installed: {file.Name}. {ex.Message}");
+        }
+
+        return PackText.Decode(bytes) is { } text
+            ? Take(text).Said
+            : Said($"Pack not installed: {file.Name} is not text.");
+    }
 
     /// <summary>Whether this editor installs packs at all: it has a folder to keep them in.</summary>
     public bool Installs => folders.PackFolder is not null;

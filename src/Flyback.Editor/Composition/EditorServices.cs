@@ -232,6 +232,7 @@ internal static class EditorServices
         services.AddSingleton<PatchLevels>();
         services.AddPart<PackOffer>();
         services.AddPart<PluginInstalls>();
+        services.AddSingleton<PackSections>();
         services.AddPart<PackWindow>();
         services.AddPart<SoundFailureReport>();
         services.AddPart<PresetAudition>();

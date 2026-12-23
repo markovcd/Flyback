@@ -280,25 +280,10 @@ internal sealed class Toolbar
 
         program.Children.Add(Settings);
 
-        Action? showPacks = null;
-
         if (host.InstallsPlugins) program.Children.Add(Plugins);
 
-        // Where plugins are not installed, packs have a window of their own, shown once one is installed.
-        else if (packs.Installs)
-        {
-            void ShowPacks()
-            {
-                var wanted = packs.Installed().Count > 0;
-
-                if (wanted == program.Children.Contains(Packs)) return;
-                if (wanted) program.Children.Insert(program.Children.IndexOf(Settings) + 1, Packs);
-                else program.Children.Remove(Packs);
-            }
-
-            ShowPacks();
-            showPacks = ShowPacks;
-        }
+        // Where plugins are not installed, packs have a window of their own.
+        else if (packs.Installs) program.Children.Add(Packs);
 
         if (host.ShowsAbout) program.Children.Add(About);
 
@@ -355,15 +340,6 @@ internal sealed class Toolbar
         };
 
         View.SizeChanged += (_, e) => Overflow.Fit(e.NewSize.Width);
-
-        if (showPacks is not null)
-        {
-            packs.Changed += () =>
-            {
-                showPacks();
-                Overflow.Fit(View.Bounds.Width);
-            };
-        }
 
         // Every button with a legend under its symbol.
         ContentControl[] labeled =

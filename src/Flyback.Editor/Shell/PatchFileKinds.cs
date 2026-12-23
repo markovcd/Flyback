@@ -43,6 +43,12 @@ internal static class PatchFileKinds
     internal static IReadOnlyList<FilePickerFileType> OpenKinds() =>
         [PatchFileType, BundleFileType, SourceFileType];
 
+    /// <summary>A module pack, which is text like a patch written in the language.</summary>
+    internal static FilePickerFileType PackKind => new("Module pack")
+    {
+        Patterns = [$"*.{PatchLanguage.FileExtension}"],
+    };
+
     /// <summary>One format as the file picker asks about it.</summary>
     private static FilePickerFileType Kind(ClipFormat format) =>
         new(format.Label) { Patterns = [$"*{format.Extension}"] };

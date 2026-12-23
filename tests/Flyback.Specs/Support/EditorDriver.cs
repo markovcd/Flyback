@@ -651,6 +651,12 @@ public sealed class EditorDriver(PatchContext context, HeadlessTurn turn) : Head
         DoWindow((open, _) =>
             UiTest.Press(Named<Button>(open, name)));
 
+    /// <summary>Every line of words the Packs window shows.</summary>
+    public IReadOnlyList<string> PacksWindowText => ReadWindow(open => (IReadOnlyList<string>)[..
+        Named<StackPanel>(open, "packsPage").GetVisualDescendants().OfType<TextBlock>()
+            .Where(line => line.IsEffectivelyVisible)
+            .Select(line => line.Text ?? string.Empty)]);
+
     /// <summary>The words a panel button shows, all of them together.</summary>
     public string PanelButtonText(string name) => ReadWindow(open =>
         string.Join(" ", Named<Button>(open, name).GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));

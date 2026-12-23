@@ -72,14 +72,17 @@ public sealed class PackSiteSectionTests : EditorTest
         Pump(() => Named<TextBlock>(section.View, "packStatus").Text is { Length: > 0 } said && said != "Looking…", window);
 
         section.Shares.ShouldBeFalse();
+        Named<TextBlock>(section.View, "packStatus").Text.ShouldBe("No packs are shared on the preset site yet.");
     }
+
+    private static Task<string?> NoFile() => Task.FromResult<string?>(null);
 
     [AvaloniaFact]
     public void The_packs_tab_shows_once_the_site_shares_a_pack()
     {
         var search = new TextBox();
         using var section = new PackSiteSection(new FakePackSite(Echoes).Site(), () => new Dictionary<string, string>(), _ => Task.FromResult<string?>(null), search);
-        var tabs = PluginTabs.Of(new StackPanel(), new InstalledPackSection(() => [], _ => ""), section);
+        var tabs = PluginTabs.Of(new StackPanel(), new InstalledPackSection(() => [], _ => "", NoFile), section);
         var window = Show(new StackPanel { Children = { search, tabs } }, width: 700);
 
         Named<TabItem>(tabs, "packsTab").IsVisible.ShouldBeFalse();
@@ -93,7 +96,7 @@ public sealed class PackSiteSectionTests : EditorTest
     [AvaloniaFact]
     public void The_packs_tab_shows_an_installed_pack_with_no_site()
     {
-        var installed = new InstalledPackSection(() => [new PackFile("ada.echoes", "1.2.0", [("ada.echoes.wobble", "Wobble")], "ada.echoes.fbks")], _ => "");
+        var installed = new InstalledPackSection(() => [new PackFile("ada.echoes", "1.2.0", [("ada.echoes.wobble", "Wobble")], "ada.echoes.fbks")], _ => "", NoFile);
         var tabs = PluginTabs.Of(new StackPanel(), installed, site: null);
 
         Show(tabs, width: 700);
@@ -109,7 +112,7 @@ public sealed class PackSiteSectionTests : EditorTest
         {
             folder.Clear();
             return $"Removed pack {id} 1.2.0.";
-        });
+        }, NoFile);
 
         var search = new TextBox();
         using var section = new PackSiteSection(
@@ -124,7 +127,7 @@ public sealed class PackSiteSectionTests : EditorTest
         Press(Named<Button>(installed.View, "removePack"));
         Settle(window);
 
-        Named<TextBlock>(installed.View, "removedNotice").Text.ShouldBe("Removed pack ada.echoes 1.2.0.");
+        Named<TextBlock>(installed.View, "installedNotice").Text.ShouldBe("Removed pack ada.echoes 1.2.0.");
         All<Button>(installed.View).ShouldNotContain(b => b.Name == "removePack");
         Named<Button>(section.View, "installPack").Content.ShouldBe("Install");
     }
