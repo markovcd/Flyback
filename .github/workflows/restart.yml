@@ -4,10 +4,8 @@
 # macOS that is common. The run is red though nothing failed. A job that ran and
 # failed is never restarted; scripts/restart-dropped.sh tells the two apart.
 #
-# Runs after every Build that did not pass. A Build started or restarted with
-# GITHUB_TOKEN is followed by no workflow_run, so its own follow job starts this
-# one by hand. That job does not run on a pull request that is not Dependabot's, so
-# a second drop there is restarted by hand.
+# Runs after every Build that did not pass. A Build started with GITHUB_TOKEN is
+# followed by no workflow_run, so its own follow job starts this one by hand.
 
 name: Restart
 

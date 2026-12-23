@@ -22,10 +22,10 @@ pass, and `scripts/restart-dropped.sh` restarts it when every job that did not p
 GitHub's own note that no runner took it. A run with any other failure is left alone: a test that
 failed is never run again to see whether it passes.
 
-**A Build a bot started or restarted starts what follows it itself.** Its last job, `follow`,
-dispatches Android and Worker on `main`, the merge on a Dependabot branch, or Restart when it did
-not pass. A Build a person started is still followed by `workflow_run`, so an ordinary pull request
-never needs a token that can start workflows.
+**A Build a bot started starts what follows it itself.** Its last job, `follow`, dispatches Android
+and Worker on `main`, the merge on a Dependabot branch, or Restart when it did not pass. A Build a
+person started is still followed by `workflow_run`, also after a bot restarts it, so no pull
+request's run needs a token that can start workflows.
 
 **Worker deploys the newest commit on `main` that Build has passed on.** A Build restarted late
 finishes after its successors, and its own commit would put an older site over a newer one.
@@ -35,6 +35,4 @@ finishes after its successors, and its own commit would put an older site over a
 - A `main` that is red has something wrong with it, or was dropped four times running.
 - What waits on Build is named in two places, its `workflow_run` trigger and `follow`;
   `WorkflowTests` fails when they disagree.
-- The two may both fire for one Build. Each follower can run twice on a commit: the second APK
-  replaces the first, the second merge finds no pull request, and the second deploy changes nothing.
 - A dropped job in any other workflow is still restarted by hand, with the same script.

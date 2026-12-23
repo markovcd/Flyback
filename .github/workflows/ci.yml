@@ -84,18 +84,13 @@ jobs:
     with:
       machines: '["windows","macos"]'
 
-  # A run started or restarted with GITHUB_TOKEN, as dependabot-prs.yml and
-  # restart.yml do, is followed by no workflow_run, so what waits on Build is
-  # started from here (ADR-0244). It checks nothing out, and a pull request of
-  # anyone's but Dependabot's never reaches it.
+  # A run dependabot-prs.yml started with GITHUB_TOKEN is followed by no
+  # workflow_run, so what waits on Build is started from here (ADR-0244). github.actor
+  # is who started the run, whoever restarts it, and a restart by a bot of a run a
+  # person started does send one.
   follow:
     needs: [build, native]
-    if: >-
-      always() &&
-      (github.actor == 'github-actions[bot]' || github.triggering_actor == 'github-actions[bot]') &&
-      (github.event_name != 'pull_request' ||
-      (github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository))
+    if: always() && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -106,8 +101,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PASSED: ${{ needs.build.result == 'success' && needs.native.result == 'success' }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
         run: |
           if [ "$PASSED" != true ]; then
             gh workflow run restart.yml --ref main -f build="$GITHUB_RUN_ID"

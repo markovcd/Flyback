@@ -61,7 +61,7 @@ flowchart TB
 ```
 
 An arrow out of Build is `workflow_run` after a run a person started, and the `follow` job
-after one a bot started or restarted, which GitHub sends no `workflow_run` for (ADR-0244).
+after one a bot started, which GitHub sends no `workflow_run` for (ADR-0244).
 
 Every job runs on GitHub's standard runners; nothing runs on a self-hosted machine.
 
