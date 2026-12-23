@@ -4,7 +4,9 @@ Planned on 2026-11-16, on `main` at `57aa9ab0`. It is on TODO.md; take it off th
 delete this file, in the commit that lands the last of it.
 
 - **Kind:** Plan
-- **Status:** Open. `fold` (ADR-0236), the header and `module` (ADR-0241), and placing a pack's module as one module expanded before compiling (ADR-0242) loading the packs installed in a folder and bundles carrying them (ADR-0243) landed; every host taking a bundle's packs, and the editor taking a pack added to its folder while it runs, landed, and so did socket ranges and choices, named outputs and the Interval module for running with memory; Effects is written as a pack; installing from a file landed; the preset site stores, checks and lists packs, `flyback-cli packs search` and `packs get` install from it, and the plugins window's Packs tab lists the site's packs to install.
+- **Status:** Open. Packs work on every host, are announced in the guide, the help, the site and
+  the changelog, and the Effects plugin's modules are written as one (ADR-0245). What is left is
+  the other plugins' modules, listed under How much moves.
 
 ## What is wanted
 
@@ -68,7 +70,7 @@ program driving the editor calls (`PackShelf`). The viewer, the CLI and the web
 viewer compile a bundle with its packs too. A pack file opened or dropped on the editor is
 installed rather than opened (`PackShelf.Install`): checked, written as `<id>.fbks` over any
 earlier version, and its modules join the list. `flyback-cli packs install` and `packs list` do
-the same from a script, kept out of the help while packs are dark. The preset site takes, checks and lists packs at `/api/v1/packs`; `flyback-cli packs get` and the plugins window's Packs tab (`PackSiteSection`) install from it, and the admin page publishes, unpublishes and deletes them. A patch refused for a module the site's packs offer asks to install them (`PackOffer`, `MissingPacks`) and opens once they are in. The Packs tab lists the installed packs with a Remove button, and `flyback-cli packs remove` does it from a script; a removed pack's modules stay until the next start, so an open patch keeps them. People submit a pack at `submit-pack.html` and browse them at `shared-packs.html`, both unlinked and `noindex` while packs are dark; linking them from the plugins page and the menu is part of coming out of the dark. The web editor keeps its packs folder in memory and copies it into the browser's storage after each install or removal (`BrowserPacks`), so packs are back at the next visit. Where plugins are not installed, in a page and on a phone, a Packs button is always on the toolbar and opens the same lists in a window of their own (`PackWindow`). The lists say what a pack is and install one from a file (`PackSections`). Still to do: coming out of the dark.
+the same from a script. The preset site takes, checks and lists packs at `/api/v1/packs`; `flyback-cli packs get` and the plugins window's Packs tab (`PackSiteSection`) install from it, and the admin page publishes, unpublishes and deletes them. A patch refused for a module the site's packs offer asks to install them (`PackOffer`, `MissingPacks`) and opens once they are in. The Packs tab lists the installed packs with a Remove button, and `flyback-cli packs remove` does it from a script; a removed pack's modules stay until the next start, so an open patch keeps them. People submit a pack at `submit-pack.html` and browse them at `shared-packs.html`, linked from the plugins page and the tour. The web editor keeps its packs folder in memory and copies it into the browser's storage after each install or removal (`BrowserPacks`), so packs are back at the next visit. Where plugins are not installed, in a page and on a phone, a Packs button is always on the toolbar and opens the same lists in a window of their own (`PackWindow`). The lists say what a pack is and install one from a file (`PackSections`).
 
 ## Saving, versioning and checking
 
@@ -95,17 +97,27 @@ the same from a script, kept out of the help while packs are dark. The preset si
 
 ## How much moves
 
-About 50 of the 61 modules in the module plugins: Effects (4), Voice (12), Mastering (7),
-Easy (2), Figures (3), Fractals (3), Picture (all but Text) and Drawings' Rotate, Scale,
-Translate and Perspective. Not Speak, Mouth, Path or Text.
+**Effects (4) moved** (ADR-0245): `src/plugins/Flyback.Plugins.Effects/Modules/flyback.effects.fbks`,
+the same sound and picture in all fourteen presets that use it, bit for bit. `EffectsPackTests`
+holds each module to recorded samples.
 
-## Order
+A module moves only if nothing about it is lost. Of the 50 others in Voice, Mastering, Easy,
+Figures, Fractals, Picture and Drawings, 12 use nothing the text lacks: Fade, Fold, Arc, Box,
+Circle, Combine, Fill, Line, Rotate, Scale, Translate and Perspective. The rest need, most
+common first:
 
-1. The five language pieces above, each landing dark (landed).
-2. Port Effects as one pack (landed, dark: `src/packs/flyback.effects.fbks`). `EffectsPackTests`
-   holds it to the plugin by type id, sockets, and sound and picture sample for sample. The ops
-   are not the same, since the plugin computes outputs nobody wired and a Sine adds its
-   `amp` and `bias`. Moving the plugin over still needs saved Echo settings carried from the
-   `echo` key to `pack`, and the pack shipped in the app rather than a folder.
-3. Install a pack from a file (landed) and from the preset site; load packs on iOS and the web.
-4. Move the other plugins' modules over one plugin at a time.
+| Missing from the text | Who needs it |
+|---|---|
+| An input that rests on the clock or a coordinate until wired (`NormalledTo`) | Most of Voice, Figures and Fractals, Cells, Fractal, Raymarch, Drum, Synth |
+| An input shown as a duration, a note or a whole number (`PortDisplay`) | Crush, Decay, Euclid, Hiss, Compressor, Limiter, Drum, Synth, Plot, Polygon, Posterise, Star |
+| A socket that carries a color (`PortKind.Color`) | Julia, Mandelbrot, Orbit, Grade, Hsv, Layer, Palette, Plot, Posterise, Raymarch |
+| A module marked as for the sound only (`ModuleSinks`) | Decay, Hiss, most of Mastering |
+| A right input that rests on the left one (`NormalledFrom`) | Most of Mastering |
+| An editor of its own in the inspector | Overtones, Plate, Fractal, Layer, Text, Path |
+
+Moving a picture module also has to be measured first: a cycle keeps a plane a pixel, and
+the ops a body makes are run for every one.
+
+Every one of these plugins is already linked into the phones and the web editor, so moving
+them brings a user nothing new there. What the table's first three rows would bring is packs
+that feel as finished as the shipped modules.

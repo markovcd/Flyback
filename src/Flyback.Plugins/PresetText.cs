@@ -23,11 +23,7 @@ public static class PresetText
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(resource);
 
-        using var stream = assembly.GetManifestResourceStream(resource)
-            ?? throw new InvalidOperationException($"{assembly.GetName().Name} carries no resource '{resource}'.");
-        using var reader = new StreamReader(stream);
-
-        var source = reader.ReadToEnd();
+        var source = TextResource.Read(assembly, resource);
         var header = SourceHeader.Read(source);
 
         return new PatchPreset(name, modules => Build(source, resource, modules), header.Description, kind)

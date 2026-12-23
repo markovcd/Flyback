@@ -134,12 +134,13 @@ public abstract record ExtraField(string Key, string Label)
         /// was opened on a machine where the thing was unplugged. See
         /// <see cref="SampleExtra"/>, which reports rather than forgets.
         /// </remarks>
-        internal string Value(JsonNode? stored) =>
-            stored?.GetValueKind() == JsonValueKind.String
-            && stored.AsValue().TryGetValue<string>(out var chosen)
-            && !string.IsNullOrWhiteSpace(chosen)
-                ? chosen
-                : Fallback;
+        internal string Value(JsonNode? stored) => stored?.GetValueKind() switch
+        {
+            JsonValueKind.String when stored.AsValue().TryGetValue<string>(out var chosen) && !string.IsNullOrWhiteSpace(chosen) => chosen,
+            // Choices that are numbers are saved as texts, and a number field's value as a number: one may become the other.
+            JsonValueKind.Number when stored.ToJsonString() is var number && Options.Any(option => option.Id == number) => number,
+            _ => Fallback,
+        };
 
         /// <summary>
         /// What to call <paramref name="id"/>, and the id itself where nothing in

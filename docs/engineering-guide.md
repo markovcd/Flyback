@@ -451,7 +451,8 @@ folder out from under it.
 |---|---|---|
 | WinIO, MacIO, LinuxIO | Sound and MIDI per platform ([0063](adr/0063-one-plugin-per-platform-for-sound-and-midi.md)) | `NAudio.Wasapi` for WASAPI in WinIO; ASIO and the others are hand-written P/Invoke |
 | AndroidIO | Sound and MIDI on Android, linked into `Flyback.Editor.Android` rather than loaded from a folder ([0184](adr/0184-the-editor-runs-on-android-with-its-plugins-linked-in.md)) | none |
-| Picture, Voice, Effects, Mastering | Modules and presets | none |
+| Picture, Voice, Mastering | Modules and presets | none |
+| Effects | Modules written as text, read through `ModuleText` ([0245](adr/0245-a-plugin-may-ship-its-modules-as-text.md)), and presets | none |
 
 LinuxIO and AndroidIO share `src/plugins/Shared/Audio`, the thread a blocking device is written or read
 on; MacIO and AndroidIO share `src/plugins/Shared/Midi`, the reader that cuts a stream of MIDI bytes

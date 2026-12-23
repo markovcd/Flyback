@@ -1,0 +1,41 @@
+# ADR-0245: A plugin may ship its modules as text
+
+**Status:** Accepted · 2026-12-24 · *user-directed* · follows
+[0241](0241-a-module-pack-is-a-text-that-offers-modules-by-id.md) and
+[0242](0242-a-pack-module-is-one-module-expanded-before-it-is-compiled.md)
+
+## Context
+
+A module pack holds modules written in the text. The modules in this repository's own
+plugins are C#, and moving them into packs was the last step of the plan. An installed pack
+is a file in a folder, which a saved patch names and a bundle carries; the shipped modules
+are in every copy of Flyback, so they need neither.
+
+## Decision
+
+**`ModuleText.Modules(assembly, resource)` gives a plugin the modules of an embedded
+`.fbks`**, as `PresetText.Preset` gives it a patch. The file is a pack, checked by the same
+parser, under the plugin's own provider id, so its type ids are what they would be in C#.
+
+**The modules are the plugin's.** No pack is registered for them: a patch records the
+plugin, a bundle carries nothing, and the Packs tab does not list them. A setting is filed
+under its module's own name.
+
+**A body is built the first time a patch places it.** An installed pack builds every
+module, and every way its choices combine, to find a stranger's mistake at the door. A
+plugin's text is held by its own tests, and `Register` runs on every start.
+
+**Effects is written this way**: Chorus, Flanger, Phaser and Echo. All fourteen shipped
+presets that use them play and draw the same, bit for bit.
+
+## Consequences
+
+- A phaser wired into the picture keeps nine numbers a pixel, where the C# one kept none,
+  though it draws the same wire: a cycle in the text is a plane to the eye (ADR-0075).
+- A chorus or a flanger holds a two-second buffer a side, the Delay module's, rather than
+  one cut to its sweep.
+- `NodeCatalog.DelayEchoed`, `ExtraState.Number` and `ModuleCategories.TimeEffects` are
+  named by no plugin here any more and stay in the contract, promised in
+  `ContractSurfaceTests`.
+- The other plugins stay in C#. What the text cannot say yet, module by module, is in
+  `docs/handoff/module-packs.md`.

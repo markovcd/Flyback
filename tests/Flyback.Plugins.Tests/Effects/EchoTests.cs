@@ -53,6 +53,18 @@ public class EchoTests
         Loudest(Played("side", 1, knobs)).ShouldBeInRange(Rate * 2 / 8 - 2, Rate * 2 / 8 + 2);
     }
 
+    /// <summary>A patch saved while the steps per beat were a number field holds a number there, not a text.</summary>
+    [Fact]
+    public void Steps_per_beat_saved_as_a_number_are_kept()
+    {
+        var patch = new PatchBuilder(Catalog);
+        var echo = Echo(patch, "row", (TempoPort, 2f), (LeftPort, 3f), (FeedbackPort, 0f), (MixPort, 1f));
+
+        echo.SetState("echo", new JsonObject { ["taps"] = "row", ["division"] = 8 });
+
+        Loudest(Heard(patch, echo, 0)).ShouldBeInRange(Rate * 3 / 16 - 2, Rate * 3 / 16 + 2);
+    }
+
     /// <summary>
     /// A Multiply, two Divides and two Delays wired the way every track wires them,
     /// against this. Equal rather than close, on both sides and both ways round.
@@ -97,7 +109,12 @@ public class EchoTests
     private static double[] Played(string taps, int side, params (int Port, float Value)[] knobs)
     {
         var b = new PatchBuilder(Catalog);
-        var echo = Echo(b, taps, knobs);
+
+        return Heard(b, Echo(b, taps, knobs), side);
+    }
+
+    private static double[] Heard(PatchBuilder b, NodeInstance echo, int side)
+    {
         var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
 
         b.Wire(echo, side, sink, OutputModule.LeftPort);

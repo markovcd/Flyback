@@ -1,5 +1,4 @@
 using Flyback.Core;
-using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
@@ -10,11 +9,10 @@ using Xunit;
 
 namespace Flyback.Plugins.Tests.Effects;
 
-/// <summary>The Effects pack, held to the Effects plugin it is written from: the same sockets, and the same sound and picture, sample for sample.</summary>
-/// <remarks>
-/// Not the same ops: the plugin computes every output whether wired or not, and a pack's Sine
-/// multiplies by its 'amp' and adds its 'bias', so the registers and a few identities differ.
-/// </remarks>
+/// <summary>
+/// The Effects plugin's modules, written in the text, held to the same text read as an
+/// installed pack: every setting builds, with the same sockets, sound and picture.
+/// </summary>
 public class EffectsPackTests
 {
     private const int Rate = GlobalConstants.SampleRate;
@@ -25,7 +23,7 @@ public class EffectsPackTests
 
     private static ModuleCatalog Packed()
     {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, File.ReadAllText(Repository.Path("src", "packs", "flyback.effects.fbks")));
+        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, File.ReadAllText(Repository.Path("src", "plugins", "Flyback.Plugins.Effects", "Modules", "flyback.effects.fbks")));
 
         issues.ShouldBeEmpty(string.Join("; ", issues.Select(i => $"line {i.Line}: {i.Message}")));
 
@@ -37,7 +35,7 @@ public class EffectsPackTests
     [InlineData("flyback.effects.flanger")]
     [InlineData("flyback.effects.phaser")]
     [InlineData("flyback.effects.echo")]
-    public void It_offers_the_plugins_module_by_the_same_id_with_the_same_sockets(string typeId)
+    public void Read_as_a_pack_it_offers_the_plugins_module_by_the_same_id_with_the_same_sockets(string typeId)
     {
         var pack = Pack.Get(typeId).ShouldNotBeNull();
         var plugin = Plugin.Get(typeId).ShouldNotBeNull();
@@ -48,36 +46,51 @@ public class EffectsPackTests
         pack.Outputs.Select(p => (p.Name, p.Help)).ShouldBe(plugin.Outputs.Select(p => (p.Name, p.Help)));
     }
 
-    public static TheoryData<string> Patches =>
-    [
-        "flyback.effects.chorus(in: x, rate: 1.3, depth: 0.9, mix: 0.7) |> out.left",
-        "flyback.effects.chorus(in: x).wide |> out.left",
-        "flyback.effects.chorus(in: x, rate: 3).lfo |> out.left",
-        "flyback.effects.flanger(in: x, rate: 2, depth: 0.6, feedback: -0.7, mix: 0.8) |> out.left",
-        "flyback.effects.phaser(in: x, rate: 2, depth: 0.9, feedback: 0.8, mix: 0.9) |> out.left",
-        "flyback.effects.echo(in: x, tempo: 3, left: 2, right: 1.5, feedback: 0.6, mix: 0.5).right |> out.left",
-        "flyback.effects.echo(in: x, tempo: 3, taps: \"side\", division: 3).right |> out.left",
-    ];
-
     [Theory]
-    [MemberData(nameof(Patches))]
-    public void It_plays_what_the_plugin_plays(string text)
+    [InlineData("flyback.effects.chorus")]
+    [InlineData("flyback.effects.flanger")]
+    [InlineData("flyback.effects.phaser")]
+    [InlineData("flyback.effects.echo")]
+    public void The_plugins_module_says_what_each_input_is_for_and_belongs_to_no_pack(string typeId)
     {
-        var heard = Heard(text, Pack);
-        var expected = Heard(text, Plugin);
+        var plugin = Plugin.Get(typeId).ShouldNotBeNull();
 
-        for (var i = 0; i < heard.Length; i++) heard[i].ShouldBe(expected[i], $"sample {i}");
+        plugin.Inputs.ShouldAllBe(p => p.Help.Length > 0);
+        plugin.Skin.ShouldBeOfType<ModuleSkin.Palette>().Glyph.ShouldNotBeNullOrEmpty();
+        PackModules.SourceOf(plugin).ShouldBeNull();
     }
 
-    /// <summary>On the picture the effects are a wire and only 'lfo' moves, in the pack as in the plugin.</summary>
-    [Theory]
-    [MemberData(nameof(Patches))]
-    public void It_draws_what_the_plugin_draws(string text)
-    {
-        var drawn = Drawn(text.Replace("out.left", "out.color"), Pack);
-        var expected = Drawn(text.Replace("out.left", "out.color"), Plugin);
+    /// <summary>Moments through half a second of noise, in samples.</summary>
+    private static readonly int[] Moments = [1000, 5000, 9000, 14000, 20000, 23999];
 
-        drawn.ShouldBe(expected);
+    /// <summary>A module sounds the same from one version to the next, because saved patches are built on it.</summary>
+    [Theory]
+    [InlineData("flyback.effects.chorus(in: x, rate: 1.3, depth: 0.9, mix: 0.7) |> out.left", 0.15826139f, -0.5530219f, 0.49617663f, 0.34441832f, -0.48424003f, -0.2716062f)]
+    [InlineData("flyback.effects.chorus(in: x).wide |> out.left", -0.47529012f, -0.59263176f, -0.03697423f, 0.17916578f, -0.1475214f, -0.20543765f)]
+    [InlineData("flyback.effects.chorus(in: x, rate: 3).lfo |> out.left", 0.38268346f, 0.9238795f, -0.38268352f, -0.70710665f, 1f, 0.00039261166f)]
+    [InlineData("flyback.effects.flanger(in: x, rate: 2, depth: 0.6, feedback: -0.7, mix: 0.8) |> out.left", -0.13073568f, 0.007957086f, -0.3390986f, 0.5504541f, -0.6040408f, -0.3627899f)]
+    [InlineData("flyback.effects.phaser(in: x, rate: 2, depth: 0.9, feedback: 0.8, mix: 0.9) |> out.left", -0.6055418f, 0.30727348f, 0.69422966f, -0.091467224f, 0.071993336f, 0.08437898f)]
+    [InlineData("flyback.effects.echo(in: x, tempo: 3, left: 2, right: 1.5, feedback: 0.6, mix: 0.5).right |> out.left", -0.15987483f, -0.24346504f, 0.045238584f, -0.15249339f, -0.4555812f, -0.033302754f)]
+    [InlineData("flyback.effects.echo(in: x, tempo: 3, taps: \"side\", division: 3).right |> out.left", -0.38369957f, -0.5843161f, 0.06460719f, -0.19620742f, -0.5852803f, -0.20785418f)]
+    public void It_keeps_its_sound(string text, params float[] expected)
+    {
+        var heard = Heard(text, Plugin);
+
+        for (var i = 0; i < Moments.Length; i++) heard[Moments[i]].ShouldBe(expected[i], 1e-5f, $"sample {Moments[i]}");
+    }
+
+    [Theory]
+    [InlineData("flyback.effects.chorus(in: x, rate: 1.3, depth: 0.9, mix: 0.7)")]
+    [InlineData("flyback.effects.chorus(in: x).wide")]
+    [InlineData("flyback.effects.flanger(in: x, rate: 2, depth: 0.6, feedback: -0.7, mix: 0.8)")]
+    [InlineData("flyback.effects.phaser(in: x, rate: 2, depth: 0.9, feedback: 0.8, mix: 0.9)")]
+    [InlineData("flyback.effects.echo(in: x, tempo: 3, left: 2, right: 1.5, feedback: 0.6, mix: 0.5).right")]
+    [InlineData("flyback.effects.echo(in: x, tempo: 3, taps: \"side\", division: 3).left")]
+    public void On_the_picture_it_is_a_wire(string text)
+    {
+        var drawn = Drawn($"{text} |> out.color", Plugin);
+
+        for (var i = 0; i < drawn.Length; i++) drawn[i].ShouldBe(i / 32f - 1f, 1e-6f);
     }
 
     private static float[] Drawn(string text, ModuleCatalog catalog)

@@ -123,15 +123,14 @@ public class ModulationTests
     }
 
     [Fact]
-    public void A_chorus_holds_two_delay_lines_and_no_feedback()
+    public void A_chorus_holds_a_delay_line_for_each_side_wired_and_no_feedback()
     {
-        var program = Audio(ChorusType, 0);
+        Audio(ChorusType, 0).DelayLengths.Count.ShouldBe(1);
 
-        program.DelayLengths.Count.ShouldBe(2);
+        var both = Audio(ChorusType, 0, 1);
 
-        // Both sized for the far end of the sweep, since a buffer cannot be
-        // resized from the audio thread even though the delay can be swept.
-        foreach (var length in program.DelayLengths) length.ShouldBe(0.022f, 1e-6f);
+        both.DelayLengths.Count.ShouldBe(2);
+        both.PlaneCount.ShouldBe(0);
     }
 
     /// <summary>
@@ -210,17 +209,17 @@ public class ModulationTests
     // --- the phaser ------------------------------------------------------------
 
     /// <summary>
-    /// Four stages and the loop round them, plus the two cells the emitter keeps
-    /// for everything — the clock and the flag. No delay lines at all, which is
-    /// the point: this is the module that would have needed an opcode.
+    /// Two loops in each of four stages and one round them all, plus the two cells the
+    /// emitter keeps for the clock and the flag. No delay line at all.
     /// </summary>
     [Fact]
-    public void A_phaser_is_five_cells_and_no_buffer()
+    public void A_phaser_is_loops_one_evaluation_deep_and_no_buffer()
     {
         var program = Audio(PhaserType, 0);
 
         program.DelayLengths.ShouldBeEmpty();
-        program.UnitCount.ShouldBe(7);
+        program.PlaneCount.ShouldBe(9);
+        program.UnitCount.ShouldBe(2);
     }
 
     /// <summary>
@@ -328,11 +327,12 @@ public class ModulationTests
 
         // Three lines for the ear: the flanger's one and the chorus's two.
         audio.Program.DelayLengths.Count.ShouldBe(3);
-        audio.Program.UnitCount.ShouldBe(7);
+        audio.Program.PlaneCount.ShouldBe(9);
 
         // And none at all for the eye, because nothing is wired to the color.
         video.Program.DelayLengths.ShouldBeEmpty();
         video.Program.UnitCount.ShouldBe(0);
+        video.Program.PlaneCount.ShouldBe(0);
     }
 
     // --- harness ----------------------------------------------------------------
@@ -350,8 +350,7 @@ public class ModulationTests
         patch.Connect(effect.Id, port, sink.Id, OutputModule.LeftPort);
 
         var program = patch.CompileForAudio(Catalog).Program;
-        var delays = new DelayState(
-            program.DelayLengths, Rate, program.PhaseCount, program.UnitCount);
+        var delays = new DelayState(program, Rate);
 
         var registers = program.AllocateRegisters();
         var output = new float[signal.Length];
@@ -407,7 +406,7 @@ public class ModulationTests
         return patch.CompileForVideo(Catalog).Program;
     }
 
-    private static CompiledPatch Audio(string typeId, int port)
+    private static CompiledPatch Audio(string typeId, int left, int? right = null)
     {
         var patch = new Patch();
 
@@ -416,7 +415,9 @@ public class ModulationTests
         var sink = Add(patch, OutputModule.TypeId);
 
         patch.Connect(coord.Id, 0, effect.Id, 0);
-        patch.Connect(effect.Id, port, sink.Id, OutputModule.LeftPort);
+        patch.Connect(effect.Id, left, sink.Id, OutputModule.LeftPort);
+
+        if (right is { } port) patch.Connect(effect.Id, port, sink.Id, OutputModule.RightPort);
 
         return patch.CompileForAudio(Catalog).Program;
     }

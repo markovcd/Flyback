@@ -3,15 +3,16 @@ using Flyback.Plugins;
 using Flyback.Plugins.Effects;
 
 // Every module Register adds, so it can be listed before the plugin runs.
-[assembly: FlybackModule(EchoModule.TypeId, "Echo")]
-[assembly: FlybackModule(ChorusModule.TypeId, "Chorus")]
-[assembly: FlybackModule(FlangerModule.TypeId, "Flanger")]
-[assembly: FlybackModule(PhaserModule.TypeId, "Phaser")]
+[assembly: FlybackModule("flyback.effects.echo", "Echo")]
+[assembly: FlybackModule("flyback.effects.chorus", "Chorus")]
+[assembly: FlybackModule("flyback.effects.flanger", "Flanger")]
+[assembly: FlybackModule("flyback.effects.phaser", "Phaser")]
 
 namespace Flyback.Plugins.Effects;
 
 /// <summary>
-/// The effects built on a delay line: a tempo echo, chorus, flanger and phaser.
+/// The effects built on a delay line: a tempo echo, chorus, flanger and phaser, each written
+/// in the text language.
 /// </summary>
 /// <remarks>
 /// Delay and Reverb, the plainer pair this plugin's own modules are built on, are
@@ -29,14 +30,7 @@ public sealed class EffectsPlugin : IFlybackPlugin
 
     public void Register(IPluginRegistry registry)
     {
-        registry.AddModules(
-            Provider,
-            [
-                EchoModule.Definition,
-                ChorusModule.Definition,
-                FlangerModule.Definition,
-                PhaserModule.Definition,
-            ]);
+        registry.AddModules(Provider, ModuleText.Modules(typeof(EffectsPlugin).Assembly, "flyback.effects.fbks"));
 
         registry.AddPresets(
         [

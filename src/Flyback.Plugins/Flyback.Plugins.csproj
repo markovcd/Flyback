@@ -61,7 +61,6 @@
     -->
     <InternalsVisibleTo Include="Flyback.Plugins.Picture" />
     <InternalsVisibleTo Include="Flyback.Plugins.Voice" />
-    <InternalsVisibleTo Include="Flyback.Plugins.Effects" />
     <InternalsVisibleTo Include="Flyback.Plugins.Mastering" />
   </ItemGroup>
 

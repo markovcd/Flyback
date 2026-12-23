@@ -580,6 +580,31 @@ Presets are listed under their heading by name, a plugin's among the engine's ow
 
 A preset that reaches for another plugin's modules is allowed and worth a moment's care: it is built when it is picked, so a missing plugin surfaces there, as a text that does not build and names the module it could not find. Say in the preset's description which plugin it needs.
 
+### Modules written as text
+
+A module made only of modules Flyback already has needs no `Emit`. Write it in the text language as a [module pack](language.md#module-packs) does, embed the `.fbks` in your plugin, and hand its modules over with `ModuleText.Modules`:
+
+```text
+// yours.tones.fbks
+pack yours.tones 1.0.0
+
+/// A tone and a quieter copy of it.
+/// category: Oscillators
+module pair(freq = 220 in 20..2000 "In hertz: how high it is.") = {
+  let wave = sine(freq: freq)
+
+  out out = wave "The tone."
+  out soft = wave * 0.3 "The same, quieter."
+}
+```
+
+```csharp
+public void Register(IPluginRegistry registry) =>
+    registry.AddModules(Provider, ModuleText.Modules(typeof(YoursPlugin).Assembly, "yours.tones.fbks"));
+```
+
+The id on the `pack` line is your provider's id, two words or more joined by a point, so this plugin's provider is `yours.tones` and its module `yours.tones.pair`. The text places only Flyback's built-in modules, not yours or another plugin's. A mistake in a module's body throws when a patch first places it, so place each one, at every setting, in a test.
+
 ## 8. Sound and MIDI backends
 
 The application has no platform-specific code in it at all; every sound device is a plugin. A backend is two classes: one that offers itself, one that opens the device.

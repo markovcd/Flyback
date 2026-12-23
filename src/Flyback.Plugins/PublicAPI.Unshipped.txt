@@ -1,4 +1,6 @@
 #nullable enable
+Flyback.Plugins.ModuleText
+static Flyback.Plugins.ModuleText.Modules(System.Reflection.Assembly! assembly, string! resource) -> System.Collections.Generic.IReadOnlyList<Flyback.Core.Graph.NodeDef!>!
 Flyback.Plugins.IPluginRegistry.AddVideoOutput(Flyback.Plugins.Video.IVideoOutput! output) -> void
 Flyback.Plugins.Video.IVideoFeed
 Flyback.Plugins.Video.IVideoFeed.Send(in Flyback.Plugins.Video.VideoFrame frame) -> void
