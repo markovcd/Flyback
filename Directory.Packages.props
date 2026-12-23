@@ -40,7 +40,7 @@
       than with the framework, so neither moves when Avalonia does.
     -->
     <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
-    <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1" />
+    <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
 
     <!--
       The editor in a browser: the natives Avalonia.Browser brings are linked by an
@@ -64,7 +64,7 @@
 
   <!-- The command line, the preset site, and the two platform plugins that need something. -->
   <ItemGroup>
-    <PackageVersion Include="NAudio.Wasapi" Version="3.3.0" />
+    <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
   </ItemGroup>
@@ -83,7 +83,7 @@
     <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
     <PackageVersion Include="Reqnroll.xunit.v3" Version="3.3.4" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
-    <PackageVersion Include="Verify.XunitV3" Version="33.9.2" />
+    <PackageVersion Include="Verify.XunitV3" Version="33.9.4" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
   </ItemGroup>
