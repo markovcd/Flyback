@@ -5,6 +5,8 @@
     <OutputType>Library</OutputType>
     <!-- For UnhurriedClicks: the platform's settings can only be replaced through Avalonia's own service locator. -->
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <!-- AVA3001 says only that the line above is there. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);AVA3001</MSBuildWarningsAsMessages>
   </PropertyGroup>
 
   <!--

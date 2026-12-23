@@ -24,7 +24,8 @@ public sealed class StatusBarSteps(EditorDriver editor) : IDisposable
     public void WhenTimed()
     {
         // Pumping without pause starves the compiler's below-normal thread on a loaded Windows runner.
-        editor.IlSettles(TimeSpan.FromSeconds(30)).ShouldBeTrue("the sound's IL was never built");
+        // The other suites can too, for as long as they keep every core busy, so the deadline only catches a hang.
+        editor.IlSettles(TimeSpan.FromMinutes(3)).ShouldBeTrue("the sound's IL was never built");
 
         var deadline = DateTime.UtcNow.AddSeconds(10);
 
