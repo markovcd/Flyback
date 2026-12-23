@@ -29,11 +29,12 @@ updates:
       interval: weekly
     labels: []
 
-    # Version 18 pulls a StringTools that MSBuildLocator refuses (MSBL001) in
-    # tools/TestOnlyMembers. Lift this when global.json's SDK carries MSBuild 18.
+    # Skia and HarfBuzz move by hand, managed and native together. Flyback.Editor
+    # takes them only through its SVG controls, so Dependabot moves them by writing
+    # a VersionOverride into its project, which Directory.Packages.props forbids.
     ignore:
-      - dependency-name: Microsoft.Build.Framework
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "SkiaSharp*"
+      - dependency-name: "HarfBuzzSharp*"
 
     # Every package in one pull request a week: separate ones each move part of
     # the lock files and conflict with one another once the first is in.

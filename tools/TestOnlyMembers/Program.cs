@@ -17,7 +17,7 @@ static bool IsTest(string path) => path.Replace((char)92, (char)47).Contains("/t
 static async Task Run(string sln, string outFile)
 {
     using var ws = MSBuildWorkspace.Create(new Dictionary<string, string> { { "Configuration", "Debug" } });
-    ws.WorkspaceFailed += (_, e) => { if (e.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure) Console.Error.WriteLine(e.Diagnostic.Message); };
+    ws.RegisterWorkspaceFailedHandler(e => { if (e.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure) Console.Error.WriteLine(e.Diagnostic.Message); });
     var solution = await ws.OpenSolutionAsync(sln);
     Console.Error.WriteLine($"projects: {solution.Projects.Count()}");
     // Keyed by Key, not by symbol: a project can see another through a compilation of its own, whose symbols are not equal to the declaring one's.
