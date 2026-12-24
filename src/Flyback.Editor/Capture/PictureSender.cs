@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Flyback.Core;
 using Flyback.Gpu;
-using Flyback.Plugins.Settings;
 using Flyback.Plugins.Video;
 
 namespace Flyback.Editor.Capture;
@@ -19,8 +18,8 @@ internal sealed class PictureSender : IFrameSink, IDisposable
     /// <summary>How long the thread waits for a frame before looking whether it should stop.</summary>
     private static readonly TimeSpan Idle = TimeSpan.FromMilliseconds(100);
 
-    private readonly IVideoOutput output;
-    private readonly SettingValues values;
+    private readonly string name;
+    private readonly Func<VideoFormat, IVideoFeed> open;
     private readonly double framesPerSecond;
     private readonly Action<string> failed;
 
@@ -45,10 +44,12 @@ internal sealed class PictureSender : IFrameSink, IDisposable
 
     /// <param name="framesPerSecond">The most frames a second sent, and the rate the output is told to expect.</param>
     /// <param name="failed">Told once, on the sending thread, why sending stopped, when the output refuses or throws.</param>
-    public PictureSender(IVideoOutput output, SettingValues values, double framesPerSecond, Action<string> failed)
+    /// <param name="name">The output as a person knows it, for saying why sending stopped.</param>
+    /// <param name="open">Opens the output for frames of a size, with what it was set to.</param>
+    public PictureSender(string name, Func<VideoFormat, IVideoFeed> open, double framesPerSecond, Action<string> failed)
     {
-        this.output = output;
-        this.values = values;
+        this.name = name;
+        this.open = open;
         this.framesPerSecond = framesPerSecond;
         this.failed = failed;
 
@@ -127,7 +128,7 @@ internal sealed class PictureSender : IFrameSink, IDisposable
         catch (Exception ex)
         {
             stopping = true;
-            failed($"Stopped sending the picture to {output.Name}: {ex.Message}");
+            failed($"Stopped sending the picture to {name}: {ex.Message}");
         }
         finally
         {
@@ -142,7 +143,7 @@ internal sealed class PictureSender : IFrameSink, IDisposable
         {
             feed?.Dispose();
             feed = null;
-            feed = output.Create(new VideoFormat(width, height, framesPerSecond), values);
+            feed = open(new VideoFormat(width, height, framesPerSecond));
             (feedWidth, feedHeight) = (width, height);
             bgra = new byte[width * height * 4];
         }

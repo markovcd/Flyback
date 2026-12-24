@@ -104,6 +104,10 @@ internal sealed class PluginCatalog
     /// <summary>Every place installed that the picture can be sent to.</summary>
     public IReadOnlyList<IVideoOutput> VideoOutputs { get; }
 
+    /// <summary>The installed picture output called <paramref name="id"/>, whether or not it can send here, or null.</summary>
+    public IVideoOutput? VideoOutput(string id) =>
+        VideoOutputs.FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.Ordinal));
+
     /// <summary>Every place the picture can be sent to here, by id.</summary>
     public IReadOnlyList<IVideoOutput> UsableVideoOutputs => VideoOutputs
         .Where(Supported)

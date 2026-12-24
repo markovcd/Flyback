@@ -122,7 +122,7 @@ internal sealed class SendingSection : ISettingsSection, IDisposable
 
     private void Show(OutputSettings current)
     {
-        var saved = outputs.FirstOrDefault(o => o.Id == current.PictureOutput);
+        var saved = plugins.VideoOutput(current.PictureOutput);
 
         to.SelectedIndex = saved is null ? 0 : outputs.ToList().IndexOf(saved) + 1;
         Present(saved, current);
@@ -156,7 +156,7 @@ internal sealed class SendingSection : ISettingsSection, IDisposable
     /// <param name="quiet">Whether to keep a refusal off the report line, for a retry nobody asked for.</param>
     private void Apply(OutputSettings now, bool quiet)
     {
-        var output = outputs.FirstOrDefault(o => o.Id == now.PictureOutput);
+        var output = plugins.VideoOutput(now.PictureOutput);
         var values = output is null ? SettingValues.None : now.PictureOutputOf(output.Id);
         var rate = now.PreviewFrameRate > 0 ? Math.Min(now.PreviewFrameRate, UncappedRate) : UncappedRate;
 
@@ -172,7 +172,7 @@ internal sealed class SendingSection : ISettingsSection, IDisposable
         }
 
         PictureSender? sender = null;
-        sender = new PictureSender(output, values, rate, why => Dispatcher.UIThread.Post(() =>
+        sender = new PictureSender(output.Name, format => now.OpenPicture(output, format), rate, why => Dispatcher.UIThread.Post(() =>
         {
             // A sender already replaced has nothing left to stop.
             if (running?.Sender != sender) return;

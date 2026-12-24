@@ -32,9 +32,12 @@ public sealed class SendCommandTests
 
         public bool Closed { get; private set; }
 
+        public SettingValues? Given { get; private set; }
+
         public IVideoFeed Create(VideoFormat format, SettingValues settings)
         {
             Opened = format;
+            Given = settings;
             return new Feed(this);
         }
 
@@ -67,12 +70,12 @@ public sealed class SendCommandTests
         return new Opened(built.Patch, new SampleLibrary(), new ImageLibrary());
     }
 
-    private static (int Code, string Out, string Error) Send(IVideoOutput target, VideoFormat format, double seconds, bool json = false)
+    private static (int Code, string Out, string Error) Send(IVideoOutput target, VideoFormat format, double seconds, bool json = false, Host.OutputSettings? settings = null)
     {
         var output = new StringWriter();
         var error = new StringWriter();
 
-        var code = SendCommand.Run(target, Written(Rings), format, seconds, paced: false, json, output, error, PictureBackend.Processor);
+        var code = SendCommand.Run(target, Written(Rings), format, seconds, paced: false, json, output, error, PictureBackend.Processor, settings);
 
         return (code, output.ToString(), error.ToString());
     }
@@ -89,6 +92,19 @@ public sealed class SendCommandTests
         target.Frames.Count.ShouldBe(10);
         target.Frames.ShouldAllBe(f => f.Stride == 32 * 4 && f.Length == 32 * 4 * 18);
         target.Closed.ShouldBeTrue();
+    }
+
+    /// <summary>What the editor's Settings → Send saved for an output, such as the name NDI shows, is what a send opens it with.</summary>
+    [Fact]
+    public void The_output_is_opened_with_what_the_editor_s_settings_hold_for_it()
+    {
+        var target = new Recording();
+        var settings = new Host.OutputSettings();
+        settings.RememberPictureOutput(target.Id, new SettingValues(new Dictionary<string, string> { ["name"] = "Stage left" }));
+
+        Send(target, new VideoFormat(16, 9, 4), 1, settings: settings).Code.ShouldBe(Exit.Ok);
+
+        target.Given!.Text("name").ShouldBe("Stage left");
     }
 
     [Fact]

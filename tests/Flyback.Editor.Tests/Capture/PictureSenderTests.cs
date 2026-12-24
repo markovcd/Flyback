@@ -33,7 +33,7 @@ public class PictureSenderTests
         var output = new HeldOutput();
         var named = new SettingValues(new Dictionary<string, string> { ["name"] = "Stage left" });
 
-        using (var sender = new PictureSender(output, named, 60, _ => { }))
+        using (var sender = new PictureSender(output.Name, format => output.Create(format, named), 60, _ => { }))
         {
             sender.Accept(Drawn, 2, 2);
             Until(() => !output.Frames.IsEmpty);
@@ -49,7 +49,7 @@ public class PictureSenderTests
     {
         var output = new HeldOutput();
 
-        using (var sender = new PictureSender(output, SettingValues.None, 1000, _ => { }))
+        using (var sender = new PictureSender(output.Name, format => output.Create(format, SettingValues.None), 1000, _ => { }))
         {
             sender.Accept(Drawn, 2, 2);
             Until(() => output.Frames.Count == 1);
@@ -68,7 +68,7 @@ public class PictureSenderTests
         var output = new HeldOutput(refuses: "The NDI runtime is not installed.");
         var said = new List<string>();
 
-        using (var sender = new PictureSender(output, SettingValues.None, 60, why => { lock (said) said.Add(why); }))
+        using (var sender = new PictureSender(output.Name, format => output.Create(format, SettingValues.None), 60, why => { lock (said) said.Add(why); }))
         {
             sender.Accept(Drawn, 2, 2);
             Until(() => { lock (said) return said.Count > 0; });
@@ -85,7 +85,7 @@ public class PictureSenderTests
         var output = new HeldOutput();
 
         // A frame a minute: a rate whose interval a stalled machine cannot sit out between two frames.
-        using (var sender = new PictureSender(output, SettingValues.None, 1.0 / 60, _ => { }))
+        using (var sender = new PictureSender(output.Name, format => output.Create(format, SettingValues.None), 1.0 / 60, _ => { }))
         {
             sender.Accept(Drawn, 2, 2);
             Until(() => sender.Sent == 1);

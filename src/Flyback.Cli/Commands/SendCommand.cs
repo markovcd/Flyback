@@ -11,7 +11,6 @@ using Flyback.Engine.Compile;
 using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
 using Flyback.Host;
-using Flyback.Plugins.Settings;
 using Flyback.Plugins.Video;
 using PluginRegistry = Flyback.Cli.Plugins;
 
@@ -83,7 +82,7 @@ internal static class SendCommand
                 return Task.FromResult(Exit.Failed);
             }
 
-            if (plugins.Catalog.UsableVideoOutputs.FirstOrDefault(o => o.Id == id) is not { } target)
+            if (plugins.Catalog.VideoOutput(id) is not { } target || !plugins.Catalog.UsableVideoOutputs.Contains(target))
             {
                 var usable = plugins.Catalog.UsableVideoOutputs.Select(o => o.Id).ToList();
 
@@ -119,6 +118,7 @@ internal static class SendCommand
                 result.GetValue(json),
                 output,
                 error,
+                settings: defaults,
                 cancellation: cancellation));
         });
 
@@ -135,6 +135,7 @@ internal static class SendCommand
         TextWriter output,
         TextWriter error,
         PictureBackend backend = PictureBackend.Any,
+        OutputSettings? settings = null,
         CancellationToken cancellation = default)
     {
         if (!(seconds > 0d && seconds <= RenderOptions.MostSeconds))
@@ -168,15 +169,15 @@ internal static class SendCommand
         using var gpu = RenderCommand.Gpu(video.Program, backend, error, out _);
 
         var frames = RenderCommand.Frames(gpu, Smoothing.Fast);
-        var settings = new MovieSettings(format.Width, format.Height, seconds, format.FramesPerSecond);
+        var movie = new MovieSettings(format.Width, format.Height, seconds, format.FramesPerSecond);
 
         int sent;
 
         try
         {
-            using var feed = new FeedWriter(target.Create(format, SettingValues.None), format.FramesPerSecond, TimeSpan.Zero, paced);
+            using var feed = new FeedWriter((settings ?? new OutputSettings()).OpenPicture(target, format), format.FramesPerSecond, TimeSpan.Zero, paced);
 
-            sent = MovieRenderer.Render(feed, video.Program, audio?.Program, settings, frames, cancellation);
+            sent = MovieRenderer.Render(feed, video.Program, audio?.Program, movie, frames, cancellation);
         }
         catch (Exception ex)
         {
@@ -196,7 +197,7 @@ internal static class SendCommand
                 $"sent {sent} frames of {format.Width}x{format.Height} at {format.FramesPerSecond:0.##} fps to {target.Id}"));
         }
 
-        return sent >= settings.FrameCount ? Exit.Ok : Exit.Failed;
+        return sent >= movie.FrameCount ? Exit.Ok : Exit.Failed;
     }
 
     private static void List(IReadOnlyList<IVideoOutput> installed, IReadOnlyList<IVideoOutput> usable, TextWriter output, bool json)

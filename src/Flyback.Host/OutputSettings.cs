@@ -5,6 +5,7 @@ using Flyback.Core;
 using Flyback.Engine.Render;
 using Flyback.Plugins.Audio;
 using Flyback.Plugins.Settings;
+using Flyback.Plugins.Video;
 
 namespace Flyback.Host;
 
@@ -302,6 +303,9 @@ public sealed class OutputSettings
     /// <summary>What is set for one picture output, and nothing for one nobody has configured.</summary>
     public SettingValues PictureOutputOf(string output) =>
         PictureOutputs.TryGetValue(output, out var held) ? new SettingValues(held) : SettingValues.None;
+
+    /// <summary>Opens <paramref name="output"/> for <paramref name="format"/> with what it was last set to, as the editor and <c>flyback-cli send</c> both do.</summary>
+    public IVideoFeed OpenPicture(IVideoOutput output, VideoFormat format) => output.Create(format, PictureOutputOf(output.Id));
 
     /// <summary>Takes one picture output's answers, leaving every other output's alone.</summary>
     public void RememberPictureOutput(string output, SettingValues values) =>
