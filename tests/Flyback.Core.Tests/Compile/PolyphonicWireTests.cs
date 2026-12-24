@@ -63,6 +63,26 @@ public class PolyphonicWireTests
         Heard(b.Patch).ShouldBe(0d + 1d + 2d + 3 * 10d);
     }
 
+    /// <summary>
+    /// Four voices on the input a module switched off does not hand on leave what follows playing once.
+    /// </summary>
+    [Fact]
+    public void A_module_switched_off_sounds_as_the_wire_it_hands_on_would_alone()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var one = b.Add("value", 0, 0, (0, 1f));
+        var off = b.Add("math.mul", 0, 0);
+        var after = b.Add("math.add", 0, 0);
+
+        off.Off = true;
+        b.Wire(one, 0, off, A)
+            .Wire(Voices(b, PolyphonyModules.VoiceTypeId, 4), 0, off, B)
+            .Wire(off, 0, after, A)
+            .Wire(after, 0, Output(b), OutputModule.LeftPort);
+
+        Heard(b.Patch).ShouldBe(1d);
+    }
+
     /// <summary>The shorter wire is silent in the voices it lacks, so nothing is counted twice.</summary>
     [Fact]
     public void Two_wires_of_different_counts_run_the_larger_and_the_shorter_is_silent_past_its_end()

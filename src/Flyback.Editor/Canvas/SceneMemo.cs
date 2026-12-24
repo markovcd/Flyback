@@ -14,7 +14,7 @@ internal sealed class SceneMemo(Patch patch)
     private Dictionary<Guid, NodeInstance>? nodes;
     private Dictionary<(Guid Node, int Port), Connection>? incoming;
     private IReadOnlySet<Connection>? backwards;
-    private IReadOnlyDictionary<Guid, int>? voices;
+    private IReadOnlyDictionary<(Guid Node, int Port), int>? voices;
 
     /// <summary>The patch this frame draws, which every answer here is about.</summary>
     public Patch Patch => patch;
@@ -54,5 +54,5 @@ internal sealed class SceneMemo(Patch patch)
 
     public IReadOnlySet<Connection> Backwards => backwards ??= Cycles.BackwardsThroughBuses(patch);
 
-    public IReadOnlyDictionary<Guid, int> Voices => voices ??= VoiceCounts.Of(Buses.Joined(patch), NodeCatalog.Current);
+    public IReadOnlyDictionary<(Guid Node, int Port), int> Voices => voices ??= VoiceCounts.Arriving(Buses.Joined(patch), NodeCatalog.Current);
 }

@@ -95,7 +95,7 @@ internal sealed class WirePainter(
 
         // Which wires carry voices, asked of the patch the compiler sees — see
         // VoiceCounts — so a chain beyond a bus is drawn as what it carries.
-        var voices = memo?.Voices ?? VoiceCounts.Of(Buses.Joined(Patch), NodeCatalog.Current);
+        var voices = memo?.Voices ?? VoiceCounts.Arriving(Buses.Joined(Patch), NodeCatalog.Current);
 
         foreach (var connection in Patch.Connections)
         {
@@ -157,7 +157,7 @@ internal sealed class WirePainter(
             IPen pen = leaving && from != to
                 ? new Pen(Fading(color, opacity, scene.InPeek(connection.SourceNode) ? (from, to) : (to, from)), thickness, dashes)
                 : PenFor(color, opacity, thickness, looped);
-            var count = voices.GetValueOrDefault(connection.SourceNode, 1);
+            var count = voices.GetValueOrDefault((connection.TargetNode, connection.TargetPort), 1);
 
             if (glass.SeeThrough) Route(Casings.Get((thickness + 2.5, looped), static key => new ImmutablePen(CanvasGlass.Casing, key.Thickness, key.Looped ? LoopDashes : null)));
 
