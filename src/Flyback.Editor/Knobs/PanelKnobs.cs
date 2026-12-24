@@ -407,7 +407,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
         }
 
         if (ControlMap.Of(editor.History.Patch.Find(pick.Node)!, pick.Port) is { } existing && existing.Control == id)
-            LetGo(pick, knob, existing);
+            LetGo(pick, knob);
         else if (Follow(pick, knob) is { } said)
             report.Say($"{said} Esc when done.");
     }
@@ -421,8 +421,8 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
 
         if (notice.Unlink)
         {
-            if (notice.Control is { } id && patch.Control(id) is { } linked && ControlMap.Of(node, notice.Pick.Port) is { } link)
-                LetGo(notice.Pick, linked, link);
+            if (notice.Control is { } id && patch.Control(id) is { } linked && ControlMap.Of(node, notice.Pick.Port) is not null)
+                LetGo(notice.Pick, linked);
 
             return Task.CompletedTask;
         }
@@ -487,13 +487,11 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
     }
 
     /// <summary>Lets a socket go of its knob, leaving it at the value the knob gave it.</summary>
-    private void LetGo(SocketPick pick, PatchControl knob, ControlLink link)
+    private void LetGo(SocketPick pick, PatchControl knob)
     {
         if (editor.History.Patch.Find(pick.Node) is not { } node || NodeCatalog.Get(node.TypeId) is not { } def) return;
 
-        if (pick.Port < node.InputValues.Length) node.InputValues[pick.Port] = link.At(knob.Value);
-
-        ControlMap.Unlink(node, pick.Port);
+        ControlMap.LetGo(node, pick.Port, knob);
         editor.History.Record();
 
         var name = pick.Port < def.Inputs.Count ? def.Inputs[pick.Port].Name : "?";

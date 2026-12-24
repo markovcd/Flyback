@@ -51,6 +51,7 @@
 - Turning a value on the canvas no longer puts the split between the picture and the inspector back where it started.
 - Saving over a patch, a kept group or a preset keeps the old one when the save fails, such as on a full disk.
 - A module switched off no longer multiplies what follows it by the voices on an input it does not pass on.
+- Taking a note, an octave or another whole-number value off a panel knob keeps the step it was playing.
 
 ## 0.14.0 — 2026-11-12
 

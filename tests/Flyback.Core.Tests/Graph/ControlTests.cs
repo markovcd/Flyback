@@ -226,6 +226,37 @@ public class ControlTests
         value.InputValues[0].ShouldBe(4f);
     }
 
+    /// <summary>A knob between two whole octaves reads as one of them, and taking it away keeps that one.</summary>
+    [Theory]
+    [InlineData(0.8f, 2f)]
+    [InlineData(0.8125f, 3f)]
+    [InlineData(0.1875f, -2f)]
+    public void Removing_a_knob_leaves_a_stepped_socket_on_the_step_it_played(float at, float octave)
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var note = b.Add("audio.note", 0, 0);
+        var sink = b.Add(OutputModule.TypeId, 0, 0, (OutputModule.VolumePort, 1f));
+        b.Wire(note, 0, sink, OutputModule.LeftPort);
+
+        var knob = b.Patch.AddControl(value: at);
+        ControlMap.Link(note, 1, new ControlLink(knob.Id, -4f, 4f));
+
+        var played = Heard(b.Patch);
+        b.Patch.RemoveControl(knob.Id).ShouldBeTrue();
+
+        note.InputValues[1].ShouldBe(octave);
+        Heard(b.Patch).ShouldBe(played);
+
+        static double Heard(Patch patch)
+        {
+            var program = patch.CompileForAudio(NodeCatalog.BuiltIn).Program;
+            var registers = program.AllocateRegisters();
+            program.Evaluate(0d, 0d, 0d, registers, default);
+
+            return registers[program.OutputBase];
+        }
+    }
+
     [Fact]
     public void Knobs_and_links_survive_a_file()
     {

@@ -184,7 +184,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
             link = ControlLink.For(dial.Control.Id, spec, node.InputValues[port]);
         }
 
-        node.InputValues[port] = link.At(dial.Control.Value);
+        node.InputValues[port] = link.Reads(dial.Control.Value, spec);
         ControlMap.Link(node, port, link);
         turned[(node.Id, port)] = line;
     }

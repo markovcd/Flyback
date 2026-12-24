@@ -151,7 +151,7 @@ public sealed class StageKnobs : TuckedAway
         var following = ControlMap.Following(patch, id).Take(2).ToList();
 
         return following is [var (node, port, link)] && NodeCatalog.Get(node.TypeId) is { } def && port < def.Inputs.Count
-            ? def.Inputs[port].Format(link.At(value))
+            ? def.Inputs[port].Format(link.Reads(value, def.Inputs[port]))
             : null;
     }
 }

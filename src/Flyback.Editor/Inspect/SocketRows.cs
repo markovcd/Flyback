@@ -275,9 +275,7 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
 
         unlink.Click += (_, _) =>
         {
-            if (index < node.InputValues.Length) node.InputValues[index] = link.At(knob.Value);
-
-            ControlMap.Unlink(node, index);
+            ControlMap.LetGo(node, index, knob);
             editor.History.Record();
         };
 

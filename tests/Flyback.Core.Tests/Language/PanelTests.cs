@@ -142,6 +142,15 @@ public class PanelTests
         (link.Min, link.Max, link.Knee).ShouldBe((100f, 800f, 20f));
     }
 
+    /// <summary>The number under a link is what the socket reads there, so taking the knob out of the text changes nothing.</summary>
+    [Fact]
+    public void A_stepped_socket_on_a_knob_rests_on_the_step_it_reads()
+    {
+        var patch = Built("panel up = 0.8\nnote(octave: up(-4..4)) |> sine(freq: _) |> out.left");
+
+        Only(patch, "audio.note").InputValues[1].ShouldBe(2f);
+    }
+
     [Fact]
     public void A_range_is_read_the_way_the_socket_reads_a_number()
     {

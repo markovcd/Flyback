@@ -57,6 +57,19 @@ internal static class ControlMap
         return went;
     }
 
+    /// <summary>Lets <paramref name="port"/> go of <paramref name="control"/>, resting on what it read there.</summary>
+    internal static void LetGo(NodeInstance node, int port, PatchControl control)
+    {
+        if (Of(node, port) is { } link && port < node.InputValues.Length)
+        {
+            node.InputValues[port] = NodeCatalog.Get(node.TypeId) is { } def && port < def.Inputs.Count
+                ? link.Reads(control.Value, def.Inputs[port])
+                : link.At(control.Value);
+        }
+
+        Unlink(node, port);
+    }
+
     /// <summary>Every socket in <paramref name="patch"/> following <paramref name="control"/>.</summary>
     internal static IEnumerable<(NodeInstance Node, int Port, ControlLink Link)> Following(Patch patch, Guid control) =>
         from node in patch.Nodes

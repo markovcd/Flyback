@@ -176,10 +176,7 @@ internal sealed class SocketDial(
             DropAnchor(canvas);
         }
 
-        var value = d.Spec.At(dialAt, d.Min, d.Max);
-        if (d.Spec.Stepped) value = MathF.Round(value);
-
-        Set(d.Node, d.Port, value);
+        Set(d.Node, d.Port, d.Spec.Step(d.Spec.At(dialAt, d.Min, d.Max)));
     }
 
     /// <summary>

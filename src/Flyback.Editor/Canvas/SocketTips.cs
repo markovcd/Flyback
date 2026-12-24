@@ -27,7 +27,7 @@ internal static class SocketTips
         if (patch.IncomingTo(node.Id, i) is not null) return null;
 
         if (ControlMap.Of(node, i) is { } found && patch.Control(found.Control) is { } control)
-            return $"{port.Format(found.At(control.Value))}, following {control.Name}";
+            return $"{port.Format(found.Reads(control.Value, port))}, following {control.Name}";
 
         if (NodeCatalog.Normalled(port) is { } source) return $"Normalled from {source}";
 

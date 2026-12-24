@@ -162,6 +162,9 @@ public readonly record struct PortSpec(
     /// <summary>Whether the editor should let this value rest only on whole numbers.</summary>
     internal bool Stepped => Display is PortDisplay.Note or PortDisplay.Integer or PortDisplay.Chord;
 
+    /// <summary><paramref name="value"/>, on the nearest whole number where the socket is <see cref="Stepped"/>, a half going up.</summary>
+    internal float Step(float value) => Stepped ? MathF.Floor(value + 0.5f) : value;
+
     /// <summary>
     /// What this socket is for, in words that stand on their own: the inspector
     /// shows them as the tip on the socket's row, and the assistant reads them

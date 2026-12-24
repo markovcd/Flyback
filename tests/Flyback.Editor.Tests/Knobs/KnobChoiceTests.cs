@@ -148,6 +148,26 @@ public class KnobChoiceTests : EditorTest
         after.InputValues[0].ShouldBe(held);
     }
 
+    /// <summary>A Note's octave on a knob pointing between two of them, which plays one.</summary>
+    [AvaloniaFact]
+    public void Unlink_leaves_a_stepped_socket_on_the_step_it_played()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var output = b.Add(OutputModule.TypeId, 700, 40);
+        var note = b.Add("audio.note", 200, 40);
+        b.Wire(note, 0, output, OutputModule.LeftPort);
+
+        ControlMap.Link(note, 1, new ControlLink(b.Patch.AddControl("Up", 0.8f).Id, -4f, 4f));
+
+        var window = Open(b.Patch);
+        Click(window, Well(window, note, 1));
+        Pick(window, "Unlink");
+
+        var after = Editor(window).History.Patch.Find(note.Id)!;
+        ControlMap.Of(after, 1).ShouldBeNull();
+        after.InputValues[1].ShouldBe(2f);
+    }
+
     [AvaloniaFact]
     public void A_line_of_the_list_is_picked_by_a_click()
     {

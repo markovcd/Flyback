@@ -60,7 +60,7 @@ internal sealed class ModuleDie(
                 var travel = (float)spec.Travel(node.InputValues[port], spec.Min, spec.Max);
                 var next = spec.At(KnobRoll.Next(travel, amount, Random), spec.Min, spec.Max);
 
-                node.InputValues[port] = spec.Stepped ? MathF.Round(next) : next;
+                node.InputValues[port] = spec.Step(next);
                 rolled.Add(new SocketPick(node.Id, port));
             }
         }

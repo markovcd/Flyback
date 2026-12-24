@@ -324,6 +324,29 @@ public class KnobPanelTests : EditorTest
         All<NumericUpDown>(window).ShouldContain(box, "and the box it was typed into is still on the screen");
     }
 
+    /// <summary>A Note's octave on a knob pointing between two of them, which plays one.</summary>
+    [AvaloniaFact]
+    public void The_inspectors_unlink_leaves_a_stepped_socket_on_the_step_it_played()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var output = b.Add(OutputModule.TypeId, 700, 40);
+        var note = b.Add("audio.note", 200, 40);
+        b.Wire(note, 0, output, OutputModule.LeftPort);
+
+        ControlMap.Link(note, 1, new ControlLink(b.Patch.AddControl("Up", 0.8f).Id, -4f, 4f));
+
+        var window = Open(b.Patch);
+        Editor(window).Selection.Select(note.Id);
+        Settle(window);
+
+        Press(All<Button>(window).Single(button => button.Name == "unlink"));
+        Settle(window);
+
+        var after = Editor(window).History.Patch.Find(note.Id)!;
+        ControlMap.Of(after, 1).ShouldBeNull();
+        after.InputValues[1].ShouldBe(2f);
+    }
+
     [AvaloniaFact]
     public void Knobs_that_run_out_of_width_wrap_onto_another_row_before_anything_scrolls()
     {

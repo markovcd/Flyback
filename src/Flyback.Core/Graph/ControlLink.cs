@@ -46,8 +46,11 @@ public readonly record struct ControlLink(Guid Control, float Min, float Max)
         return this with { Knee = low > 0f ? low : span / 1000f };
     }
 
-    /// <summary>What the socket reads with the knob at <paramref name="value"/>.</summary>
+    /// <summary>Where in the range the knob at <paramref name="value"/> points.</summary>
     public float At(float value) => Taper.At(value, Min, Max, Knee);
+
+    /// <summary>What <paramref name="socket"/> reads with the knob at <paramref name="value"/>, a whole step where it takes only those.</summary>
+    internal float Reads(float value, PortSpec socket) => socket.Step(At(value));
 
     /// <summary>Where the knob has to sit for the socket to read <paramref name="reading"/>, held to 0..1.</summary>
     internal float Inverse(float reading) =>

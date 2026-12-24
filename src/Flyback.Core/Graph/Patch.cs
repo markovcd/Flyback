@@ -255,11 +255,7 @@ public sealed class Patch
     {
         if (Control(id) is not { } control) return false;
 
-        foreach (var (node, port, link) in ControlMap.Following(this, id).ToList())
-        {
-            if (port < node.InputValues.Length) node.InputValues[port] = link.At(control.Value);
-            ControlMap.Unlink(node, port);
-        }
+        foreach (var (node, port, _) in ControlMap.Following(this, id).ToList()) ControlMap.LetGo(node, port, control);
 
         Controls!.Remove(control);
         if (Controls.Count == 0) Controls = null;

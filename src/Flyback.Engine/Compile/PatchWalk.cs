@@ -691,12 +691,7 @@ internal sealed class PatchWalk
         }
 
         // A stepped socket must not be handed 2.4 notes because a knob was.
-        if (!played)
-        {
-            var turnedTo = link.At(control.Value);
-
-            return emitter.Constant(spec.Stepped ? MathF.Floor(turnedTo + 0.5f) : turnedTo);
-        }
+        if (!played) return emitter.Constant(link.Reads(control.Value, spec));
 
         var turned = emitter.Live(control.Key);
         var reading = link.Knee > 0f
