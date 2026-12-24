@@ -269,6 +269,107 @@ public class AutoRemapTests
             && i.Message == "Sine's 'out' swings -1 to 1, past the 0 to 1 HSV's 'value' takes. An Auto remap in the wire fits it.");
     }
 
+    /// <summary>A Sine through a Multiply that is off into a color's brightness: the Sine is what swings past it.</summary>
+    [Fact]
+    public void A_wire_from_a_module_switched_off_is_judged_by_what_that_hands_on()
+    {
+        var b = new PatchBuilder(Catalog);
+        var sine = b.Add(OscillatorModules.SineTypeId, 0, 0);
+        var off = b.Add("math.mul", 200, 0);
+        var tint = b.Add("color.hsv", 400, 0);
+
+        off.Off = true;
+        b.Wire(sine, 0, off, 0).Wire(off, 0, tint, 2);
+
+        var last = b.Patch.Connections.Single(wire => wire.TargetNode == tint.Id);
+
+        AutoRemap.Offered(b.Patch, last, Catalog).ShouldBeTrue();
+        AutoRemap.Overflow(b.Patch, last, Catalog).ShouldBe("Sine's 'out' swings -1 to 1, past the 0 to 1 HSV's 'value' takes");
+    }
+
+    /// <summary>A Sine that is off, nothing patched into it, and one patched into a module that is off itself.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_wire_that_nothing_arrives_over_is_neither_warned_about_nor_offered_a_remap(bool sourceOff, bool targetOff)
+    {
+        var b = new PatchBuilder(Catalog);
+        var sine = b.Add(OscillatorModules.SineTypeId, 0, 0);
+        var tint = b.Add("color.hsv", 400, 0);
+
+        (sine.Off, tint.Off) = (sourceOff, targetOff);
+        b.Wire(sine, 0, tint, 2);
+
+        AutoRemap.Offered(b.Patch, b.Patch.Connections.Single(), Catalog).ShouldBeFalse();
+        AutoRemap.Overflow(b.Patch, b.Patch.Connections.Single(), Catalog).ShouldBeNull();
+        b.Patch.CompileForVideo(Catalog).Issues.ShouldNotContain(issue => issue.Message.Contains("swings"));
+    }
+
+    [Fact]
+    public void Its_ranges_are_read_past_modules_switched_off()
+    {
+        var b = new PatchBuilder(Catalog);
+        var sine = b.Add(OscillatorModules.SineTypeId, 0, 0);
+        var before = b.Add("math.mul", 100, 0);
+        var remap = b.Add(MathModules.AutoRemapTypeId, 200, 0);
+        var after = b.Add("math.mul", 300, 0);
+        var filter = b.Add(FilterModule.TypeId, 400, 0);
+
+        before.Off = after.Off = true;
+        b.Wire(sine, 0, before, 0).Wire(before, 0, remap, AutoRemap.In).Wire(remap, 0, after, 0).Wire(after, 0, filter, 1);
+
+        new Rig(b, remap.Id).Spans.ShouldBe(new RemapSpans(new RemapSpan(-1f, 1f), new RemapSpan(20f, 12_000f, 20f), null, null) { Narrow = true });
+    }
+
+    /// <summary>The input the Multiply does not hand on, which feeds nothing.</summary>
+    [Fact]
+    public void A_socket_past_an_input_that_is_not_handed_on_says_nothing_of_its_range()
+    {
+        var rig = FromSine();
+        var off = rig.Builder.Add("math.mul", 400, 0);
+        var filter = rig.Builder.Add(FilterModule.TypeId, 600, 0);
+
+        off.Off = true;
+        rig.Builder.Wire(rig.Patch.Find(rig.Remap)!, 0, off, 1).Wire(off, 0, filter, 1);
+
+        rig.Spans.Out.ShouldBe(RemapSpan.Unit);
+    }
+
+    /// <summary>One switched off passes its input on, and still shows the ranges it has when it comes back.</summary>
+    [Fact]
+    public void One_switched_off_keeps_its_ranges_and_complains_of_nothing()
+    {
+        var rig = FromSine();
+        Into(rig, FilterModule.TypeId, 1);
+        rig.Patch.Find(rig.Remap)!.Off = true;
+
+        rig.Spans.In.ShouldBe(new RemapSpan(-1f, 1f));
+        rig.Spans.Out.ShouldBe(new RemapSpan(20f, 12_000f, 20f));
+
+        var b = new PatchBuilder(Catalog);
+        var remap = b.Add(MathModules.AutoRemapTypeId, 200, 0);
+        remap.Off = true;
+        b.Wire(b.Add(SourceModules.ValueTypeId, 0, 0), 0, remap, AutoRemap.In);
+
+        b.Patch.CompileForVideo(Catalog).Issues.ShouldNotContain(issue => issue.NodeId == remap.Id);
+    }
+
+    [Fact]
+    public void An_amp_wired_to_a_module_that_is_off_and_hands_nothing_on_rests_on_its_knob()
+    {
+        var b = new PatchBuilder(Catalog);
+        var lfo = b.Add(OscillatorModules.SineTypeId, 0, 0);
+        var sine = b.Add(OscillatorModules.SineTypeId, 100, 0);
+        var remap = b.Add(MathModules.AutoRemapTypeId, 200, 0);
+        var amp = Catalog.Require(OscillatorModules.SineTypeId).Inputs.ToList().FindIndex(port => port.Name == "amp");
+
+        lfo.Off = true;
+        sine.InputValues[amp] = 3f;
+        b.Wire(lfo, 0, sine, amp).Wire(sine, 0, remap, AutoRemap.In);
+
+        new Rig(b, remap.Id).Spans.In.ShouldBe(new RemapSpan(-3f, 3f));
+    }
+
     /// <summary>A port in a file is only what the file says.</summary>
     [Theory]
     [InlineData(-1, 0)]

@@ -142,7 +142,9 @@ internal sealed class PatchWalk
 
         foreach (var (remap, span) in spans)
         {
-            var title = patch.Find(remap)!.Title(catalog.Require(MathModules.AutoRemapTypeId));
+            if (patch.Find(remap) is not { Off: false } placed) continue;
+
+            var title = placed.Title(catalog.Require(MathModules.AutoRemapTypeId));
 
             if (span.InWhy is { } inWhy)
                 issues.Add(new CompileIssue(remap, $"{title}'s 'in low' and 'in high' are plain numbers: {inWhy}.", IssueSeverity.Warning));

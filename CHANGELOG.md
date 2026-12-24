@@ -52,6 +52,7 @@
 - Saving over a patch, a kept group or a preset keeps the old one when the save fails, such as on a full disk.
 - A module switched off no longer multiplies what follows it by the voices on an input it does not pass on.
 - Taking a note, an octave or another whole-number value off a panel knob keeps the step it was playing.
+- A range warning and an Auto remap look past modules switched off, to what really arrives.
 
 ## 0.14.0 — 2026-11-12
 
