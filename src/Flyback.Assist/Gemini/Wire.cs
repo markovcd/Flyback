@@ -231,16 +231,10 @@ internal static class Wire
                 var sound = media["mimeType"]?.GetValueKind() == JsonValueKind.String
                     && media["mimeType"]!.GetValue<string>().StartsWith("audio/", StringComparison.Ordinal);
 
-                parts[i] = new JsonObject { ["text"] = sound ? ClipNotKept : PictureNotKept };
+                parts[i] = new JsonObject { ["text"] = sound ? MediaNotes.ClipNotKept : MediaNotes.PictureNotKept };
             }
         }
     }
-
-    private const string ClipNotKept =
-        "(A clip was played here. It is no longer sent — listen again to hear the patch.)";
-
-    private const string PictureNotKept =
-        "(A picture was shown here. It is no longer sent — render again to see the patch.)";
 
     private static JsonObject Inline(string type, byte[] bytes) => new()
     {
@@ -274,7 +268,7 @@ internal static class Wire
                 // in a transcript meant to hold what was decided and done.
                 if (part?["thought"]?.GetValueKind() == JsonValueKind.True) continue;
 
-                if (Blank(part?["text"]) is { } text) words.Add(text);
+                if (ReplyJson.Text(part?["text"]) is { } text) words.Add(text);
 
                 if (part?["functionCall"] is { } asked
                     && asked["name"]?.GetValueKind() == JsonValueKind.String)
@@ -288,15 +282,15 @@ internal static class Wire
             words.Count == 0 ? null : string.Join("\n\n", words),
             calls,
             content?.DeepClone(),
-            Count(usage?["promptTokenCount"]),
-            Count(usage?["cachedContentTokenCount"]),
+            ReplyJson.Count(usage?["promptTokenCount"]),
+            ReplyJson.Count(usage?["cachedContentTokenCount"]),
 
             // Thinking is billed as output and is not in the candidate count, so
             // a turn at high effort would otherwise report a fraction of what it
             // actually spent — and PatchEvent.Cost is the only place anybody
             // sees it.
-            Count(usage?["candidatesTokenCount"]) + Count(usage?["thoughtsTokenCount"]),
-            Blank(response?["modelVersion"]));
+            ReplyJson.Count(usage?["candidatesTokenCount"]) + ReplyJson.Count(usage?["thoughtsTokenCount"]),
+            ReplyJson.Text(response?["modelVersion"]));
     }
 
     /// <summary>
@@ -316,18 +310,11 @@ internal static class Wire
             if (asked.Date is { } when) return when - DateTimeOffset.UtcNow;
         }
 
-        try
-        {
-            if ((Error(JsonNode.Parse(body)) as JsonObject)?["details"] is not JsonArray details) return null;
+        if ((Refusal.Error(body) as JsonObject)?["details"] is not JsonArray details) return null;
 
-            foreach (var detail in details)
-            {
-                if (Blank(detail?["retryDelay"]) is { } delay && Seconds(delay) is { } wait) return wait;
-            }
-        }
-        catch (JsonException)
+        foreach (var detail in details)
         {
-            // Not JSON, so it said nothing about waiting.
+            if (ReplyJson.Text(detail?["retryDelay"]) is { } delay && Seconds(delay) is { } wait) return wait;
         }
 
         return null;
@@ -346,42 +333,4 @@ internal static class Wire
             ? TimeSpan.FromSeconds(value)
             : null;
     }
-
-    /// <summary>Whatever the endpoint said went wrong, or the status on its own.</summary>
-    public static string Complaint(int status, string body)
-    {
-        try
-        {
-            if (Error(JsonNode.Parse(body)) is { } error)
-            {
-                var message = (error is JsonObject said ? Blank(said["message"]) : Blank(error)) ?? error.ToString();
-                return $"{status}: {message}";
-            }
-        }
-        catch (JsonException)
-        {
-            // Not JSON. A gateway answering in HTML is not worth showing.
-        }
-
-        return body.Length is > 0 and < 300 ? $"{status}: {body}" : $"the endpoint answered {status}.";
-    }
-
-    private static string? Blank(JsonNode? node)
-    {
-        var text = node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
-
-        return string.IsNullOrWhiteSpace(text) ? null : text;
-    }
-
-    private static int Count(JsonNode? node) =>
-        node is JsonValue value && value.TryGetValue<double>(out var count) && double.IsFinite(count)
-            ? (int)Math.Clamp(count, 0, int.MaxValue)
-            : 0;
-
-    /// <summary>
-    /// The <c>error</c> a refusal carries, whether the body is the object, a list of
-    /// one as Google sends, or anything else a gateway makes up.
-    /// </summary>
-    private static JsonNode? Error(JsonNode? body) =>
-        (body is JsonArray { Count: > 0 } several ? several[0] : body) is JsonObject whole ? whole["error"] : null;
 }

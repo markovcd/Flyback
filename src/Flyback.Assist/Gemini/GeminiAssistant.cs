@@ -5,11 +5,11 @@ using Flyback.Plugins.Settings;
 
 namespace Flyback.Assist.Gemini;
 
-public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
+public sealed class GeminiAssistant : SchemaAssistant
 {
-    public string Id => "gemini";
+    public override string Id => "gemini";
 
-    public string Name => "Gemini";
+    public override string Name => "Gemini";
 
     /// <summary>
     /// Where somebody starts before anybody has asked the endpoint anything.
@@ -26,7 +26,7 @@ public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
     /// than exhaustive.
     /// </para>
     /// </remarks>
-    public AssistantSchema Schema { get; } = new(
+    public override AssistantSchema Schema { get; } = new(
         "gemini-3.6-flash",
         [
             new AssistantModel("gemini-3.1-pro-preview", Hearing: true),
@@ -45,7 +45,7 @@ public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
     /// own rather than the key= parameter the quickstarts use: a secret in a query string
     /// is a secret in every log and proxy between here and there.
     /// </summary>
-    public KeyCredential Credential => Schema.Credential with { Header = "x-goog-api-key", Scheme = null };
+    public override KeyCredential Credential => Schema.Credential with { Header = "x-goog-api-key", Scheme = null };
 
     /// <summary>
     /// The ordinary questions, declared by the schema rather than written out
@@ -56,10 +56,10 @@ public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
     /// <remarks>
     /// The model box offers what a survey found, where one has been run, and every
     /// question that reads a model goes through the same substitution: a box
-    /// offering surveyed models while <see cref="Senses"/> answered from the
+    /// offering surveyed models while <see cref="SchemaAssistant.Senses"/> answered from the
     /// written-down ones would be a form that lies.
     /// </remarks>
-    public IReadOnlyList<SettingField> Form(SettingValues values)
+    public override IReadOnlyList<SettingField> Form(SettingValues values)
     {
         var schema = Schema.Surveyed(values);
         var chosen = schema.Read(values);
@@ -71,49 +71,7 @@ public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
                 : null);
     }
 
-    public AssistantSenses Senses(SettingValues values) => Schema.Surveyed(values).Senses(values);
-
-    public Uri? Endpoint(SettingValues values) => Schema.Endpoint(values);
-
-    /// <summary>
-    /// Answered from the configuration alone — no request, no client, nothing
-    /// that costs anything. The endpoint is only found out to be wrong when
-    /// somebody actually asks it something, which is the honest moment for it.
-    /// </summary>
-    public string? Unavailable(AssistantConfig config)
-    {
-        if (!config.Client.HasKey)
-            return "No key yet — set GEMINI_API_KEY, or put one in Settings.";
-
-        var chosen = Schema.Surveyed(config.Values).Read(config.Values);
-
-        if (string.IsNullOrWhiteSpace(chosen.Model))
-            return "No model chosen. Put one in Settings.";
-
-        var endpoint = chosen.BaseUrl ?? Schema.DefaultBaseUrl;
-
-        if (string.IsNullOrWhiteSpace(endpoint))
-            return "No endpoint. Put one in Settings.";
-
-        return Uri.TryCreate(endpoint, UriKind.Absolute, out var parsed)
-            && parsed.Scheme is "http" or "https"
-                ? null
-                : $"'{endpoint}' is not an http or https address.";
-    }
-
-    public IPatchSession Start(PatchWorkbench workbench, AssistantConfig config) => Session(workbench, config);
-
-    public IPatchSession? Resume(PatchWorkbench workbench, AssistantConfig config, string saved)
-    {
-        var session = Session(workbench, config);
-
-        if (session.Take(saved)) return session;
-
-        session.Dispose();
-        return null;
-    }
-
-    private GeminiSession Session(PatchWorkbench workbench, AssistantConfig config)
+    private protected override IKeptConversation Session(PatchWorkbench workbench, AssistantConfig config)
     {
         var schema = Schema.Surveyed(config.Values);
         var chosen = schema.Read(config.Values);
@@ -157,22 +115,10 @@ public sealed class GeminiAssistant : IPatchAssistant, IModelSurvey
         return new JsonObject { ["thinkingBudget"] = tokens };
     }
 
-    /// <summary>
-    /// Finds out what this is talking to. Worth having because <c>models.list</c> answers
-    /// neither question that matters: it says nothing about which inputs a model takes, and
-    /// a model it lists can still answer <c>generateContent</c> with a 404 saying it is
+    /// <remarks>
+    /// Worth having because <c>models.list</c> answers neither question that matters: it says nothing about which
+    /// inputs a model takes, and a model it lists can still answer <c>generateContent</c> with a 404 saying it is
     /// closed to new keys.
-    /// </summary>
-    public async Task<IReadOnlyList<ModelReport>> Survey(
-        AssistantConfig config,
-        SurveyOptions options,
-        IProgress<string>? said = null,
-        CancellationToken cancel = default)
-    {
-        var chosen = Schema.Read(config.Values);
-
-        var probe = new GeminiProbe(config.Client, chosen.BaseUrl ?? Schema.DefaultBaseUrl!);
-
-        return await SurveyLoop.Run(probe, Schema.Asking(options, config.Values), said, cancel).ConfigureAwait(false);
-    }
+    /// </remarks>
+    private protected override IModelProbe Probe(IKeyedClient transport, string address) => new GeminiProbe(transport, address);
 }

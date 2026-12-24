@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Flyback.Assist.Keys;
 
@@ -14,7 +13,7 @@ namespace Flyback.Assist.OpenAi;
 /// they stream than in anything else. Effort is not sent, because the parameter
 /// that carries it is model-specific and a wrong guess is a 400.
 /// </remarks>
-internal sealed class OpenAiSession : IModelConversation
+internal sealed class OpenAiSession : IKeptConversation
 {
     private readonly PatchWorkbench workbench;
     private readonly AssistantChoices chosen;
@@ -46,35 +45,8 @@ internal sealed class OpenAiSession : IModelConversation
     /// <summary>The messages so far, without the briefing or the pictures — see <see cref="Wire.Kept"/>.</summary>
     public string Save() => Wire.Kept(messages).ToJsonString();
 
-    /// <summary>
-    /// Takes up the messages <see cref="Save"/> wrote, after this run's own
-    /// briefing and before anything has been asked here. False for anything that
-    /// is not a list of messages, which leaves this session as empty as it was.
-    /// </summary>
-    internal bool Take(string saved)
-    {
-        JsonArray kept;
-
-        try
-        {
-            if (JsonNode.Parse(saved) is not JsonArray parsed) return false;
-
-            kept = parsed;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        // Every message says whose it is, and none of them is a second briefing.
-        // Either would be a 400 on the first request, which is a worse way to
-        // find out than not carrying it on.
-        if (kept.Any(message => Wire.Role(message) is null or "system")) return false;
-
-        foreach (var message in kept) messages.Add(message!.DeepClone());
-
-        return true;
-    }
+    /// <remarks>After this run's own briefing, which is why a second one among them is refused.</remarks>
+    public bool Take(string saved) => IKeptConversation.Take(saved, messages, role => role is not "system");
 
     PatchWorkbench IModelConversation.Workbench => workbench;
 
@@ -118,13 +90,6 @@ internal sealed class OpenAiSession : IModelConversation
     }
 
     /// <summary>
-    /// What rides over the pictures. A user message reads as the person speaking
-    /// unless it says otherwise, and a model that thinks it was shown them waits for
-    /// them to say more instead of proposing.
-    /// </summary>
-    internal const string Shown = "[From Flyback, not the person: the frames you rendered.]";
-
-    /// <summary>
     /// A tool message for each answer, then the pictures as a user message: a tool
     /// message in this format carries a string and nothing else.
     /// </summary>
@@ -134,7 +99,7 @@ internal sealed class OpenAiSession : IModelConversation
 
         List<byte[]> seen = [.. answers.Select(answer => answer.Png).OfType<byte[]>()];
 
-        if (seen.Count > 0) messages.Add(Wire.UserWithPictures(Shown, seen));
+        if (MediaNotes.Caption(seen.Count, sounds: 0) is { } caption) messages.Add(Wire.UserWithPictures(caption, seen));
     }
 
     /// <summary>
@@ -151,21 +116,8 @@ internal sealed class OpenAiSession : IModelConversation
         return Wire.Parse(await Post(body.ToJsonString(), cancel).ConfigureAwait(false)).Text;
     }
 
-    private async Task<JsonNode?> Post(string body, CancellationToken cancel)
-    {
-        var answer = await KeyedPost
-            .Send(transport, endpoint, body, Wire.Wait, Wire.Complaint, cancel)
-            .ConfigureAwait(false);
-
-        try
-        {
-            return JsonNode.Parse(answer);
-        }
-        catch (JsonException)
-        {
-            throw new HttpRequestException($"{endpoint.Host} answered with something that is not JSON.");
-        }
-    }
+    private Task<JsonNode?> Post(string body, CancellationToken cancel) =>
+        KeyedPost.Ask(transport, endpoint, body, Wire.Wait, cancel);
 
     public void Dispose()
     {

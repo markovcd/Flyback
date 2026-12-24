@@ -385,7 +385,7 @@ public class SessionTests
 
         canned.Sent[2]["messages"]!.AsArray()
             .Last(message => message!["role"]!.GetValue<string>() == "user")!
-            .ToJsonString().ShouldContain(OpenAiSession.Shown);
+            .ToJsonString().ShouldContain(MediaNotes.Caption(1, 0)!);
     }
 
     /// <summary>
@@ -575,7 +575,7 @@ public class SessionTests
             saved = session.Save();
         }
 
-        JsonNode.Parse(saved)!.AsArray().Select(Wire.Role).ShouldNotContain("system");
+        JsonNode.Parse(saved)!.AsArray().Select(IKeptConversation.Role).ShouldNotContain("system");
 
         var second = new Canned(new CannedAnswer(Prose("D minor it is.")));
         using var carried = Session(second);
@@ -583,7 +583,7 @@ public class SessionTests
         carried.Take(saved).ShouldBeTrue();
         await Drain(carried, "D minor");
 
-        second.Sent[0]["messages"]!.AsArray().Select(Wire.Role)
+        second.Sent[0]["messages"]!.AsArray().Select(IKeptConversation.Role)
             .ShouldBe(["system", "user", "assistant", "user"]);
     }
 
@@ -608,6 +608,8 @@ public class SessionTests
     [InlineData("not a conversation")]
     [InlineData("""{"role":"user"}""")]
     [InlineData("""[{"content":"no role"}]""")]
+    [InlineData("""["not a message"]""")]
+    [InlineData("""[{"role":"user","content":"kept"},{"role":1}]""")]
     [InlineData("""[{"role":"system","content":"a second briefing"}]""")]
     public void Something_that_is_not_a_conversation_is_not_taken_up(string saved)
     {

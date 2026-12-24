@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Flyback.Assist.Keys;
 
@@ -17,7 +16,7 @@ namespace Flyback.Assist.Gemini;
 /// model's budget may be — see <see cref="GeminiAssistant"/>.
 /// </para>
 /// </remarks>
-internal sealed class GeminiSession : IModelConversation
+internal sealed class GeminiSession : IKeptConversation
 {
     private readonly PatchWorkbench workbench;
     private readonly AssistantChoices chosen;
@@ -107,7 +106,7 @@ internal sealed class GeminiSession : IModelConversation
         List<byte[]> seen = [.. answers.Select(answer => answer.Png).OfType<byte[]>()];
         List<byte[]> played = [.. answers.Select(answer => answer.Wav).OfType<byte[]>()];
 
-        contents.Add(Wire.Answers(responses, Caption(seen.Count, played.Count), seen, played));
+        contents.Add(Wire.Answers(responses, MediaNotes.Caption(seen.Count, played.Count), seen, played));
     }
 
     /// <summary>
@@ -127,72 +126,21 @@ internal sealed class GeminiSession : IModelConversation
     }
 
     /// <summary>
-    /// What to say over the media riding back with the tool answers, or null when
-    /// there is none. One sentence for both, because a turn that rendered and
-    /// listened produced one set of observations about one patch. Marked as Flyback's,
-    /// since a model that thinks the person sent them waits for them to say more.
-    /// </summary>
-    internal static string? Caption(int pictures, int sounds) => (pictures, sounds) switch
-    {
-        (0, 0) => null,
-        ( > 0, 0) => "[From Flyback, not the person: the frames you rendered.]",
-        (0, > 0) => "[From Flyback, not the person: the clip you listened to.]",
-        _ => "[From Flyback, not the person: the frames you rendered and the clip you listened to.]",
-    };
-
-    /// <summary>
     /// One request. The model is in the path rather than the body, which is what lets
     /// the ear be a different model over the same transport.
     /// </summary>
-    private async Task<JsonNode?> Post(string model, string body, CancellationToken cancel)
-    {
-        var endpoint = new Uri($"{address}/models/{Uri.EscapeDataString(model)}:generateContent");
-
-        var answer = await KeyedPost
-            .Send(transport, endpoint, body, response => Wire.RetryAfter(response.Headers, response.Body), Wire.Complaint, cancel)
-            .ConfigureAwait(false);
-
-        try
-        {
-            return JsonNode.Parse(answer);
-        }
-        catch (JsonException)
-        {
-            throw new HttpRequestException($"{endpoint.Host} answered with something that is not JSON.");
-        }
-    }
+    private Task<JsonNode?> Post(string model, string body, CancellationToken cancel) =>
+        KeyedPost.Ask(
+            transport,
+            new Uri($"{address}/models/{Uri.EscapeDataString(model)}:generateContent"),
+            body,
+            response => Wire.RetryAfter(response.Headers, response.Body),
+            cancel);
 
     /// <summary>The turns so far, without the pictures and clips — see <see cref="Wire.Kept"/>.</summary>
     public string Save() => Wire.Kept(contents).ToJsonString();
 
-    /// <summary>
-    /// Takes up the turns <see cref="Save"/> wrote, before anything has been asked
-    /// here. False for anything that is not a list of turns, which leaves this
-    /// session as empty as it was.
-    /// </summary>
-    internal bool Take(string saved)
-    {
-        JsonArray turns;
-
-        try
-        {
-            if (JsonNode.Parse(saved) is not JsonArray parsed) return false;
-
-            turns = parsed;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        // Every turn says whose it is. One that does not is a 400 on the first
-        // request, which is a worse way to find out than not carrying it on.
-        if (turns.Any(turn => turn?["role"]?.GetValueKind() != JsonValueKind.String)) return false;
-
-        foreach (var turn in turns) contents.Add(turn!.DeepClone());
-
-        return true;
-    }
+    public bool Take(string saved) => IKeptConversation.Take(saved, contents, _ => true);
 
     public void Dispose()
     {

@@ -175,7 +175,7 @@ public static class SystemOneWire
         return new Decision(
             Text(root["model"]) ?? "",
             read,
-            new DecisionUsage(Count(usage?["input_tokens"]), Count(usage?["output_tokens"])));
+            new DecisionUsage(ReplyJson.Count(usage?["input_tokens"]), ReplyJson.Count(usage?["output_tokens"])));
     }
 
     private static Answer.Chosen? ReadChosen(JsonObject spelled)
@@ -280,7 +280,4 @@ public static class SystemOneWire
 
     private static double? Number(JsonNode? node) =>
         node?.GetValueKind() == JsonValueKind.Number && node.AsValue().TryGetValue<double>(out var value) && double.IsFinite(value) ? value : null;
-
-    private static int Count(JsonNode? node) =>
-        node?.GetValueKind() == JsonValueKind.Number && node.AsValue().TryGetValue<int>(out var value) && value >= 0 ? value : 0;
 }

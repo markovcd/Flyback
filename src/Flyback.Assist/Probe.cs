@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Flyback.Engine.Render;
 
 namespace Flyback.Assist;
@@ -64,21 +63,5 @@ public static class Probe
     /// fallback rather than a sentence apologising for it, since the unhelpful thing
     /// is usually the whole explanation.
     /// </remarks>
-    public static string Detail(string body)
-    {
-        try
-        {
-            var root = JsonNode.Parse(body);
-            var error = (root is JsonArray { Count: > 0 } several ? several[0] : root) is JsonObject whole ? whole["error"] : null;
-            var message = error is JsonObject said ? said["message"] : error;
-
-            return message is JsonValue text && text.GetValueKind() == System.Text.Json.JsonValueKind.String
-                ? text.GetValue<string>()
-                : body;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return body;
-        }
-    }
+    public static string Detail(string body) => Refusal.Message(body) ?? body;
 }

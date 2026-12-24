@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace Flyback.Assist.Keys;
 
 /// <summary>
@@ -77,6 +80,27 @@ public static class KeyedPost
             Tell(wait, response.Status);
 
             await Task.Delay(wait, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Sends <paramref name="body"/> as <see cref="Send"/> does and reads the JSON that came back, a refusal worded by <see cref="Refusal"/>.</summary>
+    /// <exception cref="HttpRequestException">Refused, or answered with something else.</exception>
+    internal static async Task<JsonNode?> Ask(
+        IKeyedClient transport,
+        Uri endpoint,
+        string body,
+        Func<KeyedResponse, TimeSpan?> waitAsked,
+        CancellationToken cancel)
+    {
+        var answer = await Send(transport, endpoint, body, waitAsked, Refusal.Complaint, cancel).ConfigureAwait(false);
+
+        try
+        {
+            return JsonNode.Parse(answer);
+        }
+        catch (JsonException)
+        {
+            throw new HttpRequestException($"{endpoint.Host} answered with something that is not JSON.");
         }
     }
 

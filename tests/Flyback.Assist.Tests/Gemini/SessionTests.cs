@@ -195,7 +195,7 @@ public class SessionTests
         Named(parts, "functionResponse", "name").ShouldContain("listen");
         Named(parts, "inlineData", "mimeType").ShouldContain("audio/wav");
         parts.Select(part => part?["text"]?.GetValue<string>())
-            .ShouldContain(GeminiSession.Caption(0, 1));
+            .ShouldContain(MediaNotes.Caption(0, 1));
     }
 
     /// <summary>
@@ -444,24 +444,13 @@ public class SessionTests
     [InlineData("not a conversation")]
     [InlineData("""{"role":"user"}""")]
     [InlineData("""[{"parts":[]}]""")]
+    [InlineData("""["not a turn"]""")]
+    [InlineData("""[{"role":"user","parts":[]},{"role":1}]""")]
     public void Something_that_is_not_a_conversation_is_not_taken_up(string saved)
     {
         using var session = Session(new Canned(new CannedAnswer(Prose("hello"))));
 
         session.Take(saved).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void The_assistant_carries_on_what_a_session_saved_and_nothing_else()
-    {
-        var assistant = new GeminiAssistant();
-        var bench = new PatchWorkbench(NodeCatalog.BuiltIn, new Patch());
-        var config = AssistantConfig.Unset;
-
-        using var carried = assistant.Resume(bench, config, "[]");
-
-        carried.ShouldNotBeNull();
-        assistant.Resume(bench, config, "not a conversation").ShouldBeNull();
     }
 
     // --- driving it ---------------------------------------------------------

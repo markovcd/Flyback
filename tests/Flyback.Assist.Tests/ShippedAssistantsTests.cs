@@ -1,4 +1,5 @@
 using Flyback.Assist.Keys;
+using Flyback.Core.Graph;
 using Flyback.Plugins.Settings;
 using Shouldly;
 using Xunit;
@@ -82,6 +83,34 @@ public class ShippedAssistantsTests
         Gemini.Unavailable(Configured("AIza-something", "gemini-3.6-flash")).ShouldBeNull();
     }
 
+    /// <summary>What every assistant shares, asked of each: the excuse names its own variable, and the address is checked.</summary>
+    [Theory]
+    [InlineData("openai", "OPENAI_API_KEY")]
+    [InlineData("gemini", "GEMINI_API_KEY")]
+    public void Each_says_what_is_missing_in_the_same_words(string id, string variable)
+    {
+        var assistant = Assistants.Shipped.Find(id)!;
+
+        assistant.Unavailable(AssistantConfig.Unset).ShouldBe($"No key yet — set {variable}, or put one in Settings.");
+        assistant.Unavailable(Configured("some-key", "a-model", "ftp://nowhere.invalid"))
+            .ShouldBe("'ftp://nowhere.invalid' is not an http or https address.");
+        assistant.Unavailable(Configured("some-key", "a-model")).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("openai")]
+    [InlineData("gemini")]
+    public void Each_carries_on_what_a_session_saved_and_nothing_else(string id)
+    {
+        var assistant = Assistants.Shipped.Find(id)!;
+        var bench = new PatchWorkbench(NodeCatalog.BuiltIn, new Patch());
+
+        using var carried = assistant.Resume(bench, AssistantConfig.Unset, "[]");
+
+        carried.ShouldNotBeNull();
+        assistant.Resume(bench, AssistantConfig.Unset, "not a conversation").ShouldBeNull();
+    }
+
     /// <summary>
     /// A configuration as the panel hands one over: a key, and the answers to
     /// whatever the provider said it wanted, under the provider's own names.
@@ -90,7 +119,7 @@ public class ShippedAssistantsTests
     /// An empty model is not among the cases above and cannot be: a setting
     /// nobody has answered falls back to what the schema declared, so a provider
     /// with a default has one whatever the file says. The guard for it is still
-    /// in the adapter, for a schema that declares no default.
+    /// in <see cref="SchemaAssistant"/>, for a schema that declares no default.
     /// </remarks>
     private static AssistantConfig Configured(string key, string model, string? baseUrl = null)
     {

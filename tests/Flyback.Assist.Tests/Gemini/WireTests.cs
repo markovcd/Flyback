@@ -383,22 +383,4 @@ public class WireTests
         Wire.RetryAfter(response.Headers, """{"error":{"message":"bad request"}}""").ShouldBeNull();
         Wire.RetryAfter(response.Headers, "<html>no</html>").ShouldBeNull();
     }
-
-    [Fact]
-    public void A_complaint_names_what_the_endpoint_said()
-    {
-        Wire.Complaint(400, """{"error":{"message":"Unknown name \"foo\"."}}""")
-            .ShouldBe("400: Unknown name \"foo\".");
-
-        Wire.Complaint(500, new string('x', 4000)).ShouldBe("the endpoint answered 500.");
-    }
-
-    [Fact]
-    public void A_complaint_whose_error_is_a_bare_string_is_repeated() =>
-        Wire.Complaint(401, """{"error":"Invalid API key"}""").ShouldBe("401: Invalid API key");
-
-    [Fact]
-    public void A_complaint_in_a_list_of_one_is_repeated() =>
-        Wire.Complaint(429, """[{"error":{"code":429,"message":"Resource exhausted","status":"RESOURCE_EXHAUSTED"}}]""")
-            .ShouldBe("429: Resource exhausted");
 }

@@ -273,32 +273,6 @@ public class WireTests
         reply.Calls.ShouldHaveSingleItem().Name.ShouldBe("describe_patch");
     }
 
-    // --- when it goes wrong -------------------------------------------------
-
-    [Fact]
-    public void An_endpoints_complaint_is_repeated_rather_than_its_status()
-    {
-        var said = Wire.Complaint(401, """{"error":{"message":"Incorrect API key provided.","type":"invalid_request_error"}}""");
-
-        said.ShouldContain("401");
-        said.ShouldContain("Incorrect API key provided.");
-    }
-
-    [Fact]
-    public void A_complaint_that_is_not_json_still_says_something()
-    {
-        Wire.Complaint(502, "<html>Bad Gateway</html>").ShouldContain("502");
-        Wire.Complaint(500, new string('x', 4000)).ShouldContain("500");
-    }
-
-    [Fact]
-    public void A_complaint_whose_error_is_a_bare_string_is_repeated() =>
-        Wire.Complaint(401, """{"error":"Invalid API key"}""").ShouldBe("401: Invalid API key");
-
-    [Fact]
-    public void A_complaint_in_a_list_of_one_is_repeated() =>
-        Wire.Complaint(400, """[{"error":{"message":"bad"}}]""").ShouldBe("400: bad");
-
     // --- being told to wait -------------------------------------------------
 
     /// <summary>
