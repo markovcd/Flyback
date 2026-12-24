@@ -60,7 +60,6 @@ public class NdiAudioTests
 
         made.ShouldBe(1);
         sound.Handle.ShouldBe(picture.Handle);
-        NdiSender.Holders(name).ShouldBe(2);
 
         picture.Dispose();
         picture.Dispose();
@@ -68,7 +67,9 @@ public class NdiAudioTests
 
         sound.Dispose();
         destroyed.ShouldBe([(IntPtr)1]);
-        NdiSender.Holders(name).ShouldBe(0);
+
+        using var next = NdiSender.Acquire(name, _ => ++made, destroyed.Add);
+        next.Handle.ShouldBe((IntPtr)2, "a source taken off the network is made again");
     }
 
     [Fact]
@@ -78,7 +79,9 @@ public class NdiAudioTests
 
         Should.Throw<InvalidOperationException>(() => NdiSender.Acquire(name, _ => IntPtr.Zero, _ => { }))
             .Message.ShouldContain(name);
-        NdiSender.Holders(name).ShouldBe(0);
+
+        using var next = NdiSender.Acquire(name, _ => 1, _ => { });
+        next.Handle.ShouldBe((IntPtr)1, "a refusal leaves nothing behind for the next to share");
     }
 
     [Fact]

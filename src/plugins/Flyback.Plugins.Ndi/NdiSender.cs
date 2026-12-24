@@ -25,12 +25,6 @@ internal sealed class NdiSender : IDisposable
         }
     }
 
-    /// <summary>How many hold the source called <paramref name="name"/>; tests read it back.</summary>
-    internal static int Holders(string name)
-    {
-        lock (Gate) return Open.TryGetValue(name, out var shared) ? shared.Holders : 0;
-    }
-
     /// <summary>The source called <paramref name="name"/>, made the first time it is asked for.</summary>
     /// <param name="make">Makes the source, or returns zero where NDI refused one.</param>
     /// <param name="destroy">Takes the source off the network, once the last holder lets go.</param>
