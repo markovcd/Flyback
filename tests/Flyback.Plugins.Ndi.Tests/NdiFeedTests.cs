@@ -64,4 +64,13 @@ public class NdiFeedTests
         Should.Throw<InvalidOperationException>(() => output.Create(new VideoFormat(64, 36, 30), Flyback.Plugins.Settings.SettingValues.None))
             .Message.ShouldContain(NdiRuntime.Download);
     }
+
+    /// <summary>NDI Tools for Mac keeps the library inside its own apps, so a Mac is pointed at the library package.</summary>
+    [Fact]
+    public void A_mac_without_the_library_is_told_to_install_the_library_package()
+    {
+        NdiRuntime.Missing(OSPlatform.OSX).ShouldContain(NdiRuntime.MacPackage);
+        NdiRuntime.Missing(OSPlatform.OSX).ShouldContain("brew install --cask libndi");
+        NdiRuntime.Missing(OSPlatform.Windows).ShouldContain(NdiRuntime.Download);
+    }
 }

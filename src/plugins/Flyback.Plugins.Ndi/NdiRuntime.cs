@@ -8,7 +8,7 @@ namespace Flyback.Plugins.Ndi;
 /// </summary>
 /// <remarks>
 /// Flyback ships none of NDI's files: its license keeps them out of the repository and
-/// the release, so the runtime is the one NDI Tools or the NDI SDK installed. The search
+/// the release, so the runtime is the one NDI's installers put in place. The search
 /// path is never consulted, so a library of that name dropped anywhere else is not
 /// loaded into the process.
 /// </remarks>
@@ -17,8 +17,19 @@ internal static unsafe class NdiRuntime
     /// <summary>The variable NDI's installers set to the runtime's folder.</summary>
     public const string Folder = "NDI_RUNTIME_DIR_V6";
 
-    /// <summary>Where to get the runtime, said whenever it is missing.</summary>
+    /// <summary>Where to get the runtime on Windows and Linux, said whenever it is missing.</summary>
     public const string Download = "https://ndi.video/tools/";
+
+    /// <summary>
+    /// What to install on a Mac, whose NDI Tools keeps the library inside its own apps:
+    /// NDI's separate library package puts it in /usr/local/lib.
+    /// </summary>
+    public const string MacPackage = "libNDI_for_Mac.pkg";
+
+    /// <summary>What to say when the runtime is missing on <paramref name="platform"/>.</summary>
+    public static string Missing(OSPlatform platform) => platform == OSPlatform.OSX
+        ? $"The NDI library is not installed. Install NDI's {MacPackage} (brew install --cask libndi), from https://ndi.video/for-developers/ndi-sdk/."
+        : $"The NDI runtime is not installed. Install NDI Tools from {Download}.";
 
     private static readonly Lock Gate = new();
 
@@ -102,7 +113,7 @@ internal static unsafe class NdiRuntime
         {
             if (loaded is { } api) return api;
 
-            var path = Find() ?? throw new InvalidOperationException($"The NDI runtime is not installed. Install NDI Tools from {Download}.");
+            var path = Find() ?? throw new InvalidOperationException(Missing(Here));
 
             if (!NativeLibrary.TryLoad(path, out var library))
                 throw new InvalidOperationException($"The NDI runtime at {path} would not load.");
