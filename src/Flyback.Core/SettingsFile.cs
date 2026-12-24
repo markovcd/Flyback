@@ -52,11 +52,7 @@ internal static class SettingsFile
 
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path) ?? GlobalConstants.DataFolder);
 
-            // Written beside and moved over, so a write that fails halfway leaves the old file whole.
-            var partial = path + ".partial";
-
-            File.WriteAllText(partial, whole.ToJsonString(Indented));
-            File.Move(partial, path, overwrite: true);
+            WholeFile.Write(path, whole.ToJsonString(Indented));
         }
     }
 

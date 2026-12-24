@@ -1,4 +1,5 @@
 using System.Globalization;
+using Flyback.Core;
 using Flyback.Editor.Updates;
 
 namespace Flyback.Editor.Desktop.Updates;
@@ -71,7 +72,7 @@ internal sealed class UpdateFolder(string root)
     {
         var failures = Failures(version) + 1;
 
-        File.WriteAllText(
+        WholeFile.Write(
             Path.Combine(VersionFolder(version), FailuresName),
             failures.ToString(CultureInfo.InvariantCulture));
 
@@ -96,9 +97,9 @@ internal sealed class UpdateFolder(string root)
         var path = Path.Combine(Root, ReplacedName);
 
         if (replaced is null) File.Delete(path);
-        else File.WriteAllText(path, replaced.ToString(3));
+        else WholeFile.Write(path, replaced.ToString(3));
 
-        File.WriteAllText(Path.Combine(Root, NoteName), sentence);
+        WholeFile.Write(Path.Combine(Root, NoteName), sentence);
     }
 
     /// <summary>

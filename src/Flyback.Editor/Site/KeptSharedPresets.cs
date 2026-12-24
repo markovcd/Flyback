@@ -106,15 +106,14 @@ internal sealed class KeptSharedPresets(string? folder)
     {
         if (PathOf(root, id) is not { } path) return;
 
-        var writing = $"{path}.{Guid.NewGuid():N}.tmp";
-
         try
         {
             Directory.CreateDirectory(folder!);
 
-            using (var stream = System.IO.File.Create(writing))
-            using (var writer = new BinaryWriter(stream))
+            WholeFile.Write(path, stream =>
             {
+                using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+
                 writer.Write(Format);
                 writer.Write(root.AbsoluteUri);
                 writer.Write(opened.UtcTicks);
@@ -123,15 +122,10 @@ internal sealed class KeptSharedPresets(string? folder)
                 writer.Write(still ?? []);
                 writer.Write(file.Length);
                 writer.Write(file);
-            }
-
-            // Written aside and swapped in whole, so a reader never sees half a file.
-            if (System.IO.File.Exists(path)) System.IO.File.Replace(writing, path, destinationBackupFileName: null);
-            else System.IO.File.Move(writing, path);
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Forget(writing);
         }
     }
 

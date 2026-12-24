@@ -56,7 +56,7 @@ internal static class SlowStart
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            System.IO.File.WriteAllText(path, ((int)took.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
+            WholeFile.Write(path, ((int)took.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -13,6 +13,7 @@ using Flyback.Core.Graph;
 using Flyback.Engine.Graph;
 using Flyback.Plugins.Hosting;
 using Flyback.Plugins.Settings;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 using PluginRegistry = Flyback.Cli.Plugins;
@@ -49,6 +50,22 @@ public sealed class AskCommandTests : IDisposable
 
         written.Nodes.ShouldContain(node => node.TypeId == "value");
         written.Connections.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("field.fbk")]
+    [InlineData("field.fbks")]
+    [InlineData("field.fbkb")]
+    public async Task An_answer_swaps_the_whole_patch_in(string patch)
+    {
+        File.WriteAllText(Path("before.fbk"), PatchIO.ToJson(Presets.All.Single(p => p.Name == "Plasma").Build(NodeCatalog.BuiltIn)));
+        File.WriteAllText(Path(patch), "the patch saved here before");
+
+        using var held = new HeldFile(Path(patch));
+        var (code, _, complained) = await Ask("before.fbk", "a gray field", into: patch);
+
+        code.ShouldBe(Exit.Ok, complained);
+        held.ReplacedWhole().ShouldBeTrue();
     }
 
     [Fact]

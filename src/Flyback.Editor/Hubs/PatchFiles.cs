@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia.Platform.Storage;
 using Flyback.Assist;
 using Flyback.Core;
@@ -337,9 +338,7 @@ internal sealed class PatchFiles
                 using (StallTrace.Step("Bundle save")) return pack(packed);
             });
 
-            packed.Position = 0;
-
-            await using (var stream = await file.OpenWriteAsync()) await packed.CopyToAsync(stream);
+            await PickedFile.WriteAsync(file, packed.ToArray());
 
             SavedAs(file, asBundle: true);
             conversation.ConversationSaved();
@@ -397,7 +396,7 @@ internal sealed class PatchFiles
             if (PatchPaths.Inside(folder, path) is not { } into || File.Exists(into)) continue;
 
             Directory.CreateDirectory(Path.GetDirectoryName(into)!);
-            File.WriteAllBytes(into, bytes);
+            WholeFile.Write(into, bytes);
 
             written++;
         }
@@ -513,11 +512,7 @@ internal sealed class PatchFiles
 
         try
         {
-            await using (var stream = await file.OpenWriteAsync())
-            await using (var writer = new StreamWriter(stream))
-            {
-                await writer.WriteAsync(written);
-            }
+            await PickedFile.WriteAsync(file, Encoding.UTF8.GetBytes(written));
 
             if (document.Owned)
             {
@@ -721,11 +716,7 @@ internal sealed class PatchFiles
         {
             var written = PatchIO.ToJson(editor.History.Patch);
 
-            await using (var stream = await file.OpenWriteAsync())
-            await using (var writer = new StreamWriter(stream))
-            {
-                await writer.WriteAsync(written);
-            }
+            await PickedFile.WriteAsync(file, Encoding.UTF8.GetBytes(written));
 
             // A patch saved somewhere new measures its samples from there now,
             // which is what lets one be written beside the sounds it names.

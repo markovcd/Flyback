@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Flyback.Core;
 
 namespace Flyback.Editor.Shell;
 
@@ -35,8 +36,8 @@ internal sealed class LinuxFileTypes(string data, string editor, string viewer, 
 
             var icon = Path.Combine(Path.GetDirectoryName(editor) ?? "", AppIcon);
 
-            File.WriteAllText(Entry, DesktopEntry(program, opener == FileOpener.Viewer, File.Exists(icon) ? icon : null));
-            File.WriteAllText(Package, MimePackage());
+            WholeFile.Write(Entry, DesktopEntry(program, opener == FileOpener.Viewer, File.Exists(icon) ? icon : null));
+            WholeFile.Write(Package, MimePackage());
 
             foreach (var kind in Kinds)
             {

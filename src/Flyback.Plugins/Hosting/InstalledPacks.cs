@@ -97,10 +97,7 @@ internal static class InstalledPacks
         try
         {
             Directory.CreateDirectory(folder);
-
-            var writing = file + ".part";
-            File.WriteAllText(writing, text);
-            File.Move(writing, file, overwrite: true);
+            WholeFile.Write(file, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

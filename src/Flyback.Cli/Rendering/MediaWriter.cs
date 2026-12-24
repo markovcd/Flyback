@@ -1,3 +1,5 @@
+using Flyback.Core;
+
 namespace Flyback.Cli.Rendering;
 
 /// <summary>
@@ -16,11 +18,11 @@ internal sealed class MediaWriter(string root) : IPresetMedia
 
     public Task Put(string id, string suffix, string from, CancellationToken cancellation)
     {
-        var to = Path.Combine(Root, id + suffix);
-        var partial = to + ".tmp";
-
-        File.Copy(from, partial, overwrite: true);
-        File.Move(partial, to, overwrite: true);
+        WholeFile.Write(Path.Combine(Root, id + suffix), to =>
+        {
+            using var reading = File.OpenRead(from);
+            reading.CopyTo(to);
+        });
 
         return Task.CompletedTask;
     }
@@ -37,12 +39,5 @@ internal sealed class MediaWriter(string root) : IPresetMedia
         return Task.CompletedTask;
     }
 
-    public void Write(string id, string suffix, byte[] bytes)
-    {
-        var to = Path.Combine(Root, id + suffix);
-        var partial = to + ".tmp";
-
-        File.WriteAllBytes(partial, bytes);
-        File.Move(partial, to, overwrite: true);
-    }
+    public void Write(string id, string suffix, byte[] bytes) => WholeFile.Write(Path.Combine(Root, id + suffix), bytes);
 }

@@ -4,6 +4,7 @@ using Flyback.Cli.Common;
 using Flyback.Core.Graph;
 using Flyback.Engine.Graph;
 using Flyback.Plugins.Hosting;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 
@@ -70,6 +71,25 @@ public sealed class ToolCommandTests : IDisposable
 
         Step(ToolCommand.Redo).ShouldBe(Exit.Ok);
         PatchIO.Read(File.ReadAllText(Path("p.fbk"))).Patch.Nodes.ShouldContain(node => node.TypeId == "osc.sine");
+    }
+
+    /// <summary>Whatever stops an edit or an undo halfway, the patch is one or the other and never half of either.</summary>
+    [Fact]
+    public async Task An_edit_and_an_undo_swap_the_whole_patch_in()
+    {
+        await Call("p.fbk", "write_patch", Source("rings() |> out.color"));
+
+        using (var held = new HeldFile(Path("p.fbk")))
+        {
+            await Call("p.fbk", "edit_patch", Adding("sine1 = sine()"));
+            held.ReplacedWhole().ShouldBeTrue("the edit");
+        }
+
+        using (var held = new HeldFile(Path("p.fbk")))
+        {
+            Step(ToolCommand.Undo).ShouldBe(Exit.Ok);
+            held.ReplacedWhole().ShouldBeTrue("the undo");
+        }
     }
 
     [Fact]

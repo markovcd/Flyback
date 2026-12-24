@@ -157,10 +157,7 @@ internal sealed class PluginAllowances(string file)
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(File))!);
 
-        // Written beside and moved over, so a reader never sees half a list.
-        var temporary = File + ".new";
-        System.IO.File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        System.IO.File.Move(temporary, File, overwrite: true);
+        WholeFile.Write(File, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private static PluginAllowance? Read(JsonObject entry)

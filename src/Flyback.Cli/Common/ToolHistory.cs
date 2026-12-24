@@ -49,7 +49,7 @@ internal sealed class ToolHistory(string? folder = null)
         try
         {
             Directory.CreateDirectory(root);
-            File.WriteAllText(FileFor(log.Patch), JsonSerializer.Serialize(log, Options));
+            WholeFile.Write(FileFor(log.Patch), JsonSerializer.Serialize(log, Options));
 
             return null;
         }

@@ -62,14 +62,14 @@ internal sealed record AskedPatch(
                 using var packed = new MemoryStream();
 
                 PatchBundle.Write(packed, patch, Carried, modules, conversation);
-                File.WriteAllBytes(Into.FullName, packed.ToArray());
+                WholeFile.Write(Into.FullName, packed.ToArray());
 
                 return null;
             }
 
             if (changed || !Into.Exists || !SameFile(Into, From))
             {
-                File.WriteAllText(
+                WholeFile.Write(
                     Into.FullName,
                     PatchFile.Sourced(Into) ? text ?? PatchPrinter.Print(patch, modules) : PatchIO.ToJson(patch, modules));
             }

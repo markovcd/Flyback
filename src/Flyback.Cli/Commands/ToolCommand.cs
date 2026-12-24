@@ -344,7 +344,7 @@ internal static class ToolCommand
         try
         {
             bytes = Bytes(patch, about, modules, bench.Text);
-            await File.WriteAllBytesAsync(file.FullName, bytes, CancellationToken.None).ConfigureAwait(false);
+            WholeFile.Write(file.FullName, bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -396,7 +396,7 @@ internal static class ToolCommand
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, bytes);
+            WholeFile.Write(path, bytes);
 
             return path;
         }
@@ -462,7 +462,7 @@ internal static class ToolCommand
     {
         try
         {
-            if (log.File(target) is { } bytes) File.WriteAllBytes(file.FullName, bytes);
+            if (log.File(target) is { } bytes) WholeFile.Write(file.FullName, bytes);
             else File.Delete(file.FullName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Flyback.Assist;
 using Flyback.Cli.Common;
 using Flyback.Cli.Models;
+using Flyback.Core;
 
 namespace Flyback.Cli.Commands;
 
@@ -107,7 +108,7 @@ internal sealed class ConsoleTranscript(AskOptions options, TextWriter output, T
             {
                 folder.Create();
                 file = Path.Combine(folder.FullName, $"{turn():00}-{++kept:00}-{kind}.{extension}");
-                File.WriteAllBytes(file, bytes);
+                WholeFile.Write(file, bytes);
             }
             catch (Exception ex)
             {

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using Flyback.Core;
 
 namespace Flyback.Engine.Render;
 
@@ -15,8 +16,9 @@ public static class PngWriter
 
     public static void WriteBgra(string path, ReadOnlySpan<byte> bgra, int width, int height, int stride)
     {
-        using var file = File.Create(path);
-        WriteBgra(file, bgra, width, height, stride);
+        using var png = new MemoryStream();
+        WriteBgra(png, bgra, width, height, stride);
+        WholeFile.Write(path, png.ToArray());
     }
 
     public static void WriteBgra(Stream output, ReadOnlySpan<byte> bgra, int width, int height, int stride)

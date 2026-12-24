@@ -127,7 +127,7 @@ public sealed class GroupLibrary
 
         var path = Named(group.Name)?.Path ?? FreshPath(group.Name);
 
-        File.WriteAllText(path, PatchIO.ToJson(fragment, modules()));
+        WholeFile.Write(path, PatchIO.ToJson(fragment, modules()));
         Reload();
 
         return Kept.FirstOrDefault(entry => entry.Path == path)

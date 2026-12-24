@@ -177,7 +177,7 @@ internal static class RenderPresetsCommand
 
                 // count=false: fetching to render is not a download.
                 var bytes = await site.GetByteArrayAsync($"api/v1/presets/{preset.Id}/file?count=false", cancellation);
-                await File.WriteAllBytesAsync(file.FullName, bytes, cancellation);
+                WholeFile.Write(file.FullName, bytes);
 
                 output.WriteLine($"{Now()} rendering {preset.Name} ({preset.Id})");
 

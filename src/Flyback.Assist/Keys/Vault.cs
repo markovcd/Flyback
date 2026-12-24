@@ -30,7 +30,7 @@ internal static class Vault
             Entropy,
             DataProtectionScope.CurrentUser);
 
-        File.WriteAllBytes(PathFor(account), @sealed);
+        WholeFile.Write(PathFor(account), @sealed);
     }
 
     public static string? Recall(string account)

@@ -110,9 +110,10 @@ internal static class PackCommand
 
         try
         {
-            using var archive = File.Create(output.FullName);
+            using var packed = new MemoryStream();
 
-            report = PatchBundle.Write(archive, patch, open);
+            report = PatchBundle.Write(packed, patch, open);
+            WholeFile.Write(output.FullName, packed.ToArray());
         }
         catch (Exception ex)
         {

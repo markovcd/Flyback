@@ -61,7 +61,7 @@ internal sealed class ConversationStore(string? folder = null)
                 ["conversation"] = JsonNode.Parse(conversation),
             };
 
-            File.WriteAllText(file, kept.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            WholeFile.Write(file, kept.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
             return true;
         }

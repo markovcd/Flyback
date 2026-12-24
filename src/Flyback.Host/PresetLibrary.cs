@@ -205,26 +205,17 @@ public sealed class PresetLibrary
 
         PatchBundle.Write(packed, patch, open, catalog);
 
-        if (before is not null) File.Delete(before);
+        // A tile drawing this preset has its file open on a thread of its own — see
+        // SavedPreset.Open, which shares it for deleting.
+        WholeFile.Write(path, packed.ToArray());
 
-        // Written aside and swapped in whole, because a tile drawing this preset
-        // has its file open on a thread of its own — see SavedPreset.Open, which
-        // shares it for deleting. Replace is the one swap Windows allows over an
-        // open handle; writing over it, and moving over it, are both refused.
-        var writing = $"{path}.{Guid.NewGuid():N}.tmp";
+        if (before is null) return;
 
-        try
-        {
-            File.WriteAllBytes(writing, packed.ToArray());
+        // A disk that reads both spellings as one name still has the old one, on the file just written.
+        var names = Directory.GetFiles(folder);
 
-            if (File.Exists(path)) File.Replace(writing, path, destinationBackupFileName: null);
-            else File.Move(writing, path);
-        }
-        catch
-        {
-            Forget(writing);
-            throw;
-        }
+        if (!names.Contains(path)) File.Move(before, path);
+        else if (names.Contains(before)) File.Delete(before);
     }
 
     /// <summary>Forgets one, which is deleting the file it was.</summary>
@@ -241,18 +232,6 @@ public sealed class PresetLibrary
 
         Reload();
         return went;
-    }
-
-    /// <summary>Deletes a file half written, which is nothing to fail over.</summary>
-    private static void Forget(string file)
-    {
-        try
-        {
-            File.Delete(file);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 
     private static bool Listed(string file) =>

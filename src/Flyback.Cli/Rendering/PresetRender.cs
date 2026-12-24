@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Flyback.Cli.Common;
 using Flyback.Cli.Models;
+using Flyback.Core;
 using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
 
@@ -122,7 +123,7 @@ internal sealed class PresetRender(IPresetTools tools, IPresetMedia media, bool 
 
                 if (Peaks.Of(Peaks.Decoded(decoded.Output)) is { } peaks)
                 {
-                    await File.WriteAllBytesAsync(bars, JsonSerializer.SerializeToUtf8Bytes(peaks), cancellation);
+                    WholeFile.Write(bars, JsonSerializer.SerializeToUtf8Bytes(peaks));
 
                     made.Add((".mp3", mp3));
                     made.Add((".peaks.json", bars));

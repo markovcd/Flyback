@@ -101,7 +101,7 @@ public sealed class WindowLayout
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? GlobalConstants.DataFolder);
-        System.IO.File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
+        WholeFile.Write(path, JsonSerializer.Serialize(this, Options));
     }
 
     /// <summary>

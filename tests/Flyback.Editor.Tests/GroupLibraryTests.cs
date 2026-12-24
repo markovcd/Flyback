@@ -1,6 +1,7 @@
 using Flyback.Core.Graph;
 using Flyback.Editor.Canvas;
 using Flyback.Engine.Graph;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 
@@ -45,6 +46,22 @@ public class GroupLibraryTests : IDisposable
         group.Rename(named);
 
         return b.Patch;
+    }
+
+    [Fact]
+    public void A_group_kept_over_another_is_swapped_in_whole()
+    {
+        var library = Library();
+        var patch = Chain(out var group);
+        library.Save(group, patch);
+
+        using var held = new HeldFile(library.All.Single().Path);
+
+        patch.Nodes.Single(node => node.TypeId == "osc.sine").InputValues[1] = 440f;
+        library.Save(group, patch);
+
+        held.ReplacedWhole().ShouldBeTrue();
+        library.All.ShouldHaveSingleItem();
     }
 
     [Fact]

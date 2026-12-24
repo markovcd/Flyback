@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Flyback.Core;
 using Flyback.Editor.Shell;
 using Flyback.Plugins.Hosting;
 
@@ -23,7 +24,7 @@ internal sealed class BrowserPacks(IBrowserStore browser, EditorHost host)
         {
             try
             {
-                File.WriteAllText(Path.Combine(folder, name), text);
+                WholeFile.Write(Path.Combine(folder, name), text);
             }
             catch (IOException)
             {

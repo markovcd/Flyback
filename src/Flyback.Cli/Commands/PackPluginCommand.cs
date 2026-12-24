@@ -379,7 +379,7 @@ internal static class PackPluginCommand
         if (tried != Exit.Ok) return tried;
 
         output.Directory?.Create();
-        File.WriteAllBytes(output.FullName, bytes);
+        WholeFile.Write(output.FullName, bytes);
 
         PluginDescribeCommand.Lines(output.Name, package, writer);
 

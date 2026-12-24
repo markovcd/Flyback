@@ -275,6 +275,32 @@ public class PresetLibraryTests : IDisposable
         offered[PresetLibrary.Opening(offered, "Feedback tunnel")].Name.ShouldBe("Feedback tunnel");
     }
 
+    /// <summary>A name as long as a file's may be leaves the plain patch's shorter one fitting and the bundle's not.</summary>
+    [Fact]
+    public async Task A_save_that_fails_leaves_the_plain_patch_of_the_same_name()
+    {
+        var name = new string('n', 251);
+        var byHand = Path.Combine(folder, $"{name}.{PatchIO.FileExtension}");
+
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(byHand, PatchIO.ToJson(Tone()));
+
+        await Should.ThrowAsync<IOException>(() => Library().SaveAsync(name, Tone(440f), Nothing, NodeCatalog.BuiltIn));
+
+        Library().All.ShouldHaveSingleItem().Path.ShouldBe(byHand);
+    }
+
+    [Fact]
+    public async Task A_plain_patch_saved_over_is_a_bundle_and_the_plain_one_is_gone()
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, $"By hand.{PatchIO.FileExtension}"), PatchIO.ToJson(Tone()));
+
+        await Library().SaveAsync("By hand", Tone(440f), Nothing, NodeCatalog.BuiltIn);
+
+        Directory.GetFiles(folder).ShouldHaveSingleItem().ShouldEndWith($"By hand{PatchBundle.Extension}");
+    }
+
     /// <summary>A patch dropped into the folder by hand is a preset too.</summary>
     [Fact]
     public void A_plain_patch_in_the_folder_is_listed()

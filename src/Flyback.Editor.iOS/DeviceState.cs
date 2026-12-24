@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using CoreFoundation;
+using Flyback.Core;
 using Flyback.Editor.Composition;
 using Flyback.Editor.Hubs;
 using Flyback.Editor.Notices;
@@ -38,8 +39,6 @@ internal static class DeviceState
         if (received == Played) provider.GetRequiredService<Playback>().Resume();
         if (received == Sided) provider.GetRequiredService<Reactions>().Raise(new SideAsked(true));
 
-        var written = ReadoutPath + ".part";
-        File.WriteAllText(written, provider.GetRequiredService<EditorReadout>().Read().ToJsonString());
-        File.Move(written, ReadoutPath, overwrite: true);
+        WholeFile.Write(ReadoutPath, provider.GetRequiredService<EditorReadout>().Read().ToJsonString());
     }
 }

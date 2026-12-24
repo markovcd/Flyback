@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using Flyback.Core;
 
 namespace Flyback.Editor.Gallery;
@@ -86,16 +87,14 @@ internal sealed class ThumbnailStore(string folder)
 
     public void Keep(string key, Thumbnail thumbnail)
     {
-        var path = PathOf(key);
-        var writing = $"{path}.{Guid.NewGuid():N}.tmp";
-
         try
         {
             Directory.CreateDirectory(folder);
 
-            using (var file = File.Create(writing))
-            using (var writer = new BinaryWriter(file))
+            WholeFile.Write(PathOf(key), file =>
             {
+                using var writer = new BinaryWriter(file, Encoding.UTF8, leaveOpen: true);
+
                 writer.Write(Format);
                 writer.Write(thumbnail.Pixels is not null);
                 writer.Write(thumbnail.Words);
@@ -114,17 +113,10 @@ internal sealed class ThumbnailStore(string folder)
                     using var packed = new ZLibStream(file, CompressionLevel.Fastest, leaveOpen: true);
                     packed.Write(pixels);
                 }
-            }
-
-            // Written aside and swapped in whole, so another Flyback reading it never
-            // sees half a file. Replace rather than Move, which Windows refuses over
-            // the open handle this is written aside for.
-            if (File.Exists(path)) File.Replace(writing, path, destinationBackupFileName: null);
-            else File.Move(writing, path);
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Forget(writing);
         }
     }
 

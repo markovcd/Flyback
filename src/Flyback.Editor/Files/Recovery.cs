@@ -109,10 +109,7 @@ internal sealed class Recovery : IDisposable
                     return;
                 }
 
-                var writing = file + ".tmp";
-
-                File.WriteAllBytes(writing, JsonSerializer.SerializeToUtf8Bytes(work, Options));
-                File.Move(writing, file, overwrite: true);
+                WholeFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(work, Options));
             }
             catch (Exception ex)
             {
@@ -134,6 +131,8 @@ internal sealed class Recovery : IDisposable
         try
         {
             if (!Directory.Exists(folder)) return [];
+
+            WholeFile.Sweep(folder);
 
             foreach (var stale in Directory.EnumerateFiles(folder, "*" + LockExtension))
             {
@@ -172,7 +171,6 @@ internal sealed class Recovery : IDisposable
     public static void Forget(string path)
     {
         Delete(path);
-        Delete(path + ".tmp");
         Delete(Path.ChangeExtension(path, LockExtension));
     }
 

@@ -49,6 +49,7 @@
 - A tooltip near the bottom of the window no longer opens over the pointer and swallows the click.
 - In the web editor on a Mac, Cmd+C, Cmd+X, Cmd+V, Cmd+A and Cmd+Z work in the text view.
 - Turning a value on the canvas no longer puts the split between the picture and the inspector back where it started.
+- Saving over a patch, a kept group or a preset keeps the old one when the save fails, such as on a full disk.
 
 ## 0.14.0 — 2026-11-12
 

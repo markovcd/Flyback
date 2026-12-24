@@ -70,6 +70,18 @@ public class RecoveryTests : IDisposable
     }
 
     [Fact]
+    public void Half_a_snapshot_an_old_crash_left_is_tidied_away()
+    {
+        Directory.CreateDirectory(folder);
+        var half = Path.Combine(folder, $"flyback-{Guid.NewGuid():N}.tmp");
+        File.WriteAllText(half, "{");
+        File.SetLastWriteTimeUtc(half, DateTime.UtcNow.AddDays(-1));
+
+        Recovery.Orphans(folder).ShouldBeEmpty();
+        File.Exists(half).ShouldBeFalse();
+    }
+
+    [Fact]
     public void An_older_write_arriving_late_does_not_replace_a_newer_one()
     {
         var crashed = Recovery.Open(folder)!;

@@ -1,3 +1,4 @@
+using Flyback.Core;
 using Flyback.Plugins.Hosting;
 
 namespace Flyback.Editor.PluginPackages;
@@ -131,7 +132,7 @@ internal sealed class PluginInstaller(string folder, IReadOnlyList<LoadedPlugin>
         if (!FromPackage(Path.Combine(folder, name))) return true;
 
         Directory.CreateDirectory(Pending);
-        File.WriteAllText(Path.Combine(Pending, RemovePrefix + name), string.Empty);
+        WholeFile.Write(Path.Combine(Pending, RemovePrefix + name), string.Empty);
 
         return false;
     }
@@ -149,11 +150,11 @@ internal sealed class PluginInstaller(string folder, IReadOnlyList<LoadedPlugin>
             package.Unpack(build, unpacking);
 
             // Written last, over any file of those names the build carried.
-            File.WriteAllText(Path.Combine(unpacking, PluginPackage.MarkerName), package.Sha256 + "\n");
+            WholeFile.Write(Path.Combine(unpacking, PluginPackage.MarkerName), package.Sha256 + "\n");
 
             var key = Path.Combine(unpacking, PluginPackage.KeyMarkerName);
 
-            if (package.Signer is { } signer) File.WriteAllText(key, signer.Key + "\n");
+            if (package.Signer is { } signer) WholeFile.Write(key, signer.Key + "\n");
             else File.Delete(key);
 
             var assembly = package.Description(build).Assembly;

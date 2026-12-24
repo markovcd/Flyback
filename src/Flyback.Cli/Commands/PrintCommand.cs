@@ -198,7 +198,7 @@ internal static class PrintCommand
 
         try
         {
-            File.WriteAllText(output.FullName, source);
+            WholeFile.Write(output.FullName, source);
         }
         catch (Exception ex)
         {

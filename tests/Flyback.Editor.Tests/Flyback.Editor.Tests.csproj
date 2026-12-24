@@ -57,6 +57,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Repository.cs" Link="Shared\Repository.cs" />
     <Compile Include="..\Shared\FakePresetSite.cs" Link="Shared\FakePresetSite.cs" />
+    <Compile Include="..\Shared\HeldFile.cs" Link="Shared\HeldFile.cs" />
     <Compile Include="..\Shared\Posted.cs" Link="Shared\Posted.cs" />
   </ItemGroup>
 

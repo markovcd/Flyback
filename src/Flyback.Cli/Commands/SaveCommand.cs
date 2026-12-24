@@ -131,7 +131,7 @@ internal static class SaveCommand
         {
             try
             {
-                File.WriteAllText(output.FullName, PatchIO.ToJson(patch, modules));
+                WholeFile.Write(output.FullName, PatchIO.ToJson(patch, modules));
                 code = Exit.Ok;
             }
             catch (Exception ex)
