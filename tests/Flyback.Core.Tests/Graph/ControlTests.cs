@@ -191,6 +191,24 @@ public class ControlTests
         Heard(result.Program).ShouldBe(0.4d, 1e-6);
     }
 
+    /// <summary>The one answer everything that draws, plays or checks a socket goes by.</summary>
+    [Fact]
+    public void A_socket_follows_a_knob_only_while_that_is_on_the_panel()
+    {
+        var (patch, value) = Built();
+        var knob = patch.AddControl();
+        var link = new ControlLink(knob.Id, 0f, 1f);
+        ControlMap.Link(value, 0, link);
+
+        ControlMap.KnobOn(patch, value, 0).ShouldBe((knob, link));
+
+        patch.Controls!.Remove(knob);
+
+        ControlMap.KnobOn(patch, value, 0).ShouldBeNull();
+        ControlMap.Of(value, 0).ShouldBe(link, "the link stays filed, for the day the knob is back");
+        ControlMap.KnobOn(patch, patch.Output, OutputModule.VolumePort).ShouldBeNull();
+    }
+
     [Fact]
     public void A_stepped_socket_is_handed_whole_numbers()
     {

@@ -162,7 +162,7 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
             return row;
         }
 
-        if (ControlMap.Of(node, index) is { } link && editor.History.Patch.Control(link.Control) is { } knob)
+        if (ControlMap.KnobOn(editor.History.Patch, node, index) is var (knob, link))
             return LinkedRow(node, spec, name, index, link, knob);
 
         var value = node.Number(index, spec);

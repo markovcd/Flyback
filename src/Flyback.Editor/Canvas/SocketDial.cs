@@ -305,7 +305,7 @@ internal sealed class SocketDial(
     internal static bool HasOwnKnob(Patch patch, NodeInstance node, NodeDef def, int port) =>
         NodeCatalog.Turns(def, port)
         && patch.IncomingTo(node.Id, port) is null
-        && !(ControlMap.Of(node, port) is { } link && patch.Control(link.Control) is not null);
+        && ControlMap.KnobOn(patch, node, port) is null;
 
     /// <summary>Gives an input a value, filed under the same step as the turns of it next to it.</summary>
     public void Set(Guid nodeId, int port, float value)

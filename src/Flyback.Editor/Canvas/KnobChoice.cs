@@ -45,7 +45,7 @@ internal sealed class KnobChoice(CanvasHistory history, CanvasSelection selectio
             if (For is not { } pick || history.Patch.Find(pick.Node) is not { } node) return [];
 
             var patch = history.Patch;
-            var linked = ControlMap.Of(node, pick.Port) is { } link && patch.Control(link.Control) is not null ? link.Control : (Guid?)null;
+            var linked = ControlMap.KnobOn(patch, node, pick.Port)?.Knob.Id;
             var rows = new List<Row>();
             var knobs = patch.Controls ?? [];
 

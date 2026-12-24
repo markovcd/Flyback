@@ -19,11 +19,21 @@ internal static class ControlMap
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The knob <paramref name="port"/> follows, or null where it rests on its own.</summary>
+    /// <summary>
+    /// The link filed for <paramref name="port"/>, whether or not its knob is on the panel, or null where there is
+    /// none. What the socket follows is <see cref="KnobOn"/>'s to say.
+    /// </summary>
     internal static ControlLink? Of(NodeInstance node, int port) =>
         node.StateOf(StateKey)?[port.ToString(CultureInfo.InvariantCulture)] is { } held
             ? Read(held)
             : null;
+
+    /// <summary>
+    /// The panel knob <paramref name="port"/> of <paramref name="node"/> follows and how, or null where it rests on
+    /// its own number, as one linked to a knob that <paramref name="patch"/> has no longer does.
+    /// </summary>
+    internal static (PatchControl Knob, ControlLink Link)? KnobOn(Patch patch, NodeInstance node, int port) =>
+        Of(node, port) is { } link && patch.Control(link.Control) is { } knob ? (knob, link) : null;
 
     /// <summary>Every linked socket on <paramref name="node"/>, by port.</summary>
     internal static IEnumerable<(int Port, ControlLink Link)> All(NodeInstance node)

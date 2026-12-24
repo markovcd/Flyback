@@ -133,7 +133,7 @@ internal static class StepCheck
                 var spec = def.Inputs[port];
                 if (!catalog.Turns(def, port)) continue;
                 if (goal.IncomingTo(node.Id, port) is not null) continue;
-                if (ControlMap.Of(node, port) is not null) continue;
+                if (ControlMap.KnobOn(goal, node, port) is not null) continue;
                 if (node.InputValues[port].Equals(spec.Default)) continue;
 
                 needs.Add(new KnobNeed(i, port, node.InputValues[port]));
@@ -190,7 +190,7 @@ internal static class StepCheck
 
             return patch.IncomingTo(node.Id, Port) is null
                 && Port < node.InputValues.Length
-                && ControlMap.Of(node, Port) is null
+                && ControlMap.KnobOn(patch, node, Port) is null
                 && Close(node.InputValues[Port], Value);
         }
 
@@ -203,7 +203,7 @@ internal static class StepCheck
             if (patch.IncomingTo(node.Id, Port) is not null)
                 return $"Take the wire out of {Whose(catalog, node)} {spec.Name}, then turn it to {wanted}.";
 
-            if (ControlMap.Of(node, Port) is not null)
+            if (ControlMap.KnobOn(patch, node, Port) is not null)
                 return $"Take {Whose(catalog, node)} {spec.Name} off the knob panel, then turn it to {wanted}.";
 
             var now = Port < node.InputValues.Length ? spec.Format(node.InputValues[Port]) : "unset";
@@ -216,9 +216,9 @@ internal static class StepCheck
     private sealed record LinkNeed(int Node, int Port, ControlLink? Range, (int Node, int Port)? SameAs) : Need
     {
         public override bool MetBy(Patch patch, NodeInstance[] pairing) =>
-            Knob(patch, pairing[Node]) is { } link
+            ControlMap.KnobOn(patch, pairing[Node], Port) is var (knob, link)
             && (Range is not { } range || (Close(link.Min, range.Min) && Close(link.Max, range.Max)))
-            && (SameAs is not { } other || Knob(patch, pairing[other.Node], other.Port)?.Control == link.Control);
+            && (SameAs is not { } other || ControlMap.KnobOn(patch, pairing[other.Node], other.Port)?.Knob == knob);
 
         public override string Hint(Patch patch, NodeInstance[] pairing, ModuleCatalog catalog)
         {
@@ -226,7 +226,7 @@ internal static class StepCheck
             var spec = catalog.Get(node.TypeId)!.Inputs[Port];
             var socket = $"{Whose(catalog, node)} {spec.Name}";
 
-            if (Knob(patch, node) is not { } link)
+            if (ControlMap.KnobOn(patch, node, Port) is not var (_, link))
                 return SameAs is { } shared
                     ? $"Put {socket} on the same knob as {Whose(catalog, pairing[shared.Node])} {catalog.Get(pairing[shared.Node].TypeId)!.Inputs[shared.Port].Name}."
                     : $"Put {socket} on a knob on the knob panel.";
@@ -238,11 +238,5 @@ internal static class StepCheck
 
             return $"Put {socket} on the same knob as {Whose(catalog, first)} {catalog.Get(first.TypeId)!.Inputs[SameAs.Value.Port].Name}.";
         }
-
-        private ControlLink? Knob(Patch patch, NodeInstance node) => Knob(patch, node, Port);
-
-        /// <summary>The link at <paramref name="port"/>, where the knob it follows is on the panel.</summary>
-        private static ControlLink? Knob(Patch patch, NodeInstance node, int port) =>
-            ControlMap.Of(node, port) is { } link && patch.Control(link.Control) is not null ? link : null;
     }
 }

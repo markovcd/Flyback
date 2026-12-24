@@ -82,4 +82,16 @@ public class VolumeIsUpTests
 
         Sound.VolumeIsUp(builder.Patch).ShouldBeTrue("the knob Volume follows is all the way up");
     }
+
+    /// <summary>With its knob gone from the panel, Volume plays at its own number again.</summary>
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(0.5f, true)]
+    public void Volume_left_on_a_knob_that_is_gone_goes_by_its_number(float volume, bool up)
+    {
+        var patch = AtVolume(volume);
+        ControlMap.Link(patch.Output, OutputModule.VolumePort, new ControlLink(Guid.NewGuid(), 0f, 1f));
+
+        Sound.VolumeIsUp(patch).ShouldBe(up);
+    }
 }

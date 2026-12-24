@@ -97,6 +97,6 @@ internal static class InspectorShape
     private static string Input(Patch patch, NodeInstance? node, int port) =>
         node is null ? ""
         : WireEnds.Into(patch, node.Id, port) is { } from ? $"{from}|"
-        : ControlMap.Of(node, port) is { } link && patch.Control(link.Control) is { } knob ? $"k{knob.Name}{link.Min}{link.Max}|"
+        : ControlMap.KnobOn(patch, node, port) is var (knob, link) ? $"k{knob.Name}{link.Min}{link.Max}|"
         : ".";
 }

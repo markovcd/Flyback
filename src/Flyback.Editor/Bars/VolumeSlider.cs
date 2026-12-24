@@ -110,7 +110,7 @@ internal sealed class VolumeSlider : IReactTo<PatchChanged>
         Slider.Value = output.InputValues[Port];
         following = false;
 
-        var knob = ControlMap.Of(output, Port) is { } link ? patch.Control(link.Control) : null;
+        var knob = ControlMap.KnobOn(patch, output, Port)?.Knob;
         var wired = patch.IncomingTo(output.Id, Port) is not null;
 
         Slider.IsEnabled = !wired && knob is null;

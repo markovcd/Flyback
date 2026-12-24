@@ -29,8 +29,8 @@ internal static class SocketTips
 
         var port = def.Inputs[i];
 
-        if (ControlMap.Of(node, i) is { } found && patch.Control(found.Control) is { } control)
-            return $"{port.Format(found.Reads(control.Value, port))}, following {control.Name}";
+        if (ControlMap.KnobOn(patch, node, i) is var (knob, link))
+            return $"{port.Format(link.Reads(knob.Value, port))}, following {knob.Name}";
 
         if (i >= node.InputValues.Length) return null;
         if (MathModules.FormulaOf(node) is { } formula && !FormulaLayout.Reads(formula, i)) return null;

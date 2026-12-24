@@ -92,6 +92,24 @@ public class StepCheckTests
         Check("panel loud = 0.9\nsine(amp: loud) |> out.left", "panel level = 0.5\nsine(amp: level) |> out.left")
             .ShouldBe(StepVerdict.Met);
 
+    /// <summary>A link to a knob that is gone turns nothing, so the socket is judged by the number it plays.</summary>
+    [Theory]
+    [InlineData(0.5f, null)]
+    [InlineData(0.1f, "Turn the Sine's amp to 0.5; it is at 0.1.")]
+    public void A_socket_left_on_a_knob_that_is_gone_is_judged_by_its_number(float amp, string? hint)
+    {
+        var patch = Patch("panel level = 0.9\nsine(amp: level) |> out.left");
+        var sine = patch.Nodes.Single(n => n.TypeId == "osc.sine");
+
+        sine.InputValues[3] = amp;
+        patch.Controls!.Clear();
+
+        var verdict = StepCheck.Against(patch, "sine(amp: 0.5) |> out.left", NodeCatalog.BuiltIn);
+
+        verdict.Done.ShouldBe(hint is null);
+        verdict.Hint.ShouldBe(hint);
+    }
+
     [Fact]
     public void A_range_the_goal_gives_is_checked() =>
         Check("panel level = 0.5\nsine(freq: level) |> out.left", "panel level = 0.5\nsine(freq: level(100..800)) |> out.left")

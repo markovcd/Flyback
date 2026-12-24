@@ -406,7 +406,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
             return;
         }
 
-        if (ControlMap.Of(editor.History.Patch.Find(pick.Node)!, pick.Port) is { } existing && existing.Control == id)
+        if (ControlMap.KnobOn(editor.History.Patch, editor.History.Patch.Find(pick.Node)!, pick.Port)?.Knob == knob)
             LetGo(pick, knob);
         else if (Follow(pick, knob) is { } said)
             report.Say($"{said} Esc when done.");

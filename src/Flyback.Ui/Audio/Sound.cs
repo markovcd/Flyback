@@ -44,6 +44,6 @@ internal static class Sound
     /// </remarks>
     public static bool VolumeIsUp(Patch patch) =>
         patch.IncomingTo(patch.Output.Id, OutputModule.VolumePort) is not null
-        || ControlMap.Of(patch.Output, OutputModule.VolumePort) is not null
+        || ControlMap.KnobOn(patch, patch.Output, OutputModule.VolumePort) is not null
         || patch.Output.InputValues[OutputModule.VolumePort] > 0f;
 }

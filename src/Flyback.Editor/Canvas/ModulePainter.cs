@@ -368,7 +368,7 @@ internal sealed class ModulePainter(
 
         CanvasText.Draw(context, label, at);
 
-        if (!connected && ControlMap.Of(node, i) is { } found && Patch.Control(found.Control) is not null)
+        if (!connected && ControlMap.KnobOn(Patch, node, i) is not null)
             context.DrawEllipse(follow ? brush : LinkedBrush, null, new Point(at.X + label.Width + 6, center.Y), 2.5, 2.5);
         else if (!connected && i < node.InputValues.Length && SocketTips.RemapValue(spans, i, node.InputValues[i]) is (_, true))
             context.DrawRectangle(null, FlagPen, new Rect(at.X - 3, at.Y - 1, label.Width + 6, label.Height + 2), 3, 3);

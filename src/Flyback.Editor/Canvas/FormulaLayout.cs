@@ -82,7 +82,7 @@ internal static class FormulaLayout
 
         for (var i = 0; i < def.Inputs.Count && i < node.InputValues.Length; i++)
         {
-            if (patch.IncomingTo(node.Id, i) is not null || ControlMap.Of(node, i) is not null || !Reads(formula, i)) continue;
+            if (patch.IncomingTo(node.Id, i) is not null || ControlMap.KnobOn(patch, node, i) is not null || !Reads(formula, i)) continue;
 
             var value = CanvasText.Text(def.Inputs[i].Format(node.InputValues[i]), CanvasText.RowSize, CanvasText.ValueBrush, bounds.Width * 0.4, true);
             reserve = Math.Max(reserve, value.Width + 20);

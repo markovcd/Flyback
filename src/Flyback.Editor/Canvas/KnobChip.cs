@@ -22,8 +22,7 @@ internal static class KnobChip
     /// <summary>The knob an unwired socket follows and its place on the panel, or null where it follows none.</summary>
     public static (int Index, PatchControl Knob, ControlLink Link)? Of(Patch patch, NodeInstance node, int port)
     {
-        if (patch.IncomingTo(node.Id, port) is not null || ControlMap.Of(node, port) is not { } link || patch.Control(link.Control) is not { } knob)
-            return null;
+        if (patch.IncomingTo(node.Id, port) is not null || ControlMap.KnobOn(patch, node, port) is not var (knob, link)) return null;
 
         return (patch.Controls!.IndexOf(knob), knob, link);
     }

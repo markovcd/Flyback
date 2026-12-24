@@ -676,9 +676,9 @@ internal sealed class PatchWalk
     {
         var resting = Resting.Of(node, port, spec);
 
-        if (resting.Link is not { } link) return emitter.Constant(resting.Number);
+        if (resting.Link is null) return emitter.Constant(resting.Number);
 
-        if (patch.Control(link.Control) is not { } control)
+        if (ControlMap.KnobOn(patch, node, port) is not var (control, link))
         {
             var name = catalog.Get(node.TypeId) is { } def ? node.Title(def) : node.TypeId;
 
