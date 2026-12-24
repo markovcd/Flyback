@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Flyback.Core.Graph.Extras;
@@ -125,11 +126,18 @@ public abstract record ExtraField(string Key, string Label)
         internal bool Reshapes { get; init; }
 
         /// <summary>
+        /// Whether <see cref="Options"/> are the module's own and never change, so a value that is
+        /// none of them is a mistake rather than a device that is switched off.
+        /// </summary>
+        internal bool Fixed { get; init; }
+
+        /// <summary>
         /// What is chosen, which is whatever was stored.
         /// </summary>
         /// <remarks>
-        /// Deliberately not held to <see cref="Options"/>: an id that is not in the
-        /// list is a device switched off rather than a broken value, and falling
+        /// A number where the options are numbers is the nearest of them: a patch may have been
+        /// saved while this was a <see cref="Number"/>. Otherwise deliberately not held to
+        /// <see cref="Options"/>: an id that is not in the list is a device switched off rather than a broken value, and falling
         /// back to the default would quietly rewrite the patch the first time it
         /// was opened on a machine where the thing was unplugged. See
         /// <see cref="SampleExtra"/>, which reports rather than forgets.
@@ -137,10 +145,21 @@ public abstract record ExtraField(string Key, string Label)
         internal string Value(JsonNode? stored) => stored?.GetValueKind() switch
         {
             JsonValueKind.String when stored.AsValue().TryGetValue<string>(out var chosen) && !string.IsNullOrWhiteSpace(chosen) => chosen,
-            // Choices that are numbers are saved as texts, and a number field's value as a number: one may become the other.
-            JsonValueKind.Number when stored.ToJsonString() is var number && Options.Any(option => option.Id == number) => number,
+            JsonValueKind.Number => Nearest(stored) ?? Fallback,
             _ => Fallback,
         };
+
+        private string? Nearest(JsonNode stored)
+        {
+            if (!double.TryParse(stored.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return null;
+
+            return Options
+                .Select(option => (option.Id, Is: double.TryParse(option.Id, NumberStyles.Float, CultureInfo.InvariantCulture, out var value), Value: value))
+                .Where(option => option.Is)
+                .OrderBy(option => Math.Abs(option.Value - number))
+                .Select(option => option.Id)
+                .FirstOrDefault();
+        }
 
         /// <summary>
         /// What to call <paramref name="id"/>, and the id itself where nothing in

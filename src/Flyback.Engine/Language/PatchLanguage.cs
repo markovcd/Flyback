@@ -45,8 +45,27 @@ public static class PatchLanguage
             Levels = binder.Levels,
             Pack = binder.Pack,
             Modules = Offered(binder, source),
+            Statements = binder.Pack is null ? [] : statements,
         };
     }
+
+    /// <summary>
+    /// The patch <paramref name="more"/> builds after the defs of a pack already read as
+    /// <paramref name="pack"/>, its lines counted on from the pack's last.
+    /// </summary>
+    internal static LanguageLoad After(LanguageLoad pack, string more, ModuleCatalog modules)
+    {
+        var issues = new List<LanguageIssue>();
+        var tokens = StatementTokens.ForParsing(Lexer.Scan(more, issues, LinesOf(pack) + 1, 1));
+
+        // A module's body sees the pack's defs and nothing else of it but its header.
+        var statements = pack.Statements.Where(s => s is PackStatement or LanguageStatement or DefStatement).Concat(new Parser(tokens, issues).Parse());
+
+        return new LanguageLoad(new Binder(modules, issues).Build([.. statements]), [.. issues.OrderBy(i => i.Line).ThenBy(i => i.Column)]);
+    }
+
+    /// <summary>How many lines the text of <paramref name="load"/> has.</summary>
+    internal static int LinesOf(LanguageLoad load) => load.Source.AsSpan().Count('\n') + 1;
 
     /// <summary>The modules a pack offers, each with the card written above it.</summary>
     private static IReadOnlyList<PackModule> Offered(Binder binder, string source)

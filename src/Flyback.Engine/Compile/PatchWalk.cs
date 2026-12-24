@@ -133,8 +133,11 @@ internal sealed class PatchWalk
         // Buses first, so everything below sees them as the wires they stand for.
         var patch = this.patch = Buses.Joined(expanded.Patch, (node, message) => issues.Add(new CompileIssue(node, message, IssueSeverity.Warning)));
 
+        // A range is what a socket on the canvas declares, not what is read inside a pack's module.
+        var drawn = ReferenceEquals(expanded.Drawn, expanded.Patch) ? patch : Buses.Joined(expanded.Drawn);
+
         // Plain numbers where a wire reaches something with no range, which is said.
-        spans = AutoRemap.Resolve(patch, catalog);
+        spans = Spans(patch, drawn, catalog);
         voices = VoiceCounts.Of(patch, catalog);
 
         foreach (var (remap, span) in spans)
@@ -148,8 +151,8 @@ internal sealed class PatchWalk
                 issues.Add(new CompileIssue(remap, $"{title}'s 'out low' and 'out high' are plain numbers: {outWhy}.", IssueSeverity.Warning));
         }
 
-        foreach (var wire in patch.Connections)
-            if (AutoRemap.Overflow(patch, wire, catalog) is { } overflow)
+        foreach (var wire in drawn.Connections)
+            if (AutoRemap.Overflow(drawn, wire, catalog) is { } overflow)
                 issues.Add(new CompileIssue(wire.TargetNode, $"{overflow}. An Auto remap in the wire fits it.", IssueSeverity.Warning));
 
         // From here the probe and the sink compile the same way, and only the
@@ -671,8 +674,24 @@ internal sealed class PatchWalk
     }
 
     // An Any port takes whatever arrives; typed ports coerce.
-    private Slot Fitted(Slot value, NodeInstance node, int port, PortSpec spec) =>
-        spec.Kind == PortKind.Any && !narrowed.Contains((node.Id, port)) ? value : emitter.Coerce(value, spec.Width);
+    private Slot Fitted(Slot value, NodeInstance node, int port, PortSpec spec)
+    {
+        if (narrowed.Contains((node.Id, port))) value = emitter.Coerce(value, 1);
+
+        return spec.Kind == PortKind.Any ? value : emitter.Coerce(value, spec.Width);
+    }
+
+    // Every Auto remap's ranges, one inside a pack's module resolved among the modules it sits with.
+    private static IReadOnlyDictionary<Guid, RemapSpans> Spans(Patch patch, Patch drawn, ModuleCatalog catalog)
+    {
+        var inside = AutoRemap.Resolve(patch, catalog);
+
+        if (inside.Count == 0 || ReferenceEquals(patch, drawn)) return inside;
+
+        var outside = AutoRemap.Resolve(drawn, catalog);
+
+        return inside.ToDictionary(remap => remap.Key, remap => outside.GetValueOrDefault(remap.Key) ?? remap.Value);
+    }
 
     // What an unwired socket rests on: its own knob, or the panel knob it
     // follows. Scaled here rather than by whoever turns the knob, because one

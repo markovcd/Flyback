@@ -20,7 +20,7 @@ internal static class PackExpansion
         var narrowed = new HashSet<(Guid Node, int Port)>();
         var outlets = new Dictionary<Guid, (Guid Node, int Port)[]>();
 
-        if (placed.Count == 0) return new Expansion(patch, delayed, narrowed, outlets);
+        if (placed.Count == 0) return new Expansion(patch, patch, delayed, narrowed, outlets);
 
         delayed.UnionWith(Cycles.BackwardsThroughBuses(patch).Select(wire => (wire.TargetNode, wire.TargetPort)));
 
@@ -29,7 +29,7 @@ internal static class PackExpansion
 
         foreach (var (node, def) in placed) Swap(node, def!, PackModules.StencilOf(def!, node)!, nodes, wires, delayed, narrowed, catalog, outlets);
 
-        return new Expansion(patch.With(nodes, wires), delayed, narrowed, outlets);
+        return new Expansion(patch.With(nodes, wires), patch, delayed, narrowed, outlets);
     }
 
     private static void Swap(
@@ -43,7 +43,9 @@ internal static class PackExpansion
         ModuleCatalog catalog,
         Dictionary<Guid, (Guid Node, int Port)[]> outlets)
     {
-        var feeding = wires.Where(w => w.TargetNode == node.Id)
+        // A file may wire a socket twice, or name one this version of the pack does not have.
+        var feeding = wires.Where(w => w.TargetNode == node.Id && w.TargetPort >= 0 && w.TargetPort < def.Inputs.Count)
+            .DistinctBy(w => w.TargetPort)
             .ToDictionary(w => w.TargetPort, w => new InsideSource(
                 w.SourceNode,
                 w.SourcePort,
@@ -63,9 +65,12 @@ internal static class PackExpansion
         }
         else
         {
-            Copy(node, stencil, feeding, outputs, nodes, wires, delayed, narrowed, catalog);
-            outlets.Add(node.Id, [.. outputs.Select(output => (output!.Value.Node, output.Value.Port))]);
+            Copy(node, def, stencil, feeding, outputs, nodes, wires, delayed, narrowed, catalog);
         }
+
+        for (var output = 0; output < outputs.Length; output++) outputs[output] = Outside(output);
+
+        if (!node.Off) outlets.TryAdd(node.Id, [.. outputs.Select(output => (output!.Value.Node, output.Value.Port))]);
 
         var leaving = wires.Where(w => w.SourceNode == node.Id).ToList();
 
@@ -73,7 +78,24 @@ internal static class PackExpansion
         {
             wires.Remove(wire);
 
-            if (outputs[wire.SourcePort] is { } from) Join(from, wire.TargetNode, wire.TargetPort, wires, delayed, narrowed);
+            if (wire.SourcePort >= 0 && wire.SourcePort < outputs.Length && outputs[wire.SourcePort] is { } from) Join(from, wire.TargetNode, wire.TargetPort, wires, delayed, narrowed);
+        }
+
+        // An output that hands on an input the module feeds itself is what that output gives, and
+        // nought where it only goes round.
+        InsideSource Outside(int output)
+        {
+            var from = outputs[output]!.Value;
+
+            for (var step = 0; from.Node == node.Id; step++)
+            {
+                if (step > outputs.Length || from.Port < 0 || from.Port >= outputs.Length) return Silent(output);
+
+                var next = outputs[from.Port]!.Value;
+                from = next with { Late = from.Late || next.Late, Narrow = from.Narrow || next.Narrow };
+            }
+
+            return from;
         }
 
         // A module switched off with nothing to hand on gives nought.
@@ -102,6 +124,7 @@ internal static class PackExpansion
 
     private static void Copy(
         NodeInstance node,
+        NodeDef def,
         PackStencil stencil,
         Dictionary<int, InsideSource> feeding,
         InsideSource?[] outputs,
@@ -192,7 +215,7 @@ internal static class PackExpansion
         // Rests a socket inside where an unwired input does: on its number, or the panel knob it follows.
         void Rest(NodeInstance inside, int port, int input)
         {
-            inside.InputValues[port] = node.InputValues[input];
+            inside.InputValues[port] = input < node.InputValues.Length ? node.InputValues[input] : def.Inputs[input].Default;
 
             if (ControlMap.Of(node, input) is { } link) ControlMap.Link(inside, port, link);
         }

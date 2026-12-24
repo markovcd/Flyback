@@ -37,6 +37,9 @@ public sealed record LanguageLoad(Patch Patch, IReadOnlyList<LanguageIssue> Issu
     /// <summary>The modules the pack offers, in the order written; empty for a patch.</summary>
     public IReadOnlyList<PackModule> Modules { get; init; } = [];
 
+    /// <summary>What was read, for a pack, whose modules are each built from it.</summary>
+    internal IReadOnlyList<Ast.Statement> Statements { get; init; } = [];
+
     /// <summary>Whether the text built, warnings or not.</summary>
     public bool Ok => Errors == 0;
 

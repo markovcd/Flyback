@@ -268,4 +268,23 @@ public class AutoRemapTests
         b.Patch.CompileForVideo(Catalog).Issues.ShouldContain(i => i.NodeId == tint.Id
             && i.Message == "Sine's 'out' swings -1 to 1, past the 0 to 1 HSV's 'value' takes. An Auto remap in the wire fits it.");
     }
+
+    /// <summary>A port in a file is only what the file says.</summary>
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, -1)]
+    [InlineData(9, 9)]
+    public void A_wire_between_sockets_that_do_not_exist_has_no_range(int source, int target)
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var remap = b.Add(MathModules.AutoRemapTypeId);
+        var wire = new Connection(b.Add("osc.sine").Id, source, remap.Id, target);
+
+        b.Patch.Connections.Add(wire);
+        b.Patch.Connections.Add(new Connection(remap.Id, source, b.Add("osc.sine").Id, target));
+
+        AutoRemap.Overflow(b.Patch, wire, NodeCatalog.BuiltIn).ShouldBeNull();
+        AutoRemap.Offered(b.Patch, wire, NodeCatalog.BuiltIn).ShouldBeFalse();
+        Should.NotThrow(() => AutoRemap.Resolve(b.Patch, NodeCatalog.BuiltIn));
+    }
 }

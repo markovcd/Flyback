@@ -18,7 +18,7 @@ internal static class InstalledPacks
     public const string Extension = ".fbks";
 
     /// <summary>The longest pack file read; a pack is a page or two of text.</summary>
-    public const long MostBytes = 1 << 20;
+    public const long MostBytes = PackModules.MostBytes;
 
     /// <summary>The most pack files one folder loads.</summary>
     public const int MostPacks = 256;
@@ -155,18 +155,15 @@ internal static class InstalledPacks
     /// <summary>The pack in <paramref name="text"/> read against <paramref name="modules"/>, the catalog without packs, or what is wrong with it.</summary>
     public static (PackRead? Pack, IReadOnlyList<string> Problems) Read(ModuleCatalog modules, string text)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(text) > MostBytes) return (null, [$"it is over {MostBytes / 1024} KB."]);
-
         var (added, issues) = PackModules.Into(modules, text);
 
         if (issues.Count > 0) return (null, [.. issues.Select(issue => $"line {issue.Line}: {issue.Message}")]);
 
         var offered = added.All.Where(def => modules.Get(def.TypeId) is null).ToList();
 
-        if (offered.Count == 0 || PackModules.SourceOf(offered[0]) is not { } pack)
-            return (null, ["it is not a pack: it opens with no 'pack <id> <version>' line, or offers no module."]);
-
-        return (new PackRead(pack.Id, pack.Version, offered), []);
+        return offered.Count == 0 || PackModules.SourceOf(offered[0]) is not { } pack
+            ? (null, ["its modules are already here."])
+            : (new PackRead(pack.Id, pack.Version, offered), []);
     }
 
     private static string? VersionOf(ModuleCatalog modules, string text)

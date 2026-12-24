@@ -21,6 +21,15 @@ internal static class PackModules
     /// <summary>The longest <c>glyph:</c> a card draws, in characters of path data.</summary>
     public const int MostGlyph = 2000;
 
+    /// <summary>The longest pack read, in bytes of UTF-8; a pack is a page or two of text.</summary>
+    public const int MostBytes = 1 << 20;
+
+    /// <summary>The most bodies a pack is built into, one for each way each module's choices combine: every start builds them all.</summary>
+    public const int MostBuilds = 256;
+
+    /// <summary>The most modules those bodies are made of between them.</summary>
+    public const int MostPlaced = 10_000;
+
     /// <summary>How many times over a range reaches from its low end before a socket sweeps it in decades.</summary>
     private const float Decades = 100f;
 
@@ -44,20 +53,29 @@ internal static class PackModules
 
     /// <summary>
     /// <paramref name="catalog"/> with the modules the pack in <paramref name="source"/> offers,
-    /// each built once to check it. A pack with any mistake in it adds nothing.
+    /// each built once to check it, from the engine's modules alone. A pack with any mistake in
+    /// it adds nothing.
     /// </summary>
     /// <returns>The catalog, and every mistake, on the pack's own lines.</returns>
     public static (ModuleCatalog Catalog, IReadOnlyList<LanguageIssue> Issues) Into(ModuleCatalog catalog, string source)
     {
-        var load = PatchLanguage.Build(source, catalog);
+        if (System.Text.Encoding.UTF8.GetByteCount(source) > MostBytes)
+            return (catalog, [new LanguageIssue(1, 1, IssueCode.PackTooLong, $"it is over {MostBytes / 1024} KB, the longest a pack may be.")]);
+
+        var load = PatchLanguage.Build(source, NodeCatalog.BuiltIn);
 
         if (!load.Ok) return (catalog, [.. load.Issues.Where(issue => issue.IsError)]);
 
         if (load.Pack is not { } pack)
             return (catalog, [new LanguageIssue(1, 1, IssueCode.ModuleOutsidePack, "this text is not a pack: it opens with 'pack <id> <version>'.")]);
 
+        if (load.Modules.Count == 0)
+            return (catalog, [new LanguageIssue(1, 1, IssueCode.PackWithoutModules, "this pack offers no module: write one with 'module name(in = 0) = …'.")]);
+
         var issues = new List<LanguageIssue>();
         var defs = new List<NodeDef>();
+        var builds = 0;
+        var placed = 0;
 
         foreach (var module in load.Modules)
         {
@@ -68,12 +86,27 @@ internal static class PackModules
                 continue;
             }
 
+            var ways = Settings(module.Choices).ToList();
+
+            if ((builds += ways.Count) > MostBuilds)
+            {
+                issues.Add(new LanguageIssue(module.Line, 1, IssueCode.ModuleTooManyChoices,
+                    $"with '{module.Name}' this pack's modules can be set {builds} ways, and each is built whenever Flyback starts: at most {MostBuilds} in a pack. Offer fewer choices."));
+                break;
+            }
+
             var built = new Dictionary<string, Lazy<PackStencil>>(StringComparer.Ordinal);
             var said = new List<LanguageIssue>();
 
-            foreach (var chosen in Settings(module.Choices))
+            foreach (var chosen in ways)
             {
-                var (stencil, wrong) = PackStencil.Build(source, module, chosen, catalog);
+                var (stencil, wrong, made) = PackStencil.Build(load, module, chosen);
+
+                if ((placed += made) > MostPlaced)
+                {
+                    return (catalog, [new LanguageIssue(module.Line, 1, IssueCode.PackTooLarge,
+                        $"with '{module.Name}' this pack's modules are made of more than {MostPlaced} others, counting each way their choices combine, and all are built whenever Flyback starts.")]);
+                }
 
                 if (stencil is null) said.AddRange(wrong);
                 else built[PackStencils.Key(chosen)] = new Lazy<PackStencil>(stencil);
@@ -83,7 +116,7 @@ internal static class PackModules
             else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], [.. module.Choices.Select(c => c.Default)], built)));
         }
 
-        if (issues.Count > 0 || defs.Count == 0) return (catalog, issues);
+        if (issues.Count > 0) return (catalog, issues);
 
         // The version rides in the name a saved patch keeps, so a patch says which one it was made with.
         var added = catalog.With(new ModuleProvider(pack.Id, $"{pack.Id} {pack.Version}"), defs);
@@ -117,12 +150,12 @@ internal static class PackModules
         return [.. load.Modules.Select(module => Placed(module, module.Name, new PackStencils(
             [.. module.Choices.Select(c => c.Name)],
             [.. module.Choices.Select(c => c.Default)],
-            Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(source, name, module, chosen))))))];
+            Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(load, name, module, chosen))))))];
     }
 
-    private static PackStencil Built(string source, string name, PackModule module, IReadOnlyList<string> chosen)
+    private static PackStencil Built(LanguageLoad pack, string name, PackModule module, IReadOnlyList<string> chosen)
     {
-        var (stencil, wrong) = PackStencil.Build(source, module, chosen, NodeCatalog.BuiltIn);
+        var (stencil, wrong, _) = PackStencil.Build(pack, module, chosen);
 
         return stencil ?? throw new InvalidOperationException(
             $"'{module.Name}' in {name} does not build: {string.Join("; ", wrong.Select(issue => $"line {issue.Line}: {issue.Message}"))}");
@@ -168,7 +201,7 @@ internal static class PackModules
         : new(socket.Name, PortKind.Any, socket.Default) { Help = socket.Help };
 
     private static ExtraField Field(PackChoice choice) =>
-        new ExtraField.Choice(choice.Name, choice.Name.Replace('_', ' '), [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default) { Help = choice.Help };
+        new ExtraField.Choice(choice.Name, choice.Name.Replace('_', ' '), [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default) { Help = choice.Help, Fixed = true };
 
     /// <summary><c>tape_echo</c> as a card says it: "Tape echo".</summary>
     private static string Title(string name) =>

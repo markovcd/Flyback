@@ -49,3 +49,8 @@ tab beside its Plugins one, under the same search, once the site shares any.
   catalog each time rather than keeping the list it started with. The packs folder is read
   again when it has changed, before the module list opens, a file opens or a program
   driving the editor calls; a pack a bundle brought stays.
+
+## Amendment · 2026-12-24
+
+**The Packs tab is always there.** It opens and installs a pack from a file as well as from
+the site, so it does not wait for the site to share one.

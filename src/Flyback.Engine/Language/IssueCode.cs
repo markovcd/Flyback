@@ -244,4 +244,19 @@ public static class IssueCode
 
     /// <summary>A module's <c>glyph:</c> is longer than a card's drawing may be.</summary>
     public const string ModuleGlyphTooLong = "module-glyph-too-long";
+
+    /// <summary>A pack that offers no module.</summary>
+    public const string PackWithoutModules = "pack-without-modules";
+
+    /// <summary>A pack whose text is longer than one may be.</summary>
+    public const string PackTooLong = "pack-too-long";
+
+    /// <summary>A pack whose modules are made of more modules than are built at a start.</summary>
+    public const string PackTooLarge = "pack-too-large";
+
+    /// <summary>A module's body that places what only Flyback does, building a pack.</summary>
+    public const string ModuleNamesStandIn = "module-names-stand-in";
+
+    /// <summary>A value given to a setting that is none of its choices.</summary>
+    public const string UnknownChoice = "unknown-choice";
 }

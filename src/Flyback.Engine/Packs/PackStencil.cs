@@ -13,15 +13,19 @@ namespace Flyback.Engine.Packs;
 internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IReadOnlyList<Guid> Results)
 {
     /// <summary>
-    /// Builds <paramref name="module"/> from its pack's <paramref name="source"/>, its
+    /// Builds <paramref name="module"/> from the <paramref name="pack"/> it was read in, its
     /// inputs fed by stand-ins, its outputs taken by them and its settings at <paramref name="chosen"/>.
     /// </summary>
+    /// <remarks>
+    /// Against the engine's modules and no others, so a pack builds the same on every host and
+    /// a module never stands for another that has to be expanded in its turn.
+    /// </remarks>
     /// <param name="chosen">One value for each of the module's choices, in order.</param>
-    /// <returns>The stencil, or the issues that stopped it, reported on the pack's own lines.</returns>
-    public static (PackStencil? Stencil, IReadOnlyList<LanguageIssue> Issues) Build(
-        string source, PackModule module, IReadOnlyList<string> chosen, ModuleCatalog catalog)
+    /// <returns>The stencil, or the issues that stopped it, reported on the pack's own lines, and how many modules were placed to find out.</returns>
+    public static (PackStencil? Stencil, IReadOnlyList<LanguageIssue> Issues, int Placed) Build(
+        LanguageLoad pack, PackModule module, IReadOnlyList<string> chosen)
     {
-        var harness = new System.Text.StringBuilder(source).Append('\n');
+        var harness = new System.Text.StringBuilder();
         var inputs = module.Sockets.Select((_, i) => $"pack_socket_{i}__").ToList();
         var outputs = module.Outputs.Select((_, i) => $"pack_result_{i}__").ToList();
 
@@ -37,15 +41,31 @@ internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IRe
 
         foreach (var output in outputs) harness.Append($"{PackStandIns.ResultTypeId}(in: {output})\n");
 
-        var load = PatchLanguage.Build(harness.ToString(), PackStandIns.Into(catalog));
-
-        if (!load.Ok) return (null, [.. load.Issues.Where(issue => issue.IsError)]);
+        var load = PatchLanguage.After(pack, harness.ToString(), PackStandIns.Catalog);
 
         var patch = load.Patch;
+        var placed = patch.Nodes.Count;
+
+        if (!load.Ok) return (null, [.. load.Issues.Where(issue => issue.IsError).Select(OnThePack)], placed);
+
         var sockets = patch.Nodes.Where(n => n.TypeId == PackStandIns.SocketTypeId).Select(n => n.Id).ToList();
         var results = patch.Nodes.Where(n => n.TypeId == PackStandIns.ResultTypeId).Select(n => n.Id).ToList();
 
-        return (new PackStencil(Reached(patch, results), sockets, results), []);
+        if (sockets.Count != inputs.Count || results.Count != outputs.Count)
+        {
+            return (null, [new LanguageIssue(module.Line, 1, IssueCode.ModuleNamesStandIn,
+                $"'{module.Name}' places '{PackStandIns.SocketTypeId}' or '{PackStandIns.ResultTypeId}', which only Flyback does, to build it.")], placed);
+        }
+
+        // The harness's names are nobody's to read in a complaint about the patch.
+        foreach (var node in patch.Nodes.Where(n => n.Name is { } name && (inputs.Contains(name) || outputs.Contains(name)))) node.Name = null;
+
+        return (new PackStencil(Reached(patch, results), sockets, results), [], placed);
+
+        // A mistake in what is written after the pack is one in what the module takes or gives.
+        LanguageIssue OnThePack(LanguageIssue issue) => issue.Line <= PatchLanguage.LinesOf(pack)
+            ? issue
+            : issue with { Line = module.Line, Column = 1, Message = $"'{module.Name}' cannot be placed: {issue.Message}" };
     }
 
     /// <summary>What the results reach back to through the wires: the module's body, without the rest of the pack.</summary>
@@ -53,9 +73,10 @@ internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IRe
     {
         var kept = new HashSet<Guid>(results);
         var waiting = new Stack<Guid>(results);
+        var into = patch.Connections.ToLookup(c => c.TargetNode);
 
         while (waiting.TryPop(out var id))
-            foreach (var wire in patch.Connections.Where(c => c.TargetNode == id))
+            foreach (var wire in into[id])
                 if (kept.Add(wire.SourceNode)) waiting.Push(wire.SourceNode);
 
         return new Patch

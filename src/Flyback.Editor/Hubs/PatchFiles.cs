@@ -349,7 +349,7 @@ internal sealed class PatchFiles
             document.DropSource();
 
             report.Say(packing.Whole
-                ? $"Saved {file.Name}, carrying {packing.Carried.Count} file(s)."
+                ? $"Saved {file.Name}, carrying {packing.Carried.Count + packing.Packs.Count} file(s)."
                 : $"Saved {file.Name}, without {packing.Missing.Count} file(s) that could not be read.",
                 packing.Whole ? null : string.Join(Environment.NewLine, packing.Missing));
 

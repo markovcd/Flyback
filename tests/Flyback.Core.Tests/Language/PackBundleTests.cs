@@ -72,6 +72,15 @@ public class PackBundleTests
     }
 
     [Fact]
+    public void What_came_of_packing_names_the_packs_that_went_in()
+    {
+        var catalog = Installed(Echoes, Tones);
+        var patch = Built("ada.echoes.wobble() |> out.left", catalog);
+
+        PatchBundle.Write(new MemoryStream(), patch, _ => null, catalog).Packs.ShouldBe(["ada.echoes"]);
+    }
+
+    [Fact]
     public void A_bundle_opens_where_its_pack_is_not_installed()
     {
         var catalog = Installed(Echoes);

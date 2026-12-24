@@ -1806,6 +1806,13 @@ public sealed class Binder
         if (written is null)
             issues.Complain(IssueCode.FieldNeedsValue, argument.Line, argument.Column, $"'{field.Label}' is set to a value, not to a signal.");
 
+        if (written is not null && field is ExtraField.Choice { Fixed: true } choice && choice.Options.All(option => option.Id != written.GetValue<string>()))
+        {
+            issues.Complain(IssueCode.UnknownChoice, argument.Value.Line, argument.Value.Column,
+                $"'{field.Label}' is one of {string.Join(", ", choice.Options.Select(option => option.Id))}.");
+            return null;
+        }
+
         return written;
     }
 

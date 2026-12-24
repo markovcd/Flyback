@@ -12,9 +12,11 @@
 /// a patch naming a file that has gone still opens and still draws, so a bundle
 /// of it does too.
 /// </param>
+/// <param name="Packs">The id of each module pack that went in.</param>
 public readonly record struct BundleReport(
     IReadOnlyList<string> Carried,
-    IReadOnlyList<string> Missing)
+    IReadOnlyList<string> Missing,
+    IReadOnlyList<string> Packs)
 {
     /// <summary>Whether everything the patch names went in, which is what "self-contained" means.</summary>
     public bool Whole => Missing.Count == 0;

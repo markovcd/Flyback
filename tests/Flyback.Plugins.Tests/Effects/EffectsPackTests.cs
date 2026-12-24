@@ -1,5 +1,6 @@
 using Flyback.Core;
 using Flyback.Core.Graph;
+using Flyback.Core.Graph.Extras;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
 using Flyback.Engine.Packs;
@@ -46,6 +47,34 @@ public class EffectsPackTests
         pack.Outputs.Select(p => (p.Name, p.Help)).ShouldBe(plugin.Outputs.Select(p => (p.Name, p.Help)));
     }
 
+    /// <summary>A saved patch holds a module's inputs by their place and turns them by their ranges.</summary>
+    [Theory]
+    [InlineData("flyback.effects.chorus", "in 0 -1..1", "rate 0.8 0.02..8 from 0.02", "depth 0.5 0..1", "mix 0.5 0..1")]
+    [InlineData("flyback.effects.flanger", "in 0 -1..1", "rate 0.3 0.02..5 from 0.02", "depth 0.8 0..1", "feedback 0.5 -0.95..0.95", "mix 0.5 0..1")]
+    [InlineData("flyback.effects.phaser", "in 0 -1..1", "rate 0.4 0.02..5 from 0.02", "depth 0.7 0..1", "feedback 0.4 0..0.9", "mix 0.5 0..1")]
+    [InlineData("flyback.effects.echo", "in 0 -1..1", "tempo 2 0.25..8", "left 3 0.25..16", "right 2 0.25..16", "feedback 0.45 0..0.95", "mix 0.4 0..1")]
+    public void The_plugins_module_has_these_inputs(string typeId, params string[] expected)
+    {
+        var inputs = Plugin.Get(typeId).ShouldNotBeNull().Inputs;
+
+        inputs.ShouldAllBe(p => p.Kind == PortKind.Scalar);
+        inputs.Select(p => FormattableString.Invariant($"{p.Name} {p.Default} {p.Min}..{p.Max}") + (p.Knee > 0f ? FormattableString.Invariant($" from {p.Knee}") : ""))
+            .ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Its_echo_keeps_its_two_settings_under_its_own_name()
+    {
+        var settings = Plugin.Get("flyback.effects.echo").ShouldNotBeNull().Extra<SettingsExtra>().ShouldNotBeNull();
+
+        settings.Key.ShouldBe("echo");
+        settings.Fields.Cast<ExtraField.Choice>().Select(f => (f.Key, f.Fallback, string.Join(' ', f.Options.Select(o => o.Id)))).ShouldBe(
+        [
+            ("taps", "row", "row side"),
+            ("division", "4", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"),
+        ]);
+    }
+
     [Theory]
     [InlineData("flyback.effects.chorus")]
     [InlineData("flyback.effects.flanger")]
@@ -76,6 +105,8 @@ public class EffectsPackTests
     {
         var heard = Heard(text, Plugin);
 
+        // Sine, tangent and power differ in their last bits from one system's maths library to
+        // another's, and a feedback loop carries that along: a hundred decibels under the sound.
         for (var i = 0; i < Moments.Length; i++) heard[Moments[i]].ShouldBe(expected[i], 1e-5f, $"sample {Moments[i]}");
     }
 

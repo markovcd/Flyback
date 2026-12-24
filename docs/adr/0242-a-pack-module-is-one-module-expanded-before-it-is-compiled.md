@@ -52,3 +52,13 @@ loop afresh among them cut it between the first output and the second, so the se
 evaluation behind. `PackExpansion` finds the backward wires in the patch as drawn and hands
 their sockets to the walk (`Expansion.Delayed`); only a loop wholly inside a module is found
 after expanding.
+
+**A body is built from the engine's modules alone.** A stencil is never expanded again, so a
+module of another pack inside one would reach the compiler, and a plugin's would tie the pack
+to it. Naming a stand-in is refused for the same reason.
+
+**Building is capped.** Every way a module's choices combine is built whenever Flyback starts:
+at most 64 for a module, 256 for a pack, and 10,000 modules made in all.
+
+**Ranges are read from the patch as drawn.** An Auto remap beside a pack's module fits the
+range on its card, not the range of whatever inside takes the wire.

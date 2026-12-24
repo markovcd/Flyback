@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Flyback.Cli.Commands;
 using Flyback.Cli.Common;
+using Flyback.Engine.Graph;
 using Flyback.Plugins.Hosting;
 using Shouldly;
 using Xunit;
@@ -70,6 +71,35 @@ public sealed class PacksCommandTests : IDisposable
 
         code.ShouldBe(Exit.Problems);
         JsonElement.Parse(output).GetProperty("issues")[0].GetProperty("line").GetInt32().ShouldBe(2);
+    }
+
+    /// <summary>A pack that checks clean installs.</summary>
+    [Theory]
+    [InlineData("pack ada.bad 1.0.0\ndef half(a) = a * 0.5\n")]
+    [InlineData("pack ada.bad 1.0.0\nmodule said(a = 0) = \"hello\"\n")]
+    [InlineData("pack ada.bad 1.0.0\nmodule sly(a = 0) = a + flyback.pack.socket()\n")]
+    public void Checking_a_pack_refuses_what_installing_it_does(string text)
+    {
+        var file = Written("bad.fbks", text);
+
+        Run("check", file).Code.ShouldBe(Exit.Problems);
+        Run("packs", "install", file, "--folder", Folder).Code.ShouldBe(Exit.Failed);
+    }
+
+    [Fact]
+    public void Packing_a_patch_says_the_packs_that_went_with_it()
+    {
+        var report = new BundleReport([], [], ["ada.echoes"]);
+        var bundle = new FileInfo(Path.Combine(root, "wobbling.fbkb"));
+
+        using var prose = new StringWriter();
+        using var json = new StringWriter();
+
+        PackCommand.Say(report, bundle, TextWriter.Null, prose, json: false).ShouldBe(Exit.Ok);
+        PackCommand.Say(report, bundle, TextWriter.Null, json, json: true).ShouldBe(Exit.Ok);
+
+        prose.ToString().ShouldContain("packs    ada.echoes");
+        JsonElement.Parse(json.ToString()).GetProperty("packs")[0].GetString().ShouldBe("ada.echoes");
     }
 
     [Fact]

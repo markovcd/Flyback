@@ -91,7 +91,7 @@ module phaser(
   out lfo "The sweep itself, -1 to 1. It works on the picture too."
 }
 
-/// A stereo echo that keeps time: with a Tempo in 'tempo', 'left' and 'right' are counted in steps, so 3 and 2 in a row at four steps a beat echo left a dotted eighth after the note and right two sixteenths after that. Set on the node: steps per beat, and whether the taps are in a row (the repeats cross over) or side by side. Two seconds at most. Audio only.
+/// A stereo echo that keeps time: with a Tempo in 'tempo', 'left' and 'right' are counted in steps, so 3 and 2 in a row at four steps a beat echo left a dotted eighth after the note and right two sixteenths after that. 'division' is the steps in a beat, and 'taps' whether they are in a 'row', where the repeats cross over, or side by 'side'. Two seconds at most. Audio only.
 /// category: Time effects · words: echo in time, delay
 /// glyph: M6,20 A9,9 0 0 1 6,4 M9,20 A6,6 0 0 1 9,8 M12,20 A3,3 0 0 1 12,14
 module echo(

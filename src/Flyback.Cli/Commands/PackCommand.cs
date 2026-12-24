@@ -120,6 +120,12 @@ internal static class PackCommand
             return Exit.Failed;
         }
 
+        return Say(report, output, error, writer, json);
+    }
+
+    /// <summary>Says what went into the bundle and what did not, and answers with the exit code for it.</summary>
+    internal static int Say(BundleReport report, FileInfo output, TextWriter error, TextWriter writer, bool json)
+    {
         if (json)
         {
             writer.WriteLine(JsonSerializer.Serialize(
@@ -129,6 +135,7 @@ internal static class PackCommand
                     whole = report.Whole,
                     carried = report.Carried,
                     missing = report.Missing,
+                    packs = report.Packs,
                 },
                 Writing.Json));
 
@@ -139,6 +146,8 @@ internal static class PackCommand
         writer.WriteLine($"  carried  {report.Carried.Count} file{(report.Carried.Count == 1 ? "" : "s")}");
 
         foreach (var carried in report.Carried) writer.WriteLine($"    {carried}");
+
+        if (report.Packs.Count > 0) writer.WriteLine($"  packs    {string.Join(", ", report.Packs)}");
 
         if (report.Whole) return Exit.Ok;
 

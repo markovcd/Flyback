@@ -21,9 +21,11 @@ internal static class PackStandIns
     private static readonly NodeDef Result = new(
         ResultTypeId, "Result", "Packs", [new PortSpec("in", PortKind.Any)], [], Never);
 
-    /// <summary><paramref name="catalog"/> with the stand-ins in it, to build a module's stencil against.</summary>
-    public static ModuleCatalog Into(ModuleCatalog catalog) =>
-        catalog.HasProvider(Provider.Id) ? catalog : catalog.With(Provider, [Socket, Result]).Catalog;
+    // Lazy, so nothing here is worked out while the catalog's own statics are.
+    private static readonly Lazy<ModuleCatalog> Built = new(() => NodeCatalog.BuiltIn.With(Provider, [Socket, Result]).Catalog);
+
+    /// <summary>The engine's modules and the stand-ins, which a module's stencil is built against.</summary>
+    public static ModuleCatalog Catalog => Built.Value;
 
     private static Slot[] Never(Emitter emitter, EmitContext node) =>
         throw new InvalidOperationException("A pack's stand-in is taken out before the patch is compiled.");

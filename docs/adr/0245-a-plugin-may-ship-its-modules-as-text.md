@@ -34,6 +34,8 @@ presets that use them play and draw the same, bit for bit.
   though it draws the same wire: a cycle in the text is a plane to the eye (ADR-0075).
 - A chorus or a flanger holds a two-second buffer a side, the Delay module's, rather than
   one cut to its sweep.
+- Echo's settings are called `taps` and `division` in the inspector, their names in the text,
+  and `division` is picked from a list of 1 to 16. Saved patches keep their values.
 - `NodeCatalog.DelayEchoed`, `ExtraState.Number` and `ModuleCategories.TimeEffects` are
   named by no plugin here any more and stay in the contract, promised in
   `ContractSurfaceTests`.

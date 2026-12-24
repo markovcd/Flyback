@@ -301,11 +301,14 @@ public class PackPlacingTests
 
     /// <summary>A range says the socket is a number, whatever the body does with it.</summary>
     [Theory]
-    [InlineData("in = 0 in 0..1", true)]
-    [InlineData("in = 0", false)]
-    public void A_color_is_narrowed_to_a_number_only_by_a_socket_with_a_range(string socket, bool narrowed)
+    [InlineData("in = 0 in 0..1", "in * 1", true)]
+    [InlineData("in = 0 in 0..1", "color.gain(color: in, gain: 1)", true)]
+    [InlineData("in = 0 in 0..1", "in", true)]
+    [InlineData("in = 0", "in * 1", false)]
+    [InlineData("in = 0", "in", false)]
+    public void A_color_is_narrowed_to_a_number_only_by_a_socket_with_a_range(string socket, string body, bool narrowed)
     {
-        var catalog = Catalog($"pack ada.tints 1.0.0\n\nmodule same({socket}) = in * 1");
+        var catalog = Catalog($"pack ada.tints 1.0.0\n\nmodule same({socket}) = {body}");
         var b = new PatchBuilder(catalog);
         var color = b.Add("color.rgb", (0, 0.9f), (1, 0.3f), (2, 0.1f));
         var tint = b.Add("ada.tints.same");
@@ -318,5 +321,28 @@ public class PackPlacingTests
         program.Evaluate(0d, 0d, 0d, registers, default);
 
         (registers[program.OutputBase] == registers[program.OutputBase + 2]).ShouldBe(narrowed);
+    }
+
+    /// <summary>The range the canvas shows on the module's socket, not one read somewhere inside it.</summary>
+    [Fact]
+    public void An_Auto_remap_fits_the_range_a_pack_modules_socket_declares()
+    {
+        const string pack = """
+            pack ada.sweeps 1.0.0
+
+            module sweep(rate = 1 in 0..8) = {
+              out rate = rate
+              out wave = sine(freq: rate)
+            }
+            """;
+        var catalog = Catalog(pack);
+        var patch = Built("math.autoremap(in: 0.5) |> ada.sweeps.sweep() |> out.left\nout.volume = 1", catalog);
+        var compiled = patch.CompileForAudio(catalog);
+        var registers = compiled.Program.AllocateRegisters();
+
+        compiled.Program.Evaluate(0d, 0d, 0d, registers, default, new DelayState(compiled.Program, GlobalConstants.SampleRate));
+
+        compiled.Issues.ShouldBeEmpty();
+        registers[compiled.Program.OutputBase].ShouldBe(4d, 1e-6);
     }
 }

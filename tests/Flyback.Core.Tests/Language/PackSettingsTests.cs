@@ -154,4 +154,27 @@ public class PackSettingsTests
 
         load.Issues.ShouldContain(issue => issue.Code == IssueCode.Syntax && issue.Message.Contains("a range or a list of choices"));
     }
+
+    [Theory]
+    [InlineData("\"hgih\"", "low, high")]
+    [InlineData("3", "low, high")]
+    public void A_value_that_is_none_of_its_choices_is_refused(string value, string offered)
+    {
+        var catalog = Catalog("pack ada.tones 1.0.0\nmodule tone(freq = 220, height = \"low\" in [\"low\", \"high\"]) = sine(freq: freq)");
+
+        var issue = PatchLanguage.Build($"ada.tones.tone(height: {value}) |> out.left", catalog).Issues.ShouldHaveSingleItem();
+
+        issue.Code.ShouldBe(IssueCode.UnknownChoice);
+        issue.Message.ShouldContain(offered);
+    }
+
+    /// <summary>A patch saved while a setting was a number field holds a number, which may be none of the choices.</summary>
+    [Theory]
+    [InlineData(4d, "4")]
+    [InlineData(5.2d, "4")]
+    [InlineData(200d, "16")]
+    [InlineData(-1d, "2")]
+    public void A_saved_number_is_the_nearest_of_the_choices(double saved, string expected) =>
+        new ExtraField.Choice("steps", "steps", [new("2", "2"), new("4", "4"), new("16", "16")], "4")
+            .Value(System.Text.Json.Nodes.JsonValue.Create(saved)).ShouldBe(expected);
 }

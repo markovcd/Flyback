@@ -51,7 +51,7 @@ internal static class AutoRemap
     {
         if (patch.IncomingTo(node.Id, In) is not { } wire) return (RemapSpan.Unit, null);
         if (patch.Find(wire.SourceNode) is not { } source || catalog.Get(source.TypeId) is not { } def) return (null, "its input comes from nothing it knows");
-        if (wire.SourcePort >= def.Outputs.Count) return (null, "its input comes from nothing it knows");
+        if (!Has(def.Outputs, wire.SourcePort)) return (null, "its input comes from nothing it knows");
 
         return Emitted(patch, source, def, wire.SourcePort);
     }
@@ -70,7 +70,7 @@ internal static class AutoRemap
         if (patch.Find(wire.SourceNode) is not { } source || catalog.Get(source.TypeId) is not { } from) return false;
         if (patch.Find(wire.TargetNode) is not { } target || catalog.Get(target.TypeId) is not { } into) return false;
         if (source.TypeId == MathModules.AutoRemapTypeId || target.TypeId == MathModules.AutoRemapTypeId) return false;
-        if (wire.SourcePort >= from.Outputs.Count || wire.TargetPort >= into.Inputs.Count) return false;
+        if (!Has(from.Outputs, wire.SourcePort) || !Has(into.Inputs, wire.TargetPort)) return false;
 
         return Emitted(patch, source, from, wire.SourcePort).Span is { } given
             && Declared(into.Inputs[wire.TargetPort]) is { } taken
@@ -91,7 +91,7 @@ internal static class AutoRemap
 
         if (patch.Find(wire.SourceNode) is not { } source || catalog.Get(source.TypeId) is not { } from) return null;
         if (patch.Find(wire.TargetNode) is not { } target || catalog.Get(target.TypeId) is not { } into) return null;
-        if (wire.SourcePort >= from.Outputs.Count || wire.TargetPort >= into.Inputs.Count) return null;
+        if (!Has(from.Outputs, wire.SourcePort) || !Has(into.Inputs, wire.TargetPort)) return null;
 
         // A color past 0..1 is clamped by the screen, which is how colors are meant.
         if (into.Inputs[wire.TargetPort] is { Lenient: true } or { Kind: PortKind.Color }) return null;
@@ -111,6 +111,9 @@ internal static class AutoRemap
         return $"{source.Title(from)}'s '{from.Outputs[wire.SourcePort].Name}' swings {output.Format(lowest)} to {output.Format(highest)}, "
             + $"past the {socket.Format(low)} to {socket.Format(high)} {target.Title(into)}'s '{spec.Name}' takes";
     }
+
+    /// <summary>Whether there is a socket <paramref name="port"/>, which a wire read from a file only says.</summary>
+    private static bool Has(IReadOnlyList<PortSpec> sockets, int port) => port >= 0 && port < sockets.Count;
 
     /// <summary>The range output <paramref name="port"/> of <paramref name="source"/> puts out, or why it has none.</summary>
     private static (RemapSpan? Span, string? Why) Emitted(Patch patch, NodeInstance source, NodeDef def, int port)
@@ -143,7 +146,7 @@ internal static class AutoRemap
         foreach (var wire in patch.Connections.Where(c => c.SourceNode == node.Id && c.SourcePort == 0))
         {
             if (patch.Find(wire.TargetNode) is not { } target || catalog.Get(target.TypeId) is not { } def) continue;
-            if (wire.TargetPort >= def.Inputs.Count) continue;
+            if (!Has(def.Inputs, wire.TargetPort)) continue;
 
             var spec = def.Inputs[wire.TargetPort];
             var name = $"{target.Title(def)}'s '{spec.Name}'";

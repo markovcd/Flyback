@@ -964,13 +964,18 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   may stand beside it, naming the version of the text it is written in; a Flyback too
   old for it refuses the pack rather than misread it.
 - **`module` is a def the pack offers.** Its name is lower case, every parameter has a
-  default that is a number, and it is written at the top of the file. A `def` beside it is
-  a helper the pack keeps to itself.
+  default, a number or one of its choices, and it is written at the top of the file. A `def`
+  beside it is a helper the pack keeps to itself.
+- **A body is made of Flyback's built-in modules** and the pack's own defs: not a plugin's
+  modules, nor another pack's, so a pack works the same wherever it is installed.
 - **`in` after a default** says how far the socket turns, `0.25 in 0.01..2`. A list there,
   `"low" in ["low", "high"]`, makes it a choice on the module rather than a socket, which
   an `if` can read. A socket with a range carries one number, so a color wired into it
-  is narrowed to its brightness; one without takes a color as it comes. A socket whose range starts above nought and reaches a hundred times
-  as far, as `20..2000` does, turns in decades, an octave to the same stretch throughout.
+  is narrowed to its brightness; one without takes a color as it comes. A socket whose range
+  starts above nought and reaches a hundred times as far, as `20..2000` does, turns in
+  decades, an octave to the same stretch throughout.
+- **Every way the choices combine is built when Flyback starts**, so a module's combine at
+  most 64 ways and a pack's modules 256 between them, made of 10,000 modules in all.
 - **A text after an input** says what it is for, where a person rests on its socket.
 - **`///` lines above a module are its card**: `category:`, `words:` and `glyph:` on a line
   of their own, apart by `·`, and everything else its help. A glyph is SVG path data on a
