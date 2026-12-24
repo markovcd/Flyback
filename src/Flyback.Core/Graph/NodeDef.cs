@@ -90,6 +90,9 @@ public sealed record NodeDef(
         return 0;
     }
 
+    /// <summary>Whether any output of this module, switched off, carries what is patched into <paramref name="input"/>.</summary>
+    internal bool HandsOn(int input) => Enumerable.Range(0, Outputs.Count).Any(output => Through(output) == input);
+
     /// <summary>
     /// What this module is painted, or null to take its category's accent —
     /// see <see cref="ModuleSkin"/>.

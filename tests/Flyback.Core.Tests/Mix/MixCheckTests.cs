@@ -99,6 +99,21 @@ public class MixCheckTests
         silent.Modules.Count.ShouldBe(1);
     }
 
+    /// <summary>A module on the far side of a bus is on the way to the Output as one on a wire is.</summary>
+    [Fact]
+    public void An_oscillator_that_holds_still_before_a_send_is_named_as_silent()
+    {
+        var report = Check("""
+            let tone = sine(freq: 220, amp: 0.3)
+            let ghost = sine(freq: 330, amp: 0)
+            tone + ghost |> send(bus: "mix")
+            receive(bus: "mix") |> out.left
+            out.volume = 1
+            """);
+
+        report.Findings.Single(f => f.Problem == MixProblem.SilentModule).Text.ShouldContain("ghost");
+    }
+
     [Fact]
     public void A_song_without_a_limiter_wants_a_master_chain_and_a_sketch_is_only_told()
     {

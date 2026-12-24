@@ -68,3 +68,7 @@ off is `LiveWire`'s to say, and what one rests on is `Resting`'s; the compiler a
 `PackExpansion` both ask them. So a placed module switched off stays in the patch for the
 compiler to pass by, and an input nothing arrives at rests on its own number, however many
 wires are drawn into it.
+
+**A body's buses are its own.** The stencil keeps a Send and its Receives as the wire they stand
+for, so two copies of a module never hear each other's, nor the patch's. A Receive with no Send
+in the body is refused, since a module is fed through its sockets.

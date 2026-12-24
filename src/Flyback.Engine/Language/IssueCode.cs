@@ -257,6 +257,9 @@ public static class IssueCode
     /// <summary>A module's body that places what only Flyback does, building a pack.</summary>
     public const string ModuleNamesStandIn = "module-names-stand-in";
 
+    /// <summary>A module's body with a bus that is not heard: a Receive with no Send, or a second Send.</summary>
+    public const string ModuleBusUnheard = "module-bus-unheard";
+
     /// <summary>A value given to a setting that is none of its choices.</summary>
     public const string UnknownChoice = "unknown-choice";
 }

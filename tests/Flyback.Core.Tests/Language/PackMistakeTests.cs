@@ -31,6 +31,18 @@ public class PackMistakeTests
         issue.Line.ShouldBe(3);
     }
 
+    [Theory]
+    [InlineData("receive(bus: \"echo\")")]
+    [InlineData("{\n a |> send(bus: \"echo\")\n sine() |> send(bus: \"echo\")\n receive(bus: \"echo\")\n}")]
+    public void A_body_with_a_bus_that_is_not_heard_is_refused(string body)
+    {
+        var issue = Refused($"pack ada.deaf 1.0.0\n\nmodule m(a = 0) = {body}");
+
+        issue.Code.ShouldBe(IssueCode.ModuleBusUnheard);
+        issue.Line.ShouldBe(3);
+        issue.Message.ShouldContain("echo");
+    }
+
     [Fact]
     public void A_pack_named_for_the_stand_ins_leaves_the_packs_after_it_alone()
     {

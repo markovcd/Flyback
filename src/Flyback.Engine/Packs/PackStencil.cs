@@ -57,10 +57,17 @@ internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IRe
                 $"'{module.Name}' places '{PackStandIns.SocketTypeId}' or '{PackStandIns.ResultTypeId}', which only Flyback does, to build it.")], placed);
         }
 
+        // A body's buses are its own: wires before it is copied, so no two copies share one with each other or the patch.
+        string? unheard = null;
+        var joined = Buses.Joined(patch, (_, why) => unheard ??= why);
+
+        if (unheard is not null)
+            return (null, [new LanguageIssue(module.Line, 1, IssueCode.ModuleBusUnheard, $"'{module.Name}' cannot be placed: {unheard}")], placed);
+
         // The harness's names are nobody's to read in a complaint about the patch.
         foreach (var node in patch.Nodes.Where(n => n.Name is { } name && (inputs.Contains(name) || outputs.Contains(name)))) node.Name = null;
 
-        return (new PackStencil(Reached(patch, results), sockets, results), [], placed);
+        return (new PackStencil(Reached(joined, results), sockets, results), [], placed);
 
         // A mistake in what is written after the pack is one in what the module takes or gives.
         LanguageIssue OnThePack(LanguageIssue issue) => issue.Line <= PatchLanguage.LinesOf(pack)
@@ -68,21 +75,15 @@ internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IRe
             : issue with { Line = module.Line, Column = 1, Message = $"'{module.Name}' cannot be placed: {issue.Message}" };
     }
 
-    /// <summary>What the results reach back to through the wires: the module's body, without the rest of the pack.</summary>
+    /// <summary>What the results are fed by: the module's body, without the rest of the pack.</summary>
     private static Patch Reached(Patch patch, IReadOnlyList<Guid> results)
     {
-        var kept = new HashSet<Guid>(results);
-        var waiting = new Stack<Guid>(results);
-        var into = patch.Connections.ToLookup(c => c.TargetNode);
-
-        while (waiting.TryPop(out var id))
-            foreach (var wire in into[id])
-                if (kept.Add(wire.SourceNode)) waiting.Push(wire.SourceNode);
+        var kept = new Feeds(patch, PackStandIns.Catalog).Upstream(results);
 
         return new Patch
         {
             Nodes = [.. patch.Nodes.Where(n => kept.Contains(n.Id))],
-            Connections = [.. patch.Connections.Where(c => kept.Contains(c.TargetNode))],
+            Connections = [.. patch.Connections.Where(c => kept.Contains(c.SourceNode) && kept.Contains(c.TargetNode))],
         };
     }
 }

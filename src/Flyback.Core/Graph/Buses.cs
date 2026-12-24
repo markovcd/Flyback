@@ -12,17 +12,10 @@ namespace Flyback.Core.Graph;
 /// </remarks>
 internal static class Buses
 {
-    /// <summary>
-    /// <paramref name="patch"/> with its buses as wires, or <paramref name="patch"/>
-    /// itself where it has no Receive.
-    /// </summary>
-    /// <param name="warn">Told about a Receive with no Send, and a bus with two.</param>
-    public static Patch Joined(Patch patch, Action<Guid, string>? warn = null)
+    /// <summary>The Send each bus is heard from, by the bus's name.</summary>
+    /// <param name="warn">Told about a Send on a bus that has one.</param>
+    public static IReadOnlyDictionary<string, NodeInstance> Sends(Patch patch, Action<Guid, string>? warn = null)
     {
-        ArgumentNullException.ThrowIfNull(patch);
-
-        if (!patch.Nodes.Any(n => n.TypeId == BusModules.ReceiveTypeId)) return patch;
-
         // By id when two Sends share a bus, which nothing about editing moves —
         // the canvas reorders the list to draw a module in front.
         var sends = new Dictionary<string, NodeInstance>(StringComparer.OrdinalIgnoreCase);
@@ -34,6 +27,22 @@ internal static class Buses
             if (!sends.TryAdd(bus, send))
                 warn?.Invoke(send.Id, $"Another Send is already on '{bus}', so this one is not heard. Put it on a bus of its own.");
         }
+
+        return sends;
+    }
+
+    /// <summary>
+    /// <paramref name="patch"/> with its buses as wires, or <paramref name="patch"/>
+    /// itself where it has no Receive.
+    /// </summary>
+    /// <param name="warn">Told about a Receive with no Send, and a bus with two.</param>
+    public static Patch Joined(Patch patch, Action<Guid, string>? warn = null)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+
+        if (!patch.Nodes.Any(n => n.TypeId == BusModules.ReceiveTypeId)) return patch;
+
+        var sends = Sends(patch, warn);
 
         foreach (var receive in patch.Nodes.Where(n => n.TypeId == BusModules.ReceiveTypeId))
         {

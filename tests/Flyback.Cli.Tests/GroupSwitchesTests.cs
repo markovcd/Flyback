@@ -1,6 +1,7 @@
 using Flyback.Cli.Common;
 using Flyback.Core.Graph;
 using Flyback.Engine.Graph;
+using Flyback.Engine.Language;
 using Shouldly;
 using Xunit;
 
@@ -38,6 +39,25 @@ public class GroupSwitchesTests
         // The kick ducks the bass, so some of it feeds the bass and stays; the rest of it goes.
         patch.Nodes.Where(n => Members(patch, "Kick").Contains(n.Id)).ShouldContain(n => n.Off);
         patch.Nodes.Where(n => Members(patch, "Hats").Contains(n.Id)).ShouldContain(n => n.Off);
+    }
+
+    [Fact]
+    public void A_solo_keeps_the_bus_that_carries_the_group_to_the_output()
+    {
+        var patch = PatchLanguage.Build("""
+            group "Lead" {
+              let lead = sine(freq: 220)
+            }
+            group "Pad" {
+              let pad = sine(freq: 110)
+            }
+            lead + pad |> send(bus: "mix")
+            receive(bus: "mix") |> out.left
+            """, NodeCatalog.BuiltIn).Patch;
+
+        GroupSwitches.Apply(patch, [], ["Lead"], new StringWriter()).ShouldBeTrue();
+
+        patch.Nodes.Where(n => n.Off).Select(n => n.Id).ShouldBe(Members(patch, "Pad"));
     }
 
     [Fact]

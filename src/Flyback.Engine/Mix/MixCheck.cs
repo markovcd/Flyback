@@ -119,7 +119,7 @@ public static class MixCheck
                 issues);
         }
 
-        var feeding = Upstream(patch, [.. new[] { left, right }.OfType<Connection>().Select(c => c.SourceNode)]);
+        var feeding = new Feeds(patch, catalog).Upstream(new[] { left, right }.OfType<Connection>().Select(c => c.SourceNode));
         var findings = new List<MixFinding>();
 
         // A song has a length; a patch without one is a sketch or a teaching patch,
@@ -252,22 +252,6 @@ public static class MixCheck
     /// <summary>Warnings first, each kind in the order <see cref="MixProblem"/> lists them.</summary>
     private static MixFinding[] Ordered(List<MixFinding> findings) =>
         [.. findings.OrderByDescending(f => f.Severity).ThenBy(f => f.Problem)];
-
-    /// <summary>Every module whose output reaches any of <paramref name="from"/>, them included.</summary>
-    private static HashSet<Guid> Upstream(Patch patch, IReadOnlyList<Guid> from)
-    {
-        var into = patch.Connections.ToLookup(c => c.TargetNode, c => c.SourceNode);
-        var seen = new HashSet<Guid>(from);
-        var waiting = new Queue<Guid>(from);
-
-        while (waiting.TryDequeue(out var node))
-        {
-            foreach (var source in into[node])
-                if (seen.Add(source)) waiting.Enqueue(source);
-        }
-
-        return seen;
-    }
 
     /// <summary>Renders the window as it is exported, warmed for <see cref="Lead"/> before it.</summary>
     private static float[] Render(CompiledPatch program, MixOptions options, Steps work, CancellationToken cancel)

@@ -242,6 +242,26 @@ public class PackPlacingTests
             Fingerprint(Built(source, catalog).CompileForAudio(catalog).Program);
     }
 
+    /// <summary>Two copies of a module with a bus inside, in a patch with a bus of that name: three buses, none hearing another.</summary>
+    [Fact]
+    public void A_bus_inside_a_module_is_that_copys_own()
+    {
+        var catalog = Catalog("pack ada.bus 1.0.0\nmodule thru(at = 0) = {\n  at |> send(bus: \"a\")\n  receive(bus: \"a\") * 0.5\n}");
+
+        var patch = Built("""
+            sine(freq: 1) |> ada.bus.thru() |> out.left
+            saw(freq: 2) |> ada.bus.thru() |> out.right
+            sine(freq: 3) |> send(bus: "a")
+            receive(bus: "a") |> out.volume
+            """, catalog);
+
+        SameSound(patch, catalog, Built("""
+            sine(freq: 1) * 0.5 |> out.left
+            saw(freq: 2) * 0.5 |> out.right
+            sine(freq: 3) |> out.volume
+            """, NodeCatalog.BuiltIn));
+    }
+
     [Fact]
     public void A_pack_module_draws_in_the_picture_too()
     {
