@@ -44,6 +44,7 @@
 
 ### Fixes
 
+- On Linux, a user with no `~/.config` folder yet has settings, plugins and packs kept there rather than in the folder Flyback was started from.
 - Speak in Sing sings its tune from where its trigger rises and again only as `every` asks, once when `every` is 0, rather than round and round from the start of the patch.
 - A tooltip near the bottom of the window no longer opens over the pointer and swallows the click.
 - In the web editor on a Mac, Cmd+C, Cmd+X, Cmd+V, Cmd+A and Cmd+Z work in the text view.

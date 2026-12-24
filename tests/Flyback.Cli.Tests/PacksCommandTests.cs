@@ -1,10 +1,13 @@
 using System.CommandLine;
+using System.Diagnostics;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Flyback.Cli.Commands;
 using Flyback.Cli.Common;
+using Flyback.Core;
 using Flyback.Engine.Graph;
 using Flyback.Plugins.Hosting;
 using Shouldly;
@@ -84,6 +87,37 @@ public sealed class PacksCommandTests : IDisposable
 
         Run("check", file).Code.ShouldBe(Exit.Problems);
         Run("packs", "install", file, "--folder", Folder).Code.ShouldBe(Exit.Failed);
+    }
+
+    /// <summary>A server's user often has no <c>~/.config</c>, and the pack went wherever the command was run.</summary>
+    [Fact]
+    public void A_user_with_no_settings_folder_gets_the_pack_in_their_own_rather_than_where_the_command_runs()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux has a user without the folder.");
+
+        var home = Directory.CreateDirectory(Path.Combine(root, "home")).FullName;
+        var elsewhere = Directory.CreateDirectory(Path.Combine(root, "elsewhere")).FullName;
+
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "flyback-cli"), ["packs", "install", Written("echoes.fbks", Echoes)])
+        {
+            WorkingDirectory = elsewhere,
+            RedirectStandardError = true,
+            Environment =
+            {
+                ["HOME"] = home,
+                ["DOTNET_ROOT"] = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")),
+            },
+        };
+
+        start.Environment.Remove("XDG_CONFIG_HOME");
+
+        using var process = Process.Start(start)!;
+        var said = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+
+        process.ExitCode.ShouldBe(Exit.Ok, said);
+        Directory.EnumerateFileSystemEntries(elsewhere).ShouldBeEmpty();
+        File.Exists(Path.Combine(home, ".config", GlobalConstants.ApplicationName, "packs", "ada.echoes.fbks")).ShouldBeTrue();
     }
 
     [Fact]
