@@ -99,7 +99,7 @@ internal static unsafe class NdiRuntime
     public static string? Find() =>
         Candidates(Environment.GetEnvironmentVariable(Folder), Here, RuntimeInformation.ProcessArchitecture).FirstOrDefault(File.Exists);
 
-    private static OSPlatform Here =>
+    internal static OSPlatform Here =>
         OperatingSystem.IsWindows() ? OSPlatform.Windows
         : OperatingSystem.IsMacOS() ? OSPlatform.OSX
         : OperatingSystem.IsLinux() ? OSPlatform.Linux

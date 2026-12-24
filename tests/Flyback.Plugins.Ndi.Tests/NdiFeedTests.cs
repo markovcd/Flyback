@@ -62,7 +62,7 @@ public class NdiFeedTests
 
         output.IsSupported.ShouldBeFalse();
         Should.Throw<InvalidOperationException>(() => output.Create(new VideoFormat(64, 36, 30), Flyback.Plugins.Settings.SettingValues.None))
-            .Message.ShouldContain(NdiRuntime.Download);
+            .Message.ShouldBe(NdiRuntime.Missing(NdiRuntime.Here));
     }
 
     /// <summary>NDI Tools for Mac keeps the library inside its own apps, so a Mac is pointed at the library package.</summary>
