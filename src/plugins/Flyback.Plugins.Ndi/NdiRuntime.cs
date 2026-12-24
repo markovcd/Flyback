@@ -141,6 +141,7 @@ internal static unsafe class NdiRuntime
         private readonly delegate* unmanaged[Cdecl]<NdiSendCreate*, IntPtr> create = (delegate* unmanaged[Cdecl]<NdiSendCreate*, IntPtr>)Export(library, "NDIlib_send_create");
         private readonly delegate* unmanaged[Cdecl]<IntPtr, void> destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)Export(library, "NDIlib_send_destroy");
         private readonly delegate* unmanaged[Cdecl]<IntPtr, NdiVideoFrame*, void> video = (delegate* unmanaged[Cdecl]<IntPtr, NdiVideoFrame*, void>)Export(library, "NDIlib_send_send_video_v2");
+        private readonly delegate* unmanaged[Cdecl]<IntPtr, NdiAudioFrame*, void> audio = (delegate* unmanaged[Cdecl]<IntPtr, NdiAudioFrame*, void>)Export(library, "NDIlib_send_send_audio_v2");
 
         public bool Initialize() => initialize() != 0;
 
@@ -168,6 +169,13 @@ internal static unsafe class NdiRuntime
         {
             var copy = frame;
             video(sender, &copy);
+        }
+
+        /// <summary>Sends a block of sound and returns once NDI is done with its samples.</summary>
+        public void SendAudio(IntPtr sender, in NdiAudioFrame frame)
+        {
+            var copy = frame;
+            audio(sender, &copy);
         }
 
         private static IntPtr Export(IntPtr library, string name) =>

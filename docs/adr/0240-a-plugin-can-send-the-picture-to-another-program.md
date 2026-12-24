@@ -52,3 +52,13 @@ loads the user's own runtime and is offered from the preset site.
   would carry native code only VJs use.
 - **A texture handle from the start.** It is the part that needs a real user to get
   right: which thread, for how long, and which renderer's kind.
+
+## Amendment, 2026-12-24: the sound goes with it
+
+The NDI plugin also registers a sound backend, NDI (network), at a priority below
+every backend that plays, so it is used only when picked under Settings → Sound.
+Picture and sound sent under one name share one NDI sender, so a receiver sees one
+source. The network has no sound card to pull samples, so the backend fills a block
+of the asked latency on its own thread and sends it on its own clock, one block
+ahead. NDI stamps each block with its own time, and receivers line the two up by
+when they arrived.

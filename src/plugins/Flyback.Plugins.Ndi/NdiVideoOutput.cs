@@ -14,8 +14,10 @@ internal sealed class NdiVideoOutput : IVideoOutput
 
     public string Name => "NDI (network)";
 
+    public bool IsSupported => Installed;
+
     /// <summary>Whether NDI's runtime is installed where its installers put it; nothing is loaded to answer.</summary>
-    public bool IsSupported
+    internal static bool Installed
     {
         get
         {

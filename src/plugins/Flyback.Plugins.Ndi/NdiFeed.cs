@@ -2,13 +2,14 @@ using Flyback.Plugins.Video;
 
 namespace Flyback.Plugins.Ndi;
 
-/// <summary>One NDI sender, seen on the network for as long as it is open.</summary>
+/// <summary>The picture sent as an NDI source, which a sound sent under the same name shares.</summary>
 internal sealed unsafe class NdiFeed : IVideoFeed
 {
     private readonly NdiRuntime.Api api;
     private readonly VideoFormat format;
     private readonly (int Numerator, int Denominator) rate;
-    private IntPtr sender;
+    private readonly NdiSender sender;
+    private bool closed;
 
     public NdiFeed(NdiRuntime.Api api, VideoFormat format, string name)
     {
@@ -18,9 +19,7 @@ internal sealed unsafe class NdiFeed : IVideoFeed
         this.format = format;
         rate = Rate(format.FramesPerSecond);
 
-        sender = api.CreateSender(name);
-
-        if (sender == IntPtr.Zero) throw new InvalidOperationException($"NDI would not make a source called {name}.");
+        sender = NdiSender.Acquire(api, name);
     }
 
     /// <summary>A frame rate as the whole-number fraction NDI takes, to a thousandth of a frame.</summary>
@@ -43,7 +42,7 @@ internal sealed unsafe class NdiFeed : IVideoFeed
 
     public void Send(in VideoFrame frame)
     {
-        ObjectDisposedException.ThrowIf(sender == IntPtr.Zero, this);
+        ObjectDisposedException.ThrowIf(closed, this);
 
         if (frame.Stride < format.Width * 4 || frame.Bgra.Length < (long)frame.Stride * (format.Height - 1) + format.Width * 4)
             throw new ArgumentException($"A frame of {format.Width}x{format.Height} needs more pixels than were sent.", nameof(frame));
@@ -53,15 +52,15 @@ internal sealed unsafe class NdiFeed : IVideoFeed
         fixed (byte* pixels = frame.Bgra)
         {
             described.Data = (IntPtr)pixels;
-            api.SendVideo(sender, described);
+            api.SendVideo(sender.Handle, described);
         }
     }
 
     public void Dispose()
     {
-        if (sender == IntPtr.Zero) return;
+        if (closed) return;
 
-        api.DestroySender(sender);
-        sender = IntPtr.Zero;
+        closed = true;
+        sender.Dispose();
     }
 }

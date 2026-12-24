@@ -1,7 +1,7 @@
 namespace Flyback.Plugins.Ndi;
 
 /// <summary>
-/// Entry point of the NDI plugin: a picture output that sends each frame over the network.
+/// Entry point of the NDI plugin: the picture and the sound sent over the network as one NDI source.
 /// </summary>
 /// <remarks>
 /// Loading this assembly calls nothing in NDI, so the plugin lists itself harmlessly on a
@@ -12,7 +12,11 @@ public sealed class NdiPlugin : IFlybackPlugin
     public PluginInfo Info { get; } = new(
         "ndi",
         "NDI",
-        "Sends the picture over the network to VJ software such as Resolume, through the NDI runtime installed on the machine.");
+        "Sends the picture and the sound over the network to VJ software such as Resolume, through the NDI runtime installed on the machine.");
 
-    public void Register(IPluginRegistry registry) => registry.AddVideoOutput(new NdiVideoOutput());
+    public void Register(IPluginRegistry registry)
+    {
+        registry.AddVideoOutput(new NdiVideoOutput());
+        registry.AddAudioOutput(new NdiAudioOutput());
+    }
 }

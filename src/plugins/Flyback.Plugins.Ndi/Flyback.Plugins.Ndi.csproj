@@ -8,15 +8,20 @@
     <!-- What the install dialog and the plugins window show. -->
     <Product>NDI</Product>
     <Authors>Flyback</Authors>
-    <Description>Sends the picture over the network to VJ software such as Resolume, through the NDI runtime installed on the machine. Flyback carries none of NDI's own files.</Description>
+    <Description>Sends the picture and the sound over the network to VJ software such as Resolume, through the NDI runtime installed on the machine. Flyback carries none of NDI's own files.</Description>
 
     <!-- The runtime is called through function pointers looked up in the library it found. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="Tags" Value="picture" />
+    <AssemblyMetadata Include="Tags" Value="picture; sound" />
     <InternalsVisibleTo Include="Flyback.Plugins.Ndi.Tests" />
+  </ItemGroup>
+
+  <!-- The thread that fills and sends each block of sound, as the blocking sound devices have. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Audio\BlockWriter.cs" LinkBase="Audio" />
   </ItemGroup>
 
   <ItemGroup>

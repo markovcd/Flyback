@@ -3,7 +3,7 @@
 Written on 2026-11-23, against `main` at `7f48fe5`. It is on TODO.md; take it off there, and delete this file, in the commit that lands it. Nothing here has been built or measured; the effort figures are estimates, and the licenses should be re-read before anything ships.
 
 - **Kind:** Plan
-- **Status:** In progress: the picture output with pixels and time, `flyback-cli send`, the editor's Send tab and the NDI plugin's picture have landed (ADR-0240), checked from `flyback-cli send` on a Mac; NDI's sound backend, the texture, Syphon and Spout are left
+- **Status:** In progress: the picture output with pixels and time, `flyback-cli send`, the editor's Send tab and the NDI plugin's picture have landed (ADR-0240), checked from `flyback-cli send` on a Mac; NDI's sound backend has landed, untried on a real receiver; the texture, Syphon and Spout are left
 
 ## What is wanted
 
@@ -36,7 +36,7 @@ The picture output, an addition to the plugin contract (a minor version):
 
 ## Effort
 
-The picture output's pixel half, `flyback-cli send --to <id> [--fast] [--json]` (its frames come from the same loop a clip is rendered by), Settings → Send and the NDI plugin's picture (`src/plugins/Flyback.Plugins.Ndi`, on the preset site) have landed. On Arek's Mac (2026-12-24, NDI 6.4 from libNDI_for_Mac.pkg) `flyback-cli send` showed Plasma live in NDI Video Monitor at 30 fps; the editor's Send tab sent its first frame, but a playing picture from the editor is still to be seen. Windows is untried. NDI's sound backend is about a day on the same sender. The texture half comes with Syphon or Spout: Spout 1 to 2 days (C wrapper; the GL/DX interop is where AMD and Intel drivers misbehave), Syphon 2 to 3 days (Objective-C, a small native piece built, signed and notarized on a Mac). Each needs a real check against Resolume's free demo on the Mac and the Windows machine, which CI cannot do.
+The picture output's pixel half, `flyback-cli send --to <id> [--fast] [--json]` (its frames come from the same loop a clip is rendered by), Settings → Send and the NDI plugin's picture (`src/plugins/Flyback.Plugins.Ndi`, on the preset site) have landed. On Arek's Mac (2026-12-24, NDI 6.4 from libNDI_for_Mac.pkg) `flyback-cli send` showed Plasma live in NDI Video Monitor at 30 fps; the editor's Send tab sent its first frame, but a playing picture from the editor is still to be seen. Windows is untried. NDI's sound backend (`NdiAudioOutput`, sharing one `NdiSender` with the picture by name) has landed; it has not been heard through a real receiver yet. The texture half comes with Syphon or Spout: Spout 1 to 2 days (C wrapper; the GL/DX interop is where AMD and Intel drivers misbehave), Syphon 2 to 3 days (Objective-C, a small native piece built, signed and notarized on a Mac). Each needs a real check against Resolume's free demo on the Mac and the Windows machine, which CI cannot do.
 
 ## Open questions
 
