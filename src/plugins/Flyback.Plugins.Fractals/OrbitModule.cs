@@ -109,7 +109,7 @@ internal static class OrbitModule
                     Mandelbrot) { Help = "Where the orbit starts: from nought, or from the point itself." },
             ]),
         ],
-        Skin = Art.Skin("orbit"),
+        Skin = Art.Skin("orbit", "png"),
     };
 
     /// <summary>Sets an instance's mode, for a preset assembling one in code.</summary>

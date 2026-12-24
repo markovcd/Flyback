@@ -47,7 +47,7 @@ internal static class JuliaModule
     {
         Words = "fractal",
         Extras = [Escape.Extra],
-        Skin = Art.Skin("julia"),
+        Skin = Art.Skin("julia", "png"),
     };
 
     private static Slot[] Emit(Emitter em, EmitContext node)

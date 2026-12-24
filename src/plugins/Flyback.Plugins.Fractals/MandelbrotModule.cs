@@ -59,7 +59,7 @@ internal static class MandelbrotModule
     {
         Words = "fractal zoom",
         Extras = [Escape.Extra],
-        Skin = Art.Skin("mandelbrot"),
+        Skin = Art.Skin("mandelbrot", "png"),
     };
 
     private static Slot[] Emit(Emitter em, EmitContext node)

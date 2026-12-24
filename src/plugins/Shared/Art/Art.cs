@@ -1,14 +1,15 @@
 using Flyback.Core.Graph;
 
-namespace Flyback.Plugins.Speech;
+namespace Flyback.Plugins;
 
-/// <summary>The pictures behind the module, read once out of the assembly.</summary>
+/// <summary>The pictures behind a plugin's modules, each read once out of the assembly it is compiled into.</summary>
 internal static class Art
 {
     /// <summary>A block picture and the panel's, named as the resources are.</summary>
-    public static ModuleSkin.Artwork Skin(string name) => new(Bytes($"art.{name}.svg"))
+    /// <param name="format">The extension both are filed under.</param>
+    public static ModuleSkin.Artwork Skin(string name, string format = "svg") => new(Bytes($"art.{name}.{format}"))
     {
-        Panel = Bytes($"art.{name}-panel.svg"),
+        Panel = Bytes($"art.{name}-panel.{format}"),
     };
 
     private static byte[] Bytes(string resource)

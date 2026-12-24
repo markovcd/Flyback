@@ -14,7 +14,8 @@
     <AssemblyMetadata Include="Tags" Value="sound" />
     <!-- Retaken by PluginPreviewShotTests. -->
     <EmbeddedResource Include="preview.webp" LogicalName="preview.webp" Condition="Exists('preview.webp')" />
-    <!-- The pictures behind the modules (ADR-0118), read out of the assembly by Art. -->
+    <!-- The pictures behind the modules (ADR-0118), read out of the assembly by Shared\Art. -->
+    <Compile Include="..\Shared\Art\*.cs" LinkBase="Art" />
     <EmbeddedResource Include="Art\*.svg" LogicalName="art.%(Filename)%(Extension)" />
     <EmbeddedResource Include="*.fbks" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

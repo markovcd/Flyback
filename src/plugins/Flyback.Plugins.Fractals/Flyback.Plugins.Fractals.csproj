@@ -14,7 +14,10 @@
     <AssemblyMetadata Include="Tags" Value="sound; picture" />
     <!-- Retaken by PluginPreviewShotTests. -->
     <EmbeddedResource Include="preview.webp" LogicalName="preview.webp" Condition="Exists('preview.webp')" />
-    <!-- The pictures behind the modules (ADR-0118), read out of the assembly by Art. -->
+    <!-- The pictures behind the modules (ADR-0118), read out of the assembly by Shared\Art. Each PNG is the .fbks
+         beside it, darkened so white labels read over it: flyback-cli render <name>.fbks -o <name>.png, at nought
+         seconds, 360x360 for a block and 240x640 for a panel. -->
+    <Compile Include="..\Shared\Art\*.cs" LinkBase="Art" />
     <EmbeddedResource Include="Art\*.png" LogicalName="art.%(Filename)%(Extension)" />
     <EmbeddedResource Include="*.fbks" LogicalName="%(Filename)%(Extension)" />
     <!-- Escape Time's words: LibriVox's public-domain reading of Basho's Oku no Hosomichi. -->
