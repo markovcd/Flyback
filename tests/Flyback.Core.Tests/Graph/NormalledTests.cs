@@ -228,4 +228,62 @@ public class NormalledTests
 
         NodeCatalog.BuiltIn.Normalled(absent).ShouldBeNull();
     }
+
+    [Theory]
+    [InlineData(OutputModule.TypeId, "right", "left")]
+    [InlineData(ChordModules.AutoChordTypeId, "note", "tonic")]
+    [InlineData("osc.sine", "in", "Time t")]
+    [InlineData("osc.sine", "freq", null)]
+    public void What_drives_an_unwired_input_is_named_an_earlier_input_or_a_module(string typeId, string input, string? driver)
+    {
+        var def = Modules.Require(typeId);
+        var port = Enumerable.Range(0, def.Inputs.Count).Single(i => def.Inputs[i].Name == input);
+
+        Modules.Driver(def, port).ShouldBe(driver);
+        Modules.Turns(def, port).ShouldBe(driver is null);
+        Modules.Unwired(def, port).ShouldBe(driver is null ? def.Inputs[port].Unwired : $"reads {driver}");
+    }
+
+    /// <summary>An input that does nothing until wired has a number of its own and still no knob.</summary>
+    [Fact]
+    public void An_input_that_wants_a_wire_has_no_knob()
+    {
+        var output = Modules.Require(OutputModule.TypeId);
+
+        Modules.Driver(output, OutputModule.LeftPort).ShouldBeNull();
+        Modules.Turns(output, OutputModule.LeftPort).ShouldBeFalse();
+    }
+
+    /// <summary>The one question every knob, number and printing asks agrees with the program: a driven input's number is never read.</summary>
+    [Fact]
+    public void No_number_stored_under_a_driven_input_is_heard()
+    {
+        var driven = 0;
+
+        foreach (var def in Modules.All.Where(d => d.Sinks != ModuleSinks.Video))
+        {
+            for (var port = 0; port < def.Inputs.Count; port++)
+            {
+                if (Modules.Driver(def, port) is null) continue;
+
+                driven++;
+                Heard(def, port, 0.25f).ShouldBe(Heard(def, port, 0.75f), $"'{def.Inputs[port].Name}' on {def.TypeId}");
+            }
+        }
+
+        driven.ShouldBeGreaterThan(10);
+    }
+
+    private static IEnumerable<(OpCode, int, int, int, int, float)> Heard(NodeDef def, int port, float number)
+    {
+        var b = new PatchBuilder(Modules);
+        var output = b.Add(OutputModule.TypeId, 400, 0);
+        var node = def.TypeId == OutputModule.TypeId ? output : b.Add(def.TypeId, 200, 0);
+
+        node.InputValues[port] = number;
+        if (node == output) b.Wire(b.Add("osc.sine", 0, 0), 0, output, OutputModule.LeftPort);
+        else if (def.Outputs.Count > 0) b.Wire(node, 0, output, OutputModule.LeftPort);
+
+        return [.. b.Patch.CompileForAudio(Modules).Program.Ops.Select(o => (o.Code, o.Out, o.A, o.B, o.C, o.K))];
+    }
 }

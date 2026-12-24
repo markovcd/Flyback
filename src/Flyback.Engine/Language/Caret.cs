@@ -72,10 +72,16 @@ internal sealed class Caret
         return (stop >= 0 ? text[..(stop + 1)] : text).ReplaceLineEndings(" ").Trim();
     }
 
-    /// <summary>What an input takes and sits at unwired, as <c>flyback-cli modules</c> lists it, or what an output gives where that is not a number.</summary>
-    public static string Reads(PortSpec port, bool input) => input
-        ? string.Join(", ", new[] { port.Span, port.NeedsAWire ? port.Unwired : $"at {port.Unwired}" }.Where(s => s.Length > 0))
-        : port.Kind == PortKind.Color ? "color" : string.Empty;
+    /// <summary>What an input takes and sits at unwired, as <c>flyback-cli modules</c> lists it.</summary>
+    public string Takes(NodeDef module, int input)
+    {
+        var unwired = Modules.Unwired(module, input);
+
+        return string.Join(", ", new[] { module.Inputs[input].Span, Modules.Turns(module, input) ? $"at {unwired}" : unwired }.Where(s => s.Length > 0));
+    }
+
+    /// <summary>What an output gives where that is not a number.</summary>
+    public static string Gives(PortSpec port) => port.Kind == PortKind.Color ? "color" : string.Empty;
 
     /// <summary>The call whose brackets the place is inside, by its callee and the index of its bracket.</summary>
     public (string Callee, int Open)? Call()

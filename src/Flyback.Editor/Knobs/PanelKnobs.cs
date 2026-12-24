@@ -463,7 +463,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
         var spec = def.Inputs[pick.Port];
         var socket = $"{node.Title(def)} › {spec.Name}";
 
-        if (editor.History.Patch.IncomingTo(node.Id, pick.Port) is not null || !KnobLinking.Linkable(spec))
+        if (editor.History.Patch.IncomingTo(node.Id, pick.Port) is not null || !NodeCatalog.Turns(def, pick.Port))
         {
             report.Say($"'{socket}' cannot follow a knob: only a socket resting on its own knob can.");
             return null;

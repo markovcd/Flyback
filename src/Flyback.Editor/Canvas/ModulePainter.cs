@@ -249,8 +249,8 @@ internal sealed class ModulePainter(
 
     /// <summary>
     /// What an unwired, unlinked input compiles to, at the right of its row: the
-    /// module normalled to it where there is one, and otherwise its value. Whether
-    /// anything was drawn.
+    /// module or the earlier input it is normalled to where there is one, and otherwise
+    /// its value. Whether anything was drawn.
     /// </summary>
     /// <remarks>
     /// No wire is drawn for a normal, since it is not in the patch. A socket its
@@ -259,10 +259,10 @@ internal sealed class ModulePainter(
     /// </remarks>
     /// <param name="well">How the value's well is drawn, or null for an input that has none.</param>
     private bool DrawResting(
-        DrawingContext context, NodeInstance node, PortSpec port, int i, Rect bounds, Point center,
+        DrawingContext context, NodeInstance node, NodeDef def, PortSpec port, int i, Rect bounds, Point center,
         string? formula, RemapSpans? spans, WellState? well, Func<double, double, double, IBrush, IBrush> ink)
     {
-        if (NodeCatalog.Normalled(port) is { } source)
+        if (NodeCatalog.Driver(def, i) is { } source)
         {
             // Wider than the column a number gets: "Coordinates x" does not fit
             // where "0.25" does, and trimmed it would stop telling x from y.
@@ -329,7 +329,7 @@ internal sealed class ModulePainter(
 
         if (geometry.Compact)
         {
-            DrawCompactInput(context, node, port, index, name, bounds, center, connected, follow, spans, ink);
+            DrawCompactInput(context, node, def, port, index, name, bounds, center, connected, follow, spans, ink);
             return;
         }
 
@@ -337,9 +337,9 @@ internal sealed class ModulePainter(
 
         if (well is { } lit) ValueWell.DrawRow(context, bounds, center, lit);
 
-        DrawLinkWash(context, node, port, index, bounds, center, connected);
+        DrawLinkWash(context, node, def, index, bounds, center, connected);
 
-        var valued = !connected && DrawInputValue(context, node, port, index, bounds, center, follow, formula, spans, well, ink);
+        var valued = !connected && DrawInputValue(context, node, def, port, index, bounds, center, follow, formula, spans, well, ink);
         var width = ModuleFace.BoxLabelRoom(bounds, valued, compact: false);
         var label = CanvasText.Text(CanvasText.Fit(name, width), CanvasText.RowSize, ink(center.Y, RowInk, 0, CanvasText.LabelBrush), width, true);
 
@@ -347,7 +347,7 @@ internal sealed class ModulePainter(
 
         if (well is { } state) ValueWell.DrawSocket(context, center, port.Kind, state);
         else if (KnobChip.Of(Patch, node, index) is not null) SocketDiamond.DrawLinked(context, center, port.Kind);
-        else if (!connected && !KnobLinking.Linkable(port)) SocketDiamond.DrawWireOnly(context, center, port.Kind);
+        else if (!connected && !NodeCatalog.Turns(def, index)) SocketDiamond.DrawWireOnly(context, center, port.Kind);
         else NodeSkin.DrawPort(context, center, port.Kind);
     }
 
@@ -356,10 +356,10 @@ internal sealed class ModulePainter(
     /// flag where an Auto remap's range has nothing at the far end to take from.
     /// </summary>
     private void DrawCompactInput(
-        DrawingContext context, NodeInstance node, PortSpec port, int i, string name, Rect bounds, Point center,
+        DrawingContext context, NodeInstance node, NodeDef def, PortSpec port, int i, string name, Rect bounds, Point center,
         bool connected, bool follow, RemapSpans? spans, Func<double, double, double, IBrush, IBrush> ink)
     {
-        DrawLinkWash(context, node, port, i, bounds, center, connected);
+        DrawLinkWash(context, node, def, i, bounds, center, connected);
 
         var brush = ink(center.Y, RowInk, 0, CanvasText.LabelBrush);
         var room = ModuleFace.HalfRow(bounds);
@@ -374,7 +374,7 @@ internal sealed class ModulePainter(
             context.DrawRectangle(null, FlagPen, new Rect(at.X - 3, at.Y - 1, label.Width + 6, label.Height + 2), 3, 3);
 
         if (KnobChip.Of(Patch, node, i) is not null) SocketDiamond.DrawLinked(context, center, port.Kind);
-        else if (!connected && !KnobLinking.Linkable(port)) SocketDiamond.DrawWireOnly(context, center, port.Kind);
+        else if (!connected && !NodeCatalog.Turns(def, i)) SocketDiamond.DrawWireOnly(context, center, port.Kind);
         else NodeSkin.DrawPort(context, center, port.Kind);
     }
 
@@ -390,16 +390,16 @@ internal sealed class ModulePainter(
     /// module asks for one.
     /// </param>
     private bool DrawInputValue(
-        DrawingContext context, NodeInstance node, PortSpec port, int index, Rect bounds, Point center,
+        DrawingContext context, NodeInstance node, NodeDef def, PortSpec port, int index, Rect bounds, Point center,
         bool follow, string? formula, RemapSpans? spans, WellState? well, Func<double, double, double, IBrush, IBrush> ink) =>
         DrawLinkedValue(context, node, port, index, bounds, center, follow, ink)
-        || DrawResting(context, node, port, index, bounds, center, formula, spans, well, ink);
+        || DrawResting(context, node, def, port, index, bounds, center, formula, spans, well, ink);
 
     /// <summary>Tints an input's row while linking: its half of a shared row on a compact module.</summary>
     private void DrawLinkWash(
-        DrawingContext context, NodeInstance node, PortSpec port, int index, Rect bounds, Point center, bool connected)
+        DrawingContext context, NodeInstance node, NodeDef def, int index, Rect bounds, Point center, bool connected)
     {
-        if (linking.Control is not { } knob || connected || !KnobLinking.Linkable(port)) return;
+        if (linking.Control is not { } knob || connected || !NodeCatalog.Turns(def, index)) return;
 
         var width = geometry.Compact ? bounds.Width / 2 : bounds.Width;
         var row = new Rect(bounds.X, center.Y - NodeGeometry.RowHeight / 2, width, NodeGeometry.RowHeight);

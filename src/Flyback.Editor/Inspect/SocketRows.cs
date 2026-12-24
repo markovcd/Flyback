@@ -123,35 +123,16 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
         }
 
         // A normalled socket has no knob to show. It is already carrying a
-        // signal — one the patch does not draw, because there is no module on
-        // the canvas for a wire to come from — so the row says which, in the
+        // signal — an earlier socket's, or a module's that is not on the canvas
+        // for a wire to come from — so the row says which, in the
         // place a slider would have been. Why it is not a slider is the whole
         // point of it: there is nothing to set here until something is patched
         // in, and a control that did nothing would be worse than none.
-        if (NodeCatalog.Normalled(spec) is { } normalled)
+        if (NodeCatalog.Driver(def, index) is { } normalled)
         {
             var implied = new TextBlock
             {
                 Text = $"◀ {normalled}, without a wire",
-                FontSize = Text.Body,
-                Foreground = Text.Muted,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(implied, 1);
-            Grid.SetColumnSpan(implied, reading ? 3 : 2);
-            row.Children.Add(implied);
-            return row;
-        }
-
-        // The other kind of normalled jack: an earlier socket on the same
-        // module rather than a hidden one off it. Output's 'right' falls back
-        // to 'left' this way, and the row names it exactly as it would a
-        // module normalled off the canvas.
-        if (spec.NormalledFrom is >= 0 and var from && from < def.Inputs.Count)
-        {
-            var implied = new TextBlock
-            {
-                Text = $"◀ {def.Inputs[from].Name}, without a wire",
                 FontSize = Text.Body,
                 Foreground = Text.Muted,
                 VerticalAlignment = VerticalAlignment.Center,

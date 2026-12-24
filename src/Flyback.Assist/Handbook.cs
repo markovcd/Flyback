@@ -462,10 +462,9 @@ internal static class Handbook
         `index name`, then what it is for. What each socket is for is not
         listed here: `describe_module` gives it. A knob's default and range
         follow its name. `~` marks a color port, `*` a port that takes whatever is plugged
-        in, `->n` an input that falls back to input `n` when nothing is wired to
-        it, and `note` a knob that reads as a note name rather than a number.
-        `<-Module` in place of a default marks a normalled input: it has no knob
-        and is already reading that module with no wire.
+        in, and `note` a knob that reads as a note name rather than a number.
+        `->n` or `<-Module` in place of a default marks a normalled input: it has no
+        knob, and with no wire it reads what input `n` does, or that module.
         A line that is neither an input nor an output means the module carries
         something that is not a knob at all — a tune, a scale, a file — and it
         names the tool that writes it.
@@ -736,8 +735,8 @@ internal static class Handbook
 
         text.Append('\n');
 
-        Sockets(text, "in ", def.Inputs, modules, knobs: true);
-        Sockets(text, "out", def.Outputs, modules, knobs: false);
+        Sockets(text, "in ", def, def.Inputs, modules, knobs: true);
+        Sockets(text, "out", def, def.Outputs, modules, knobs: false);
 
         // Said per module rather than only in the preamble, because this is the
         // one place a model looks to find out what a module has — and a
@@ -752,6 +751,7 @@ internal static class Handbook
     private static void Sockets(
         StringBuilder text,
         string label,
+        NodeDef def,
         IReadOnlyList<PortSpec> ports,
         ModuleCatalog modules,
         bool knobs)
@@ -778,8 +778,14 @@ internal static class Handbook
             if (!knobs) continue;
 
             // A normalled socket has no knob and no range worth printing: it
-            // reads the module named here until something is patched in, and a
-            // default beside it would read as a number that could be set.
+            // reads the input or the module named here until something is patched
+            // in, and a default beside it would read as a number that could be set.
+            if (def.Carries(i) is >= 0 and var from)
+            {
+                text.Append("->").Append(from);
+                continue;
+            }
+
             if (modules.Normalled(port) is { } source)
             {
                 text.Append("<-").Append(source.Replace(' ', '.'));
@@ -789,7 +795,6 @@ internal static class Handbook
             text.Append('=').Append(Number(port.Default));
             text.Append(" [").Append(Number(port.Min)).Append("..").Append(Number(port.Max)).Append(']');
 
-            if (port.NormalledFrom >= 0) text.Append("->").Append(port.NormalledFrom);
             if (port.Display == PortDisplay.Note) text.Append(" note");
 
             // Said because the number is not the quantity: a patch that wants a

@@ -90,6 +90,12 @@ public sealed record NodeDef(
         return 0;
     }
 
+    /// <summary>
+    /// The earlier input that <paramref name="input"/> carries when nothing is patched into it, or -1 —
+    /// see <see cref="PortSpec.NormalledFrom"/>. Only an earlier one can be named, so following it ends.
+    /// </summary>
+    internal int Carries(int input) => Inputs[input].NormalledFrom is >= 0 and var from && from < input ? from : -1;
+
     /// <summary>Whether any output of this module, switched off, carries what is patched into <paramref name="input"/>.</summary>
     internal bool HandsOn(int input) => Enumerable.Range(0, Outputs.Count).Any(output => Through(output) == input);
 

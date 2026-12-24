@@ -140,8 +140,8 @@ internal sealed class CanvasTips(
         if (scene.Named(socket) is not var (label, spec)) return null;
 
         var cut = CanvasText.Overflows(label, CanvasText.RowSize, ModuleFace.BoxLabelRoom(bounds, resting: false, geometry.Compact)) ? label : null;
-        var resting = geometry.Compact && !socket.IsOutput && Patch.Find(socket.Node) is { } node
-            ? SocketTips.Resting(Patch, node, spec, socket.Port)
+        var resting = geometry.Compact && !socket.IsOutput && Patch.Find(socket.Node) is { } node && NodeCatalog.Get(node.TypeId) is { } def
+            ? SocketTips.Resting(Patch, node, def, socket.Port)
             : null;
 
         return SocketTips.Lines(cut, resting);

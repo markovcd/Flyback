@@ -46,7 +46,7 @@ public class SocketKnobTests : EditorTest
         var def = NodeCatalog.Get(node.TypeId).ShouldNotBeNull();
 
         return Enumerable.Range(0, def.Inputs.Count)
-            .First(i => KnobLinking.Linkable(def.Inputs[i]) && patch.IncomingTo(node.Id, i) is null);
+            .First(i => NodeCatalog.Turns(def, i) && patch.IncomingTo(node.Id, i) is null);
     }
 
     private static Point Socket(NodeInstance node, int port) =>

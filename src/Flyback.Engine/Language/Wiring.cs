@@ -205,10 +205,10 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
 
         var spec = def.Inputs[port];
 
-        // A normalled socket is already carrying something and the stored value
-        // is never read, so a number here would be a knob nobody can turn
+        // A normalled socket is already carrying something, a module's signal or an
+        // earlier socket's, and the stored value is never read, so a number here would be a knob nobody can turn
         // (ADR-0050).
-        if (modules.Normalled(spec) is { } driver)
+        if (modules.Driver(def, port) is { } driver)
         {
             issues.Complain(IssueCode.NormalledSocket, line, column,
                 $"'{spec.Name}' is normalled to {driver} and has no knob. "

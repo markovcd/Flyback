@@ -368,7 +368,8 @@ out.volume = 0.6
 ```
 
 `out.right` is normalled to `out.left`, so a mono patch is stereo without saying
-so. A patch that never mentions `out` is legal, and renders black.
+so, and a number on it is refused as on any normalled socket. A patch that never
+mentions `out` is legal, and renders black.
 
 The Output does nothing to make the picture heard. A Scan does that, for the
 branch it reads

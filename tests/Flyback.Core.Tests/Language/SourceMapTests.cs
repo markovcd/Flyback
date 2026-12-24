@@ -283,7 +283,7 @@ public class SourceMapTests
             for (var port = 0; port < def.Inputs.Count && port < node.InputValues.Length; port++)
             {
                 if (patch.IncomingTo(node.Id, port) is not null) continue;
-                if (NodeCatalog.BuiltIn.Normalled(def.Inputs[port]) is not null) continue;
+                if (NodeCatalog.BuiltIn.Driver(def, port) is not null) continue;
                 if (printing.Map.Where(node.Id) is not { } span) continue;
 
                 // A sum written as arithmetic has no brackets to take a knob, and

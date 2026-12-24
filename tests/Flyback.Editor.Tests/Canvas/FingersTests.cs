@@ -136,7 +136,7 @@ public class FingersTests : EditorTest
         var patch = Pair(out _, out var sine);
         var (editor, _) = Editing(patch, services => services.AddSingleton<IPointerAnchors>(anchors));
         var def = NodeCatalog.Get(sine.TypeId)!;
-        var port = Enumerable.Range(0, def.Inputs.Count).First(i => KnobLinking.Linkable(def.Inputs[i]));
+        var port = Enumerable.Range(0, def.Inputs.Count).First(i => NodeCatalog.Turns(def, i));
         var was = sine.InputValues[port];
         var finger = Finger();
 
@@ -284,7 +284,7 @@ public class FingersTests : EditorTest
         Unzoomed(editor);
 
         var def = NodeCatalog.Get(sine.TypeId)!;
-        var port = Enumerable.Range(0, def.Inputs.Count).First(i => KnobLinking.Linkable(def.Inputs[i]));
+        var port = Enumerable.Range(0, def.Inputs.Count).First(i => NodeCatalog.Turns(def, i));
         var was = sine.InputValues[port];
         var finger = Finger();
 

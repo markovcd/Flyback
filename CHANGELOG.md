@@ -53,6 +53,7 @@
 - A module switched off no longer multiplies what follows it by the voices on an input it does not pass on.
 - Taking a note, an octave or another whole-number value off a panel knob keeps the step it was playing.
 - A range warning and an Auto remap look past modules switched off, to what really arrives.
+- The text refuses a number on an input that carries another, such as `out.right`, instead of ignoring it, and the canvas names what it carries.
 
 ## 0.14.0 — 2026-11-12
 

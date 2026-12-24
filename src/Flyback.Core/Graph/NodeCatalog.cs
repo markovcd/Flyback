@@ -48,6 +48,12 @@ public static class NodeCatalog
     /// <inheritdoc cref="ModuleCatalog.Normalled"/>
     internal static string? Normalled(PortSpec spec) => Current.Normalled(spec);
 
+    /// <inheritdoc cref="ModuleCatalog.Driver"/>
+    internal static string? Driver(NodeDef def, int input) => Current.Driver(def, input);
+
+    /// <inheritdoc cref="ModuleCatalog.Turns"/>
+    internal static bool Turns(NodeDef def, int input) => Current.Turns(def, input);
+
     /// <inheritdoc cref="Sockets.Clock"/>
     public static PortNormal Clock => Sockets.Clock;
 

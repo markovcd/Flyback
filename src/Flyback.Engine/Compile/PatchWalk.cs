@@ -628,9 +628,8 @@ internal sealed class PatchWalk
     {
         var spec = def.Inputs[port];
 
-        // A normalled jack carries an earlier input through. Only an earlier one
-        // can be named, so this ends.
-        if (spec.NormalledFrom >= 0 && spec.NormalledFrom < port) return earlier?[spec.NormalledFrom] ?? ResolveInput(node, def, spec.NormalledFrom);
+        // A normalled jack carries an earlier input through.
+        if (def.Carries(port) is >= 0 and var from) return earlier?[from] ?? ResolveInput(node, def, from);
 
         // The other kind carries a module that is not in the patch at all: an
         // oscillator left alone is reading the clock, which is what one in a rack

@@ -142,3 +142,11 @@ left: a still noise field is a thing people want, and normalling those would tak
 that away to save a wire nobody draws by reflex. The rule is that a normal is for
 a socket whose only sensible source is the one thing — not for a socket whose
 common source is.
+
+## Amendment, 2026-12-24: an input that carries an earlier one has no knob either
+
+The rule covers both kinds of normal: the Output's `right`, which carries `left`,
+is no more on its number than an oscillator's `in`. `ModuleCatalog.Driver` answers
+for both, and the text, the printing, the canvas, the panel, the randomize die and
+the briefing all ask it. The text refuses a number or a panel knob on either, and
+a number already saved under one stays in the file, unread and unprinted.

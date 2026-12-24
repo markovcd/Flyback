@@ -1123,6 +1123,25 @@ public class CommandTests
         output.ShouldMatch(@"attack\s+10 ms\s+100 µs to 31\.62 s");
     }
 
+    /// <summary>An input something drives already says what it reads, not a number the text would refuse.</summary>
+    [Fact]
+    public void A_described_module_says_what_a_normalled_input_reads()
+    {
+        var (_, prose, _) = Run((o, e) => ModulesCommand.Describe(NodeCatalog.BuiltIn, OutputModule.TypeId, false, o, e));
+        var (_, json, _) = Run((o, e) => ModulesCommand.Describe(NodeCatalog.BuiltIn, OutputModule.TypeId, true, o, e));
+
+        prose.ShouldMatch(@"right\s+reads left\s");
+
+        using var document = JsonDocument.Parse(json);
+
+        var reads = document.RootElement.GetProperty("inputs").EnumerateArray()
+            .ToDictionary(port => port.GetProperty("name").GetString()!, port => port.TryGetProperty("reads", out var said) ? said.GetString() : null);
+
+        reads["right"].ShouldBe("left");
+        reads["left"].ShouldBeNull();
+        reads["volume"].ShouldBeNull();
+    }
+
     /// <summary>A knob that turns in decades gives its knee, so a script can sweep it as the editor does; an even one gives none.</summary>
     [Fact]
     public void A_described_module_says_where_a_knob_turns_in_decades()

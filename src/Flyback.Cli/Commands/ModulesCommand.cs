@@ -154,7 +154,7 @@ internal static class ModulesCommand
         }
 
         var listed = Listed(catalog, def);
-        var inputs = def.Inputs.Select(Described).ToArray();
+        var inputs = def.Inputs.Select((port, index) => Described(port, index, catalog.Driver(def, index))).ToArray();
         var piped = Piped(def);
         var carried = def.Extras
             .Select(extra => new Carried(
@@ -198,7 +198,8 @@ internal static class ModulesCommand
         if (def.Words.Length > 0) output.WriteLine($"  Also: {def.Words}.");
 
         var name = def.Inputs.Select(port => port.Name.Length).DefaultIfEmpty(0).Max();
-        var at = def.Inputs.Select(port => port.Unwired.Length).DefaultIfEmpty(0).Max();
+        var unwired = def.Inputs.Select((_, port) => catalog.Unwired(def, port)).ToArray();
+        var at = unwired.Select(said => said.Length).DefaultIfEmpty(0).Max();
 
         output.WriteLine();
         output.WriteLine("inputs");
@@ -207,7 +208,7 @@ internal static class ModulesCommand
 
         for (var i = 0; i < def.Inputs.Count; i++)
         {
-            output.WriteLine($"{(piped.Contains(i) ? "|>" : "  ")}{i,2} {def.Inputs[i].Name.PadRight(name)}  {def.Inputs[i].Unwired.PadRight(at)}  {def.Inputs[i].Span}".TrimEnd());
+            output.WriteLine($"{(piped.Contains(i) ? "|>" : "  ")}{i,2} {def.Inputs[i].Name.PadRight(name)}  {unwired[i].PadRight(at)}  {def.Inputs[i].Span}".TrimEnd());
             Helped(def.Inputs[i].Help);
         }
 
@@ -309,7 +310,7 @@ internal static class ModulesCommand
         [.. def.Inputs.Select(port => port.Name)],
         [.. def.Outputs.Select(port => port.Name)]);
 
-    private static Input Described(PortSpec port, int index) => new(
+    private static Input Described(PortSpec port, int index, string? reads) => new(
         index,
         port.Name,
         port.Kind.ToString().ToLowerInvariant(),
@@ -319,6 +320,7 @@ internal static class ModulesCommand
         port.Ranged ? port.Max : null,
         port.Ranged && port.Knee > 0f ? port.Knee : null,
         port.NeedsAWire,
+        reads,
         port.Help);
 
     private static string Reaches(ModuleSinks sinks) => sinks switch

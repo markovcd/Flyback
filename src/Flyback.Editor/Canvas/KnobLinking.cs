@@ -33,13 +33,6 @@ internal sealed class KnobLinking(CanvasSelection selection, Repaint repaint, No
     /// <summary>A socket was clicked while <see cref="Control"/> was set.</summary>
     public event EventHandler<SocketPick>? SocketPicked;
 
-    /// <summary>
-    /// Whether a socket can follow a knob: one that would otherwise rest on its own
-    /// knob, rather than on a wire it needs or a signal it is normalled to.
-    /// </summary>
-    public static bool Linkable(PortSpec spec) =>
-        !spec.NeedsAWire && spec.NormalledFrom < 0 && NodeCatalog.Normalled(spec) is null;
-
     /// <summary>Answers a press while linking, and whether it did.</summary>
     public bool Pick(Point graph)
     {

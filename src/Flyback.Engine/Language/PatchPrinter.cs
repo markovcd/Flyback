@@ -1119,7 +1119,7 @@ public static class PatchPrinter
 
             var spec = def.Inputs[port];
 
-            if (modules.Normalled(spec) is not null) return null;
+            if (modules.Driver(def, port) is not null) return null;
 
             var value = node.InputValues[port];
 
@@ -1187,7 +1187,7 @@ public static class PatchPrinter
 
             var spec = def.Inputs[port];
 
-            if (modules.Normalled(spec) is not null) return null;
+            if (modules.Driver(def, port) is not null) return null;
 
             // What reading the word alone builds, which is the socket's range
             // widened to take in its default.

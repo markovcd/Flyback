@@ -43,8 +43,8 @@ internal static class Hovers
         {
             var outputs = selected.TypeId != OutputModule.TypeId;
 
-            if (outputs && Find(selected.Outputs, word) is { } output) return Socket(selected, output, input: false);
-            if (Find(selected.Inputs, word) is { } input) return Socket(selected, input, input: true);
+            if (outputs && Find(selected.Outputs, word) is { } output) return Socket(selected, output, "output", Caret.Gives(output));
+            if (Input(caret, selected, word) is { } input) return input;
         }
 
         return path is not null && caret.Modules.Get($"{path}.{word}") is { } module ? About(caret, module) : null;
@@ -56,7 +56,7 @@ internal static class Hovers
         if (caret.Def(callee) is { } def)
             return def.Parameters.Contains(word) ? new Hover($"{word} · parameter of def {def.Name}", string.Empty) : null;
 
-        return caret.Module(callee) is { } module && Find(module.Inputs, word) is { } port ? Socket(module, port, input: true) : null;
+        return caret.Module(callee) is { } module ? Input(caret, module, word) : null;
     }
 
     private static Hover Named(Caret caret, VisibleName name) => name.Kind switch
@@ -101,10 +101,12 @@ internal static class Hovers
             string.IsNullOrWhiteSpace(module.Description) ? sockets : $"{module.Description}\n\n{sockets}");
     }
 
-    private static Hover Socket(NodeDef module, PortSpec port, bool input)
+    private static Hover? Input(Caret caret, NodeDef module, string word) =>
+        SocketNames.Find(module.Inputs, word) is var at and >= 0 ? Socket(module, module.Inputs[at], "input", caret.Takes(module, at)) : null;
+
+    private static Hover Socket(NodeDef module, PortSpec port, string side, string reads)
     {
-        var reads = Caret.Reads(port, input);
-        var title = $"{SocketNames.Written(port)} · {(input ? "input" : "output")} of {module.Name}";
+        var title = $"{SocketNames.Written(port)} · {side} of {module.Name}";
 
         return new Hover(reads.Length > 0 ? $"{title} · {reads}" : title, port.Help);
     }

@@ -39,7 +39,7 @@ internal sealed class ModuleDie(
         {
             var spec = def.Inputs[port];
 
-            if (spec.Ranged && SocketDial.HasOwnKnob(patch, node, port, spec)) yield return (port, spec);
+            if (spec.Ranged && SocketDial.HasOwnKnob(patch, node, def, port)) yield return (port, spec);
         }
     }
 

@@ -1269,6 +1269,36 @@ public class LanguageTests
     public void A_knob_on_a_normalled_socket_is_refused() =>
         Try("sine(in: 0.5) |> out.left").Report.ShouldContain("normalled");
 
+    /// <summary>Nor has one that carries an earlier input, so a number or a panel knob there would do nothing.</summary>
+    [Theory]
+    [InlineData("out.right = 0.1", "'right' is normalled to left and has no knob.")]
+    [InlineData("audio.autochord(note: 62) |> out.left", "'note' is normalled to tonic and has no knob.")]
+    [InlineData("panel side = 0.2\nout.right = side", "'right' is normalled to left and has no knob.")]
+    public void A_knob_on_an_input_that_carries_another_is_refused(string source, string said)
+    {
+        var issue = Try(source).Issues.ShouldHaveSingleItem();
+
+        issue.Code.ShouldBe(IssueCode.NormalledSocket);
+        issue.Message.ShouldStartWith(said);
+    }
+
+    /// <summary>The text refuses a number on exactly the inputs that never read one, whatever the module.</summary>
+    [Fact]
+    public void A_number_is_refused_only_where_something_drives_the_input()
+    {
+        foreach (var def in NodeCatalog.BuiltIn.All)
+        {
+            for (var port = 0; port < def.Inputs.Count; port++)
+            {
+                var socket = SocketNames.Written(def.Inputs[port]);
+                var source = def.TypeId == OutputModule.TypeId ? $"out.{socket} = 0.5" : $"let m = {def.TypeId}({socket}: 0.5)";
+                var driven = NodeCatalog.BuiltIn.Driver(def, port) is not null;
+
+                Try(source).Issues.Any(i => i.Code == IssueCode.NormalledSocket).ShouldBe(driven, source);
+            }
+        }
+    }
+
     // --- defs and groups ------------------------------------------------------------
 
     [Fact]

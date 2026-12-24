@@ -52,6 +52,22 @@ public class HoverTests
         Hover("sine(freq: 2) |> out.le¦ft").ShouldNotBeNull().Title.ShouldStartWith("left · input of Output");
     }
 
+    /// <summary>An input with something in it already says what, rather than a number it never reads.</summary>
+    [Theory]
+    [InlineData("sine(freq: 2) |> out.ri¦ght", "right · input of Output · -1 to 1, reads left")]
+    [InlineData("sine(i¦n: x)", "in · input of Sine · reads Time t")]
+    public void A_normalled_socket_says_what_it_reads(string marked, string title) =>
+        Hover(marked).ShouldNotBeNull().Title.ShouldBe(title);
+
+    [Fact]
+    public void A_signature_says_what_a_normalled_socket_reads()
+    {
+        var sockets = Signature("audio.autochord(¦").ShouldNotBeNull().Sockets;
+
+        sockets.Single(s => s.Name == "note").Reads.ShouldEndWith("reads tonic");
+        sockets.Single(s => s.Name == "tonic").Reads.ShouldEndWith("at C4");
+    }
+
     [Fact]
     public void An_output_after_a_bound_name_is_the_modules_output()
     {

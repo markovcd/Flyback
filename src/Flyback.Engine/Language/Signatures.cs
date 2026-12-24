@@ -21,7 +21,7 @@ internal static class Signatures
         }
         else if (caret.Module(callee) is { } module)
         {
-            sockets = [.. module.Inputs.Select(p => new SignatureSocket(SocketNames.Written(p), Caret.Reads(p, input: true), p.Help))];
+            sockets = [.. module.Inputs.Select((p, i) => new SignatureSocket(SocketNames.Written(p), caret.Takes(module, i), p.Help))];
             title = $"{module.Name} ({module.TypeId})";
         }
         else

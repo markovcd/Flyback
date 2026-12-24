@@ -18,6 +18,17 @@ public class PatchWorkbenchBriefingTests
     public void The_briefing_is_the_same_text_every_time_it_is_built() =>
         Bench().Briefing.ShouldBe(Bench().Briefing);
 
+    /// <summary>An input something drives already is listed with what it reads and no number, since the text refuses one there.</summary>
+    [Fact]
+    public void A_normalled_input_is_listed_with_what_it_reads_and_no_number()
+    {
+        var briefing = Bench().Briefing;
+        var list = briefing[briefing.IndexOf("\noutput | Output | Output", StringComparison.Ordinal)..];
+
+        list.ShouldContain("  2 right->1  3 volume=");
+        briefing.ShouldContain("  0 in<-Time.t  1 freq=");
+    }
+
     /// <summary>
     /// A model that stops reading partway through the long module list still
     /// learns every module exists from the index ahead of it.

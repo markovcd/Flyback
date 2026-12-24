@@ -92,6 +92,23 @@ public sealed class ModuleCatalog
         return def.Outputs.Count == 1 ? def.Name : $"{def.Name} {def.Outputs[bus.Port].Name}";
     }
 
+    /// <summary>
+    /// What <paramref name="input"/> of <paramref name="def"/> reads with nothing patched into it: an earlier input
+    /// or the module it is normalled to, by name. Null where it reads its own number, and only there is that number read.
+    /// </summary>
+    internal string? Driver(NodeDef def, int input) =>
+        def.Carries(input) is >= 0 and var from ? def.Inputs[from].Name : Normalled(def.Inputs[input]);
+
+    /// <summary>
+    /// Whether <paramref name="input"/> of <paramref name="def"/> has a knob to turn or to link to the panel: it
+    /// reads its own number, and one worth choosing.
+    /// </summary>
+    internal bool Turns(NodeDef def, int input) => !def.Inputs[input].NeedsAWire && Driver(def, input) is null;
+
+    /// <summary>What <paramref name="input"/> of <paramref name="def"/> sits at unwired, in words.</summary>
+    internal string Unwired(NodeDef def, int input) =>
+        Driver(def, input) is { } driver ? $"reads {driver}" : def.Inputs[input].Unwired;
+
     /// <summary>Whether the provider with <paramref name="providerId"/> supplied any of the modules.</summary>
     internal bool HasProvider(string providerId) => Providers.Any(p => p.Id == providerId);
 

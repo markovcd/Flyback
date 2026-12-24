@@ -15,21 +15,22 @@ internal static class SocketTips
     {
         var spec = isOutput ? def.Outputs[port] : def.Inputs[port];
 
-        return Lines(isOutput ? null : Resting(patch, node, spec, port), spec.Help);
+        return Lines(isOutput ? null : Resting(patch, node, def, port), spec.Help);
     }
 
     /// <summary>
     /// What an unwired input rests at: its value, the panel knob it follows, or what
     /// it is normalled from. Null for a wired input and for a knob its formula never reads.
     /// </summary>
-    public static string? Resting(Patch patch, NodeInstance node, PortSpec port, int i)
+    public static string? Resting(Patch patch, NodeInstance node, NodeDef def, int i)
     {
         if (patch.IncomingTo(node.Id, i) is not null) return null;
+        if (NodeCatalog.Driver(def, i) is { } driver) return $"Normalled from {driver}";
+
+        var port = def.Inputs[i];
 
         if (ControlMap.Of(node, i) is { } found && patch.Control(found.Control) is { } control)
             return $"{port.Format(found.Reads(control.Value, port))}, following {control.Name}";
-
-        if (NodeCatalog.Normalled(port) is { } source) return $"Normalled from {source}";
 
         if (i >= node.InputValues.Length) return null;
         if (MathModules.FormulaOf(node) is { } formula && !FormulaLayout.Reads(formula, i)) return null;

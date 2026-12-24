@@ -35,7 +35,7 @@ internal static class ValueWell
     public static bool Has(Patch patch, NodeInstance node, NodeDef def, int port) =>
         port < def.Inputs.Count
         && port < node.InputValues.Length
-        && SocketDial.HasOwnKnob(patch, node, port, def.Inputs[port])
+        && SocketDial.HasOwnKnob(patch, node, def, port)
         && (MathModules.FormulaOf(node) is not { } formula || FormulaLayout.Reads(formula, port));
 
     /// <summary>The tint across a row whose well is hovered, turning or typed into, and the ring round one that has the keys.</summary>

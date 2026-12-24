@@ -134,6 +134,30 @@ public class PrinterTests
         PatchPrinter.Print(Preset("Kaleidoscope"), NodeCatalog.BuiltIn)
             .ShouldNotContain("phase:");
 
+    /// <summary>
+    /// A number or a panel knob saved under an input that carries an earlier one is never read, so a printing
+    /// leaves it out rather than write what the text refuses.
+    /// </summary>
+    [Fact]
+    public void What_is_stored_under_an_input_that_carries_another_is_not_written()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var output = b.Add(OutputModule.TypeId, 400, 0, (OutputModule.RightPort, 0.3f));
+        var chord = b.Add(ChordModules.AutoChordTypeId, 200, 0);
+
+        b.Wire(chord, 0, output, OutputModule.LeftPort);
+
+        var knob = b.Patch.AddControl("Side");
+        ControlMap.Link(chord, 2, new ControlLink(knob.Id, 0f, 1f));
+
+        var again = Reread(b.Patch, out var printed);
+
+        printed.ShouldNotContain("right");
+        printed.ShouldNotContain("note");
+        Fingerprint(again.CompileForAudio(NodeCatalog.BuiltIn).Program)
+            .ShouldBe(Fingerprint(b.Patch.CompileForAudio(NodeCatalog.BuiltIn).Program));
+    }
+
     /// <summary>A name somebody chose is worth keeping, and it comes back as the binding.</summary>
     [Fact]
     public void A_named_module_keeps_its_name()

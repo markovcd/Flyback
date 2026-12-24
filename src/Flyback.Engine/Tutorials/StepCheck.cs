@@ -131,7 +131,7 @@ internal static class StepCheck
             for (var port = 0; port < def.Inputs.Count && port < node.InputValues.Length; port++)
             {
                 var spec = def.Inputs[port];
-                if (spec.NeedsAWire || spec.NormalledTo is not null) continue;
+                if (!catalog.Turns(def, port)) continue;
                 if (goal.IncomingTo(node.Id, port) is not null) continue;
                 if (ControlMap.Of(node, port) is not null) continue;
                 if (node.InputValues[port].Equals(spec.Default)) continue;
