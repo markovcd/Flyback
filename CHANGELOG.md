@@ -4,6 +4,28 @@
 
 ### Modules
 
+### Presets
+
+### Assistant
+
+### Editor
+
+### Viewer
+
+### Command line
+
+### Installing
+
+### Performance
+
+### Fixes
+
+## 0.15.0 — 2026-12-24
+
+130 commits since 0.14.0.
+
+### Modules
+
 - Echo's settings read `taps` and `division`, and `division` is picked from a list.
 - Added Interval: the time since the sample before, and whether the program remembers across samples, so a filter or a glide built from a cycle can turn hertz and seconds, and stand aside on the picture.
 - Added Counter: counts the rises on a trigger and comes round to 0 every `length`, with `phase` and a `wrap` that passes every `length`th trigger, so Counters chain into beats, bars and phrases.
@@ -11,8 +33,6 @@
 - Beat Follow keeps a beat to the kicks a microphone hears, with the tempo, the phase and a trigger on every beat, and carries on through a break.
 - Hits hears the drums in a sound: patch a Line In into it and its `kick`, `snare` and `hats` gates open on each hit, at any volume, so music from outside can drive the picture.
 - A Clock In can follow the Ableton Link session on the network, keeping a patch to the tempo and bars of Live, Bitwig or a phone app on the same Wi-Fi, on the desktop and on Android.
-
-### Presets
 
 ### Assistant
 
@@ -25,28 +45,24 @@
 - The text language reads a list by position, `chords[i]` counted from one, and counts it with `len(chords)`.
 - The text language has `fold`, a loop whose passes each take what the last ended with: `fold 1..4 from 1 with n { n * 2 }` is 16.
 - A sequencer's block reads names with `$`: `notes() [ $root C3 ]`, and a list writes in all its notes, so a loop can vary a pattern.
-- Play → Check the Mix (Ctrl+Shift+H) listens to a few seconds from the playhead and flags clipping, DC, a missing sub, muddy low mids, a wide low end, a loudness far off, a missing master chain and silent sound sources. Desktop only.
+- Play → Check the Mix (Ctrl+Shift+H) listens to a few seconds from the playhead and flags clipping, DC, a missing sub, muddy low mids, a wide low end, a loudness far off, a missing master chain and silent sound sources. Desktop only; `flyback-cli mix` and the assistant's `check_mix` do the same.
 - The knob panel holds up to 128 knobs, switches and buttons, and the canvas's list of knobs scrolls when it is taller than the view.
 - Settings → Send sends the picture live to VJ software such as Resolume over NDI, and picking NDI under Settings → Sound sends the sound with it as one source, with the NDI plugin from the preset site and NDI's runtime installed; `flyback-cli send` sends the picture without a window.
 
-### Viewer
-
 ### Command line
 
-- `flyback-cli mix` checks a patch's mix the same way, exiting 1 on a warning, and assistants get it as the `check_mix` tool.
 - `flyback-cli ableton` joins the Ableton Link session for a while and prints its tempo, its beat and how many other apps are in it.
 
 ### Installing
 
 - Flyback runs on .NET 11; building it from source or building a plugin takes the .NET 11 SDK.
 
-### Performance
-
 ### Fixes
 
 - On Linux, a user with no `~/.config` folder yet has settings, plugins and packs kept there rather than in the folder Flyback was started from.
 - Speak in Sing sings its tune from where its trigger rises and again only as `every` asks, once when `every` is 0, rather than round and round from the start of the patch.
 - A tooltip near the bottom of the window no longer opens over the pointer and swallows the click.
+- Dropping a file on the web editor over a slow connection opens it instead of stopping the page.
 - In the web editor on a Mac, Cmd+C, Cmd+X, Cmd+V, Cmd+A and Cmd+Z work in the text view.
 - Turning a value on the canvas no longer puts the split between the picture and the inspector back where it started.
 - Saving over a patch, a kept group or a preset keeps the old one when the save fails, such as on a full disk.

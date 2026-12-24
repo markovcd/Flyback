@@ -50,6 +50,7 @@ Flyback.Plugins.IPluginRegistry.AddAudioOutput(Flyback.Plugins.Audio.IAudioOutpu
 Flyback.Plugins.IPluginRegistry.AddMidiInput(Flyback.Plugins.Midi.IMidiInput! input) -> void
 Flyback.Plugins.IPluginRegistry.AddModules(Flyback.Core.Graph.ModuleProvider! provider, System.Collections.Generic.IReadOnlyList<Flyback.Core.Graph.NodeDef!>! modules) -> void
 Flyback.Plugins.IPluginRegistry.AddPresets(System.Collections.Generic.IReadOnlyList<Flyback.Core.Graph.PatchPreset!>! presets) -> void
+Flyback.Plugins.IPluginRegistry.AddVideoOutput(Flyback.Plugins.Video.IVideoOutput! output) -> void
 Flyback.Plugins.Midi.IMidiInput
 Flyback.Plugins.Midi.IMidiInput.Id.get -> string!
 Flyback.Plugins.Midi.IMidiInput.IsSupported.get -> bool
@@ -93,6 +94,7 @@ Flyback.Plugins.Midi.MidiPortInfo.MidiPortInfo(string! Id, string! Name) -> void
 Flyback.Plugins.Midi.MidiPortInfo.Name.get -> string!
 Flyback.Plugins.Midi.MidiPortInfo.Name.init -> void
 Flyback.Plugins.Midi.MidiPorts
+Flyback.Plugins.ModuleText
 Flyback.Plugins.PluginInfo
 Flyback.Plugins.PluginInfo.<Clone>$() -> Flyback.Plugins.PluginInfo!
 Flyback.Plugins.PluginInfo.Deconstruct(out string! Id, out string! Name, out string! Description) -> void
@@ -152,6 +154,30 @@ Flyback.Plugins.Settings.SettingOption.SettingOption(string! Id, string! Name) -
 Flyback.Plugins.Settings.SettingValues
 Flyback.Plugins.Settings.SettingValues.Equals(Flyback.Plugins.Settings.SettingValues? other) -> bool
 Flyback.Plugins.Settings.SettingValues.Text(string! key, string! fallback = "") -> string!
+Flyback.Plugins.Video.IVideoFeed
+Flyback.Plugins.Video.IVideoFeed.Send(in Flyback.Plugins.Video.VideoFrame frame) -> void
+Flyback.Plugins.Video.IVideoOutput
+Flyback.Plugins.Video.IVideoOutput.Create(Flyback.Plugins.Video.VideoFormat format, Flyback.Plugins.Settings.SettingValues! settings) -> Flyback.Plugins.Video.IVideoFeed!
+Flyback.Plugins.Video.IVideoOutput.Form(Flyback.Plugins.Settings.SettingValues! values) -> System.Collections.Generic.IReadOnlyList<Flyback.Plugins.Settings.SettingField!>!
+Flyback.Plugins.Video.IVideoOutput.Id.get -> string!
+Flyback.Plugins.Video.IVideoOutput.IsSupported.get -> bool
+Flyback.Plugins.Video.IVideoOutput.Name.get -> string!
+Flyback.Plugins.Video.VideoFormat
+Flyback.Plugins.Video.VideoFormat.Deconstruct(out int Width, out int Height, out double FramesPerSecond) -> void
+Flyback.Plugins.Video.VideoFormat.Equals(Flyback.Plugins.Video.VideoFormat other) -> bool
+Flyback.Plugins.Video.VideoFormat.FramesPerSecond.get -> double
+Flyback.Plugins.Video.VideoFormat.FramesPerSecond.init -> void
+Flyback.Plugins.Video.VideoFormat.Height.get -> int
+Flyback.Plugins.Video.VideoFormat.Height.init -> void
+Flyback.Plugins.Video.VideoFormat.VideoFormat() -> void
+Flyback.Plugins.Video.VideoFormat.VideoFormat(int Width, int Height, double FramesPerSecond) -> void
+Flyback.Plugins.Video.VideoFormat.Width.get -> int
+Flyback.Plugins.Video.VideoFormat.Width.init -> void
+Flyback.Plugins.Video.VideoFrame
+Flyback.Plugins.Video.VideoFrame.Bgra.get -> System.ReadOnlySpan<byte>
+Flyback.Plugins.Video.VideoFrame.Stride.get -> int
+Flyback.Plugins.Video.VideoFrame.Time.get -> System.TimeSpan
+Flyback.Plugins.Video.VideoFrame.VideoFrame() -> void
 abstract Flyback.Plugins.Settings.SettingField.<Clone>$() -> Flyback.Plugins.Settings.SettingField!
 abstract Flyback.Plugins.Settings.SettingField.Sane(string? stored) -> string!
 override Flyback.Plugins.Audio.AudioFormat.GetHashCode() -> int
@@ -181,6 +207,7 @@ override Flyback.Plugins.Settings.SettingField.ToString() -> string!
 override Flyback.Plugins.Settings.SettingOption.GetHashCode() -> int
 override Flyback.Plugins.Settings.SettingValues.Equals(object? obj) -> bool
 override Flyback.Plugins.Settings.SettingValues.GetHashCode() -> int
+override Flyback.Plugins.Video.VideoFormat.GetHashCode() -> int
 override sealed Flyback.Plugins.Settings.SettingField.Pick.Equals(Flyback.Plugins.Settings.SettingField? other) -> bool
 override sealed Flyback.Plugins.Settings.SettingField.Switch.Equals(Flyback.Plugins.Settings.SettingField? other) -> bool
 override sealed Flyback.Plugins.Settings.SettingField.Text.Equals(Flyback.Plugins.Settings.SettingField? other) -> bool
@@ -192,6 +219,7 @@ static Flyback.Plugins.Midi.MidiMessages.Of(byte status, byte first, byte second
 static Flyback.Plugins.Midi.MidiPortInfo.operator !=(Flyback.Plugins.Midi.MidiPortInfo left, Flyback.Plugins.Midi.MidiPortInfo right) -> bool
 static Flyback.Plugins.Midi.MidiPortInfo.operator ==(Flyback.Plugins.Midi.MidiPortInfo left, Flyback.Plugins.Midi.MidiPortInfo right) -> bool
 static Flyback.Plugins.Midi.MidiPorts.Named(System.Collections.Generic.IEnumerable<string!>! names) -> System.Collections.Generic.IReadOnlyList<Flyback.Plugins.Midi.MidiPortInfo>!
+static Flyback.Plugins.ModuleText.Modules(System.Reflection.Assembly! assembly, string! resource) -> System.Collections.Generic.IReadOnlyList<Flyback.Core.Graph.NodeDef!>!
 static Flyback.Plugins.PluginInfo.operator !=(Flyback.Plugins.PluginInfo? left, Flyback.Plugins.PluginInfo? right) -> bool
 static Flyback.Plugins.PluginInfo.operator ==(Flyback.Plugins.PluginInfo? left, Flyback.Plugins.PluginInfo? right) -> bool
 static Flyback.Plugins.PresetText.Preset(System.Reflection.Assembly! assembly, string! name, string! resource, Flyback.Core.Graph.PresetKind kind = Flyback.Core.Graph.PresetKind.Idea) -> Flyback.Core.Graph.PatchPreset!
@@ -206,6 +234,8 @@ static Flyback.Plugins.Settings.SettingField.operator !=(Flyback.Plugins.Setting
 static Flyback.Plugins.Settings.SettingField.operator ==(Flyback.Plugins.Settings.SettingField? left, Flyback.Plugins.Settings.SettingField? right) -> bool
 static Flyback.Plugins.Settings.SettingOption.operator !=(Flyback.Plugins.Settings.SettingOption left, Flyback.Plugins.Settings.SettingOption right) -> bool
 static Flyback.Plugins.Settings.SettingOption.operator ==(Flyback.Plugins.Settings.SettingOption left, Flyback.Plugins.Settings.SettingOption right) -> bool
+static Flyback.Plugins.Video.VideoFormat.operator !=(Flyback.Plugins.Video.VideoFormat left, Flyback.Plugins.Video.VideoFormat right) -> bool
+static Flyback.Plugins.Video.VideoFormat.operator ==(Flyback.Plugins.Video.VideoFormat left, Flyback.Plugins.Video.VideoFormat right) -> bool
 virtual Flyback.Plugins.Audio.AudioCallback.Invoke(System.Span<float> interleavedStereo) -> void
 virtual Flyback.Plugins.Audio.AudioCaptureCallback.Invoke(System.ReadOnlySpan<float> interleaved) -> void
 virtual Flyback.Plugins.Midi.MidiCallback.Invoke(Flyback.Plugins.Midi.MidiMessage message) -> void
@@ -220,3 +250,5 @@ virtual Flyback.Plugins.Settings.SettingField.PrintMembers(System.Text.StringBui
 ~override Flyback.Plugins.Midi.MidiPortInfo.ToString() -> string
 ~override Flyback.Plugins.Settings.SettingOption.Equals(object obj) -> bool
 ~override Flyback.Plugins.Settings.SettingOption.ToString() -> string
+~override Flyback.Plugins.Video.VideoFormat.Equals(object obj) -> bool
+~override Flyback.Plugins.Video.VideoFormat.ToString() -> string
