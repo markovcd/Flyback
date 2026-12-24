@@ -144,6 +144,9 @@ public sealed class NodeInstance
         Name = string.IsNullOrEmpty(trimmed) || trimmed == def.Name ? null : trimmed;
     }
 
+    /// <summary>The number input <paramref name="port"/> rests on, its default where the module was saved before it had one.</summary>
+    internal float Number(int port, PortSpec spec) => port < InputValues.Length ? InputValues[port] : spec.Default;
+
     /// <summary>
     /// A deep copy of this module, optionally with a fresh identity and shifted
     /// on the canvas.

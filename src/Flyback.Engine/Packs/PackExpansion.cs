@@ -6,137 +6,93 @@ namespace Flyback.Engine.Packs;
 /// A patch with each placed pack module swapped for a copy of the modules it is made of,
 /// wired where its sockets were, so the compiler only ever sees built-in and plugin modules.
 /// </summary>
-internal static class PackExpansion
+/// <remarks>
+/// What an input holds, and what a module switched off hands on, are the compiler's to say:
+/// this only moves them to where they are read.
+/// </remarks>
+internal sealed class PackExpansion
 {
-    /// <summary><paramref name="patch"/> itself where it holds no pack module, else an expanded copy; the original is never changed.</summary>
+    private readonly ModuleCatalog catalog;
+
+    // The patch as it is heard, its buses wires.
+    private readonly Patch joined;
+
+    // The copy, whose modules and wires are swapped one placed module at a time.
+    private readonly Patch patch;
+
+    private readonly HashSet<(Guid Node, int Port)> delayed = [];
+    private readonly HashSet<(Guid Node, int Port)> narrowed = [];
+    private readonly Dictionary<Guid, (Guid Node, int Port)[]> outlets = [];
+
+    private PackExpansion(Patch drawn, ModuleCatalog catalog)
+    {
+        this.catalog = catalog;
+        joined = Buses.Joined(drawn);
+        patch = drawn.With([.. drawn.Nodes], [.. drawn.Connections]);
+        delayed.UnionWith(Cycles.Backwards(joined).Select(wire => (wire.TargetNode, wire.TargetPort)));
+    }
+
+    /// <summary><paramref name="patch"/> itself where it holds no pack module switched on, else an expanded copy; the original is never changed.</summary>
     public static Expansion Expand(Patch patch, ModuleCatalog catalog)
     {
         var placed = patch.Nodes
+            .Where(node => !node.Off)
             .Select(node => (Node: node, Def: catalog.Get(node.TypeId)))
             .Where(p => p.Def is not null && PackModules.Offers(p.Def))
             .ToList();
 
-        var delayed = new HashSet<(Guid Node, int Port)>();
-        var narrowed = new HashSet<(Guid Node, int Port)>();
-        var outlets = new Dictionary<Guid, (Guid Node, int Port)[]>();
+        if (placed.Count == 0) return new Expansion(patch, patch, new HashSet<(Guid, int)>(), new HashSet<(Guid, int)>(), new Dictionary<Guid, (Guid, int)[]>());
 
-        if (placed.Count == 0) return new Expansion(patch, patch, delayed, narrowed, outlets);
+        var expansion = new PackExpansion(patch, catalog);
 
-        delayed.UnionWith(Cycles.BackwardsThroughBuses(patch).Select(wire => (wire.TargetNode, wire.TargetPort)));
+        foreach (var (node, def) in placed) expansion.Swap(node, def!, PackModules.StencilOf(def!, node)!);
 
-        var nodes = patch.Nodes.ToList();
-        var wires = patch.Connections.ToList();
-
-        foreach (var (node, def) in placed) Swap(node, def!, PackModules.StencilOf(def!, node)!, nodes, wires, delayed, narrowed, catalog, outlets);
-
-        return new Expansion(patch.With(nodes, wires), patch, delayed, narrowed, outlets);
+        return new Expansion(expansion.patch, patch, expansion.delayed, expansion.narrowed, expansion.outlets);
     }
 
-    private static void Swap(
-        NodeInstance node,
-        NodeDef def,
-        PackStencil stencil,
-        List<NodeInstance> nodes,
-        List<Connection> wires,
-        HashSet<(Guid Node, int Port)> delayed,
-        HashSet<(Guid Node, int Port)> narrowed,
-        ModuleCatalog catalog,
-        Dictionary<Guid, (Guid Node, int Port)[]> outlets)
+    private void Swap(NodeInstance node, NodeDef def, PackStencil stencil)
     {
-        // A file may wire a socket twice, or name one this version of the pack does not have.
-        var feeding = wires.Where(w => w.TargetNode == node.Id && w.TargetPort >= 0 && w.TargetPort < def.Inputs.Count)
-            .DistinctBy(w => w.TargetPort)
-            .ToDictionary(w => w.TargetPort, w => new InsideSource(
-                w.SourceNode,
-                w.SourcePort,
-                Late: delayed.Contains((w.TargetNode, w.TargetPort)),
-                Narrow: narrowed.Contains((w.TargetNode, w.TargetPort)) || (!node.Off && def.Inputs[w.TargetPort].Kind == PortKind.Scalar)));
-        var outputs = new InsideSource?[def.Outputs.Count];
+        var feeding = def.Inputs.Select((spec, port) => Feeding(node, port, spec)).ToArray();
 
-        nodes.Remove(node);
-        wires.RemoveAll(w => w.TargetNode == node.Id);
+        patch.Nodes.Remove(node);
+        patch.Connections.RemoveAll(w => w.TargetNode == node.Id);
         delayed.RemoveWhere(socket => socket.Node == node.Id);
         narrowed.RemoveWhere(socket => socket.Node == node.Id);
 
-        if (node.Off)
-        {
-            for (var output = 0; output < outputs.Length; output++)
-                outputs[output] = feeding.TryGetValue(def.Through(output), out var through) ? through : Silent(output);
-        }
-        else
-        {
-            Copy(node, def, stencil, feeding, outputs, nodes, wires, delayed, narrowed, catalog);
-        }
+        var inside = Copy(node, def, stencil, feeding);
+        var outputs = Enumerable.Range(0, inside.Length).Select(output => Outside(node, inside, output)).ToArray();
 
-        for (var output = 0; output < outputs.Length; output++) outputs[output] = Outside(output);
+        outlets.TryAdd(node.Id, [.. outputs.Select(output => (output.Node, output.Port))]);
 
-        if (!node.Off) outlets.TryAdd(node.Id, [.. outputs.Select(output => (output!.Value.Node, output.Value.Port))]);
+        // In the place each had, since the first of two wires into one socket is the one that is read.
+        patch.Connections.RemoveAll(w => w.SourceNode == node.Id && (w.SourcePort < 0 || w.SourcePort >= outputs.Length));
 
-        var leaving = wires.Where(w => w.SourceNode == node.Id).ToList();
-
-        foreach (var wire in leaving)
-        {
-            wires.Remove(wire);
-
-            if (wire.SourcePort >= 0 && wire.SourcePort < outputs.Length && outputs[wire.SourcePort] is { } from) Join(from, wire.TargetNode, wire.TargetPort, wires, delayed, narrowed);
-        }
-
-        // An output that hands on an input the module feeds itself is what that output gives, and
-        // nought where it only goes round.
-        InsideSource Outside(int output)
-        {
-            var from = outputs[output]!.Value;
-
-            for (var step = 0; from.Node == node.Id; step++)
-            {
-                if (step > outputs.Length || from.Port < 0 || from.Port >= outputs.Length) return Silent(output);
-
-                var next = outputs[from.Port]!.Value;
-                from = next with { Late = from.Late || next.Late, Narrow = from.Narrow || next.Narrow };
-            }
-
-            return from;
-        }
-
-        // A module switched off with nothing to hand on gives nought.
-        InsideSource Silent(int output)
-        {
-            var held = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, Inside(node.Id, new Guid(output, 0, 0, new byte[8])));
-            held.InputValues[0] = 0f;
-            nodes.Add(held);
-            return new InsideSource(held.Id, 0);
-        }
+        for (var i = 0; i < patch.Connections.Count; i++)
+            if (patch.Connections[i] is var wire && wire.SourceNode == node.Id)
+                patch.Connections[i] = Joined(outputs[wire.SourcePort], wire.TargetNode, wire.TargetPort);
     }
 
-    private static void Join(
-        InsideSource source,
-        Guid target,
-        int port,
-        List<Connection> wires,
-        HashSet<(Guid Node, int Port)> delayed,
-        HashSet<(Guid Node, int Port)> narrowed)
+    /// <summary>What feeds an input of a placed module over a wire, or null where nothing does.</summary>
+    private InsideSource? Feeding(NodeInstance node, int port, PortSpec spec)
     {
-        wires.Add(new Connection(source.Node, source.Port, target, port));
+        if (patch.IncomingTo(node.Id, port) is not { } wire) return null;
+        if (LiveWire.Of(joined, catalog, joined.IncomingTo(node.Id, port)) is null) return null;
 
-        if (source.Late) delayed.Add((target, port));
-        if (source.Narrow) narrowed.Add((target, port));
+        return new InsideSource(
+            wire.SourceNode,
+            wire.SourcePort,
+            Late: delayed.Contains((node.Id, port)),
+            Narrow: narrowed.Contains((node.Id, port)) || spec.Kind == PortKind.Scalar);
     }
 
-    private static void Copy(
-        NodeInstance node,
-        NodeDef def,
-        PackStencil stencil,
-        Dictionary<int, InsideSource> feeding,
-        InsideSource?[] outputs,
-        List<NodeInstance> nodes,
-        List<Connection> wires,
-        HashSet<(Guid Node, int Port)> delayed,
-        HashSet<(Guid Node, int Port)> narrowed,
-        ModuleCatalog catalog)
+    /// <summary>Copies the body in, each input's readers wired to what feeds it or resting as it does, and answers with what each output comes from.</summary>
+    private InsideSource[] Copy(NodeInstance node, NodeDef def, PackStencil stencil, InsideSource?[] feeding)
     {
         var sockets = stencil.Sockets.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
         var results = stencil.Results.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
-        var copies = new Dictionary<Guid, Guid>();
+        var copies = new Dictionary<Guid, NodeInstance>();
+        var held = new Dictionary<int, InsideSource>();
+        var outputs = new InsideSource?[def.Outputs.Count];
 
         foreach (var inner in stencil.Inner.Nodes)
         {
@@ -145,80 +101,76 @@ internal static class PackExpansion
             var copy = inner.Clone(Inside(node.Id, inner.Id));
             copy.X = node.X;
             copy.Y = node.Y;
-            nodes.Add(copy);
-            copies[inner.Id] = copy.Id;
+            patch.Nodes.Add(copy);
+            copies[inner.Id] = copy;
         }
 
         foreach (var wire in stencil.Inner.Connections)
         {
+            var inner = copies.GetValueOrDefault(wire.SourceNode);
+            var input = inner is null ? sockets[wire.SourceNode] : -1;
+
             if (results.TryGetValue(wire.TargetNode, out var output))
             {
-                outputs[output] = sockets.TryGetValue(wire.SourceNode, out var straight)
-                    ? Fed(straight)
-                    : new InsideSource(copies[wire.SourceNode], wire.SourcePort);
+                outputs[output] = inner is null ? Fed(input) : new InsideSource(inner.Id, wire.SourcePort);
                 continue;
             }
 
-            var target = copies[wire.TargetNode];
+            var reader = copies[wire.TargetNode];
 
-            if (!sockets.TryGetValue(wire.SourceNode, out var input))
-            {
-                wires.Add(new Connection(copies[wire.SourceNode], wire.SourcePort, target, wire.TargetPort));
-            }
-            else if (feeding.TryGetValue(input, out var source))
-            {
-                Join(source, target, wire.TargetPort, wires, delayed, narrowed);
-            }
-            else
-            {
-                var reads = nodes.Single(n => n.Id == target);
-
-                // A socket that rests on a signal reads a number only from a wire.
-                if (catalog.Require(reads.TypeId).Inputs[wire.TargetPort].NormalledTo is not null)
-                {
-                    Join(Held(input), target, wire.TargetPort, wires, delayed, narrowed);
-                }
-                else Rest(reads, wire.TargetPort, input);
-            }
+            if (inner is not null) patch.Connections.Add(new Connection(inner.Id, wire.SourcePort, reader.Id, wire.TargetPort));
+            else if (feeding[input] is null && catalog.Require(reader.TypeId).Inputs[wire.TargetPort].NormalledTo is null) Rests(input).On(reader, wire.TargetPort);
+            else patch.Connections.Add(Joined(Fed(input), reader.Id, wire.TargetPort));
         }
 
         // A result nothing wires is the number its body ended with.
-        for (var output = 0; output < outputs.Length; output++)
-        {
-            if (outputs[output] is not null) continue;
+        return [.. outputs.Select((output, i) =>
+            output ?? Value(node, stencil.Results[i], new Resting(stencil.Inner.Find(stencil.Results[i])!.InputValues[0], null)))];
 
-            var result = stencil.Inner.Nodes.Single(n => n.Id == stencil.Results[output]);
-            var held = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, Inside(node.Id, result.Id));
-            held.InputValues[0] = result.InputValues[0];
-            nodes.Add(held);
-            outputs[output] = new InsideSource(held.Id, 0);
+        Resting Rests(int input) => Resting.Of(node, input, def.Inputs[input]);
+
+        // What feeds an input, or a module giving what it rests on, for a reader that takes that only over a wire.
+        InsideSource Fed(int input) => feeding[input]
+            ?? (held.TryGetValue(input, out var source) ? source : held[input] = Value(node, stencil.Sockets[input], Rests(input)));
+    }
+
+    /// <summary>
+    /// Where an output really comes from: one that hands on an input the module feeds itself is
+    /// what that output gives, and nought where it only goes round.
+    /// </summary>
+    private InsideSource Outside(NodeInstance node, InsideSource[] outputs, int output)
+    {
+        var from = outputs[output];
+
+        for (var step = 0; from.Node == node.Id; step++)
+        {
+            if (step > outputs.Length || from.Port < 0 || from.Port >= outputs.Length)
+                return Value(node, new Guid(output, 0, 0, new byte[8]), new Resting(0f, null));
+
+            var next = outputs[from.Port];
+            from = next with { Late = from.Late || next.Late, Narrow = from.Narrow || next.Narrow };
         }
 
-        // An output wired straight from an input is what feeds that input, or the number it holds.
-        InsideSource Fed(int input) => feeding.TryGetValue(input, out var source) ? source : Held(input);
+        return from;
+    }
 
-        // A module inside giving the number an unwired input rests on.
-        InsideSource Held(int input)
-        {
-            var id = Inside(node.Id, stencil.Sockets[input]);
+    /// <summary>A module inside <paramref name="node"/>, told from the others there by <paramref name="inner"/>, that gives what <paramref name="resting"/> says.</summary>
+    private InsideSource Value(NodeInstance node, Guid inner, Resting resting)
+    {
+        var value = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, Inside(node.Id, inner));
 
-            if (nodes.All(n => n.Id != id))
-            {
-                var held = NodeInstance.Create(catalog.Require(SourceModules.ValueTypeId), node.X, node.Y, id);
-                Rest(held, 0, input);
-                nodes.Add(held);
-            }
+        resting.On(value, 0);
+        patch.Nodes.Add(value);
+        return new InsideSource(value.Id, 0);
+    }
 
-            return new InsideSource(id, 0);
-        }
+    /// <summary>The wire from <paramref name="source"/> into a socket, which is then as late and as narrow as what it carries.</summary>
+    private Connection Joined(InsideSource source, Guid target, int port)
+    {
+        if (source.Late) delayed.Add((target, port));
+        if (source.Narrow) narrowed.Add((target, port));
 
-        // Rests a socket inside where an unwired input does: on its number, or the panel knob it follows.
-        void Rest(NodeInstance inside, int port, int input)
-        {
-            inside.InputValues[port] = input < node.InputValues.Length ? node.InputValues[input] : def.Inputs[input].Default;
-
-            if (ControlMap.Of(node, input) is { } link) ControlMap.Link(inside, port, link);
-        }
+        return new Connection(source.Node, source.Port, target, port);
     }
 
     /// <summary>The identity of one module inside a placed one, the same at every compile so what it remembers carries over.</summary>

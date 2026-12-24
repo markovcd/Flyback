@@ -62,3 +62,9 @@ at most 64 for a module, 256 for a pack, and 10,000 modules made in all.
 
 **Ranges are read from the patch as drawn.** An Auto remap beside a pack's module fits the
 range on its card, not the range of whatever inside takes the wire.
+
+**Expanding decides nothing about a socket.** Which wire feeds one past the modules switched
+off is `LiveWire`'s to say, and what one rests on is `Resting`'s; the compiler and
+`PackExpansion` both ask them. So a placed module switched off stays in the patch for the
+compiler to pass by, and an input nothing arrives at rests on its own number, however many
+wires are drawn into it.

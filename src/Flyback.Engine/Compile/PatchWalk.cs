@@ -449,59 +449,7 @@ internal sealed class PatchWalk
             // NodeDef.AsksForItsInputs.
             if (def.AsksForItsInputs) continue;
 
-            var incoming = Live(patch.IncomingTo(node.Id, port), out var delayed);
-            Slot slotValue;
-
-            if (incoming is not null && delayed)
-            {
-                // The wire that closes a loop, which is read rather than
-                // followed: what it carries is the evaluation before, and
-                // following it would be this walk arriving at itself.
-                slotValue = Delayed(incoming);
-            }
-            else if (incoming is not null && patch.Find(incoming.SourceNode) is { } source)
-            {
-                slotValue = Arriving(source, incoming.SourcePort);
-            }
-            else if (spec.NormalledFrom >= 0 && spec.NormalledFrom < port)
-            {
-                // A normalled jack carries an earlier input through when
-                // nothing is patched in. Only earlier ports can be named,
-                // because inputs resolve in order.
-                slotValue = inputs[spec.NormalledFrom];
-            }
-            else if (spec.NormalledTo is { } bus && Hidden(bus) is { } normal)
-            {
-                // The other kind of normalled jack: not an earlier socket of
-                // this module, but a module that is not in the patch at all.
-                // An oscillator left alone is reading the clock, which is
-                // what an oscillator in a rack does with nothing plugged in.
-                slotValue = normal;
-            }
-            else
-            {
-                // A domain port left on its knob is a constant, so the module
-                // read across it does not move: an oscillator holds one value,
-                // a sequencer holds one step. Both compile to something valid,
-                // which is the trouble — the patch is silent, or a flat field,
-                // with nothing to say why.
-                //
-                // Every domain in the catalog is normalled to Time, so
-                // reaching here means a domain normalled to nothing or to a
-                // module this catalog does not hold.
-                if (spec.Domain)
-                {
-                    issues.Add(new CompileIssue(
-                        node.Id,
-                        $"Nothing is wired into {node.Title(def)}'s '{spec.Name}', so it never moves. "
-                        + "Patch Time in to hear it, or Coordinates to draw with it.",
-                        IssueSeverity.Warning));
-                }
-
-                slotValue = Knob(node, port, spec);
-            }
-
-            inputs[port] = Fitted(slotValue, node, port, spec);
+            inputs[port] = ResolveInput(node, def, port, inputs);
         }
 
         // Whatever this module carries that is not a knob, each kind reading
@@ -649,36 +597,59 @@ internal sealed class PatchWalk
     }
 
     // The value on one of a node's inputs: whatever is wired in, whatever it
-    // is normalled to, or the knob it rests on. Narrower than the loop inside
-    // Lower, because its callers are a cycle breaker and a swept input,
-    // which are none of the cases that loop handles.
-    //
-    // A normal is honored here, since a socket that read its module in one
-    // place and its knob in the other would be a difference nothing states.
-    private Slot ResolveInput(NodeInstance node, NodeDef def, int port)
+    // is normalled to, or the knob it rests on. The earlier inputs are handed
+    // over where they are lowered already.
+    private Slot ResolveInput(NodeInstance node, NodeDef def, int port, Slot[]? earlier = null)
     {
         var spec = def.Inputs[port];
-        var incoming = Live(patch.IncomingTo(node.Id, port), out var delayed);
-        Slot slotValue;
+        var value = Wired(node, port) ?? Unwired(node, def, port, earlier);
 
-        if (incoming is not null && delayed)
-            slotValue = Delayed(incoming);
-        else if (incoming is not null && patch.Find(incoming.SourceNode) is { } source)
-            slotValue = Arriving(source, incoming.SourcePort);
-        else if (spec.NormalledTo is { } bus && Hidden(bus) is { } normal)
-            slotValue = normal;
-        else
-            slotValue = Knob(node, port, spec);
-
-        return Fitted(slotValue, node, port, spec);
+        // An Any port takes whatever arrives; typed ports coerce.
+        return spec.Kind == PortKind.Any ? value : emitter.Coerce(value, spec.Width);
     }
 
-    // An Any port takes whatever arrives; typed ports coerce.
-    private Slot Fitted(Slot value, NodeInstance node, int port, PortSpec spec)
+    // What arrives over the wire into a socket, or null where nothing does.
+    private Slot? Wired(NodeInstance node, int port)
     {
-        if (narrowed.Contains((node.Id, port))) value = emitter.Coerce(value, 1);
+        if (Live(patch.IncomingTo(node.Id, port), out var delayed, out var narrow) is not { } wire) return null;
 
-        return spec.Kind == PortKind.Any ? value : emitter.Coerce(value, spec.Width);
+        // The wire that closes a loop is read rather than followed: what it
+        // carries is the evaluation before, and following it would be this walk
+        // arriving at itself.
+        var value = delayed ? Delayed(wire) : Arriving(patch.Find(wire.SourceNode)!, wire.SourcePort);
+
+        return narrow ? emitter.Coerce(value, 1) : value;
+    }
+
+    // What a socket nothing is patched into reads.
+    private Slot Unwired(NodeInstance node, NodeDef def, int port, Slot[]? earlier)
+    {
+        var spec = def.Inputs[port];
+
+        // A normalled jack carries an earlier input through. Only an earlier one
+        // can be named, so this ends.
+        if (spec.NormalledFrom >= 0 && spec.NormalledFrom < port) return earlier?[spec.NormalledFrom] ?? ResolveInput(node, def, spec.NormalledFrom);
+
+        // The other kind carries a module that is not in the patch at all: an
+        // oscillator left alone is reading the clock, which is what one in a rack
+        // does with nothing plugged in.
+        if (spec.NormalledTo is { } bus && Hidden(bus) is { } normal) return normal;
+
+        // A domain port left on its knob is a constant, so the module read across
+        // it does not move: a valid program that is silent, or a flat field, with
+        // nothing to say why. Every domain in the catalog is normalled to Time, so
+        // reaching here means one normalled to nothing or to a module this catalog
+        // does not hold.
+        if (spec.Domain)
+        {
+            issues.Add(new CompileIssue(
+                node.Id,
+                $"Nothing is wired into {node.Title(def)}'s '{spec.Name}', so it never moves. "
+                + "Patch Time in to hear it, or Coordinates to draw with it.",
+                IssueSeverity.Warning));
+        }
+
+        return Knob(node, port, spec);
     }
 
     // Every Auto remap's ranges, one inside a pack's module resolved among the modules it sits with.
@@ -702,8 +673,9 @@ internal sealed class PatchWalk
 
     private Slot Turned(NodeInstance node, int port, PortSpec spec)
     {
-        if (ControlMap.Of(node, port) is not { } link)
-            return emitter.Constant(PatchCompiler.DefaultFor(node, port, spec));
+        var resting = Resting.Of(node, port, spec);
+
+        if (resting.Link is not { } link) return emitter.Constant(resting.Number);
 
         if (patch.Control(link.Control) is not { } control)
         {
@@ -715,15 +687,15 @@ internal sealed class PatchWalk
                 + "It rests where it is until it is linked to another.",
                 IssueSeverity.Warning));
 
-            return emitter.Constant(PatchCompiler.DefaultFor(node, port, spec));
+            return emitter.Constant(resting.Number);
         }
 
         // A stepped socket must not be handed 2.4 notes because a knob was.
         if (!played)
         {
-            var resting = link.At(control.Value);
+            var turnedTo = link.At(control.Value);
 
-            return emitter.Constant(spec.Stepped ? MathF.Floor(resting + 0.5f) : resting);
+            return emitter.Constant(spec.Stepped ? MathF.Floor(turnedTo + 0.5f) : turnedTo);
         }
 
         var turned = emitter.Live(control.Key);
@@ -789,41 +761,22 @@ internal sealed class PatchWalk
         return emitter.PlaneRead(slot);
     }
 
-    // The wire that is actually feeding a socket. One arriving from a module
-    // that is off carries instead whatever is patched into that module — see
-    // NodeDef.Through — however many off modules it passes through, and
-    // nothing at all where the chain ends at a socket with no wire on it. A
-    // socket handed nothing does what an unpatched socket does, so turning a
-    // module off is pulling its wires out rather than sending silence down
-    // them.
-    private Connection? Live(Connection? wire, out bool delayed)
+    // The wire that is actually feeding a socket. One running backwards anywhere
+    // on the way makes the whole of it carry the evaluation before: a module
+    // switched off inside a loop is still inside it, and the cut is where it was.
+    // One narrowed on the way is a number for the rest of it.
+    private Connection? Live(Connection? wire, out bool delayed, out bool narrow)
     {
-        HashSet<Guid>? through = null;
+        var (late, number) = (false, false);
 
-        delayed = false;
-
-        while (wire is not null)
+        var live = LiveWire.Of(patch, catalog, wire, passed =>
         {
-            // A wire anywhere along the chain that runs backwards makes the
-            // whole of it carry the evaluation before: a module switched off
-            // inside a loop is still inside it, and the cut is where it was.
-            delayed |= backwards.Contains(wire);
+            late |= backwards.Contains(passed);
+            number |= narrowed.Contains((passed.TargetNode, passed.TargetPort));
+        });
 
-            if (patch.Find(wire.SourceNode) is not { Off: true } off) return wire;
-            if (catalog.Get(off.TypeId) is not { } def) return null;
-
-            // A ring of modules that are all off has nothing at the end to
-            // arrive at, and the walk has to stop somewhere.
-            if (!(through ??= []).Add(off.Id)) return null;
-
-            var port = def.Through(wire.SourcePort);
-
-            wire = port < 0 ? null : patch.IncomingTo(off.Id, port);
-        }
-
-        // Nothing arrives, so there is nothing for the cut to have delayed.
-        delayed = false;
-        return null;
+        (delayed, narrow) = (late, number);
+        return live;
     }
 
     // Which of a node's results a wire carries, and silence for a socket that

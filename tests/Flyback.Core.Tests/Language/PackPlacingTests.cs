@@ -208,6 +208,40 @@ public class PackPlacingTests
         SameSound(patch, catalog, Built("saw(freq: 2) |> out.left", NodeCatalog.BuiltIn));
     }
 
+    /// <summary>As a wire from any module switched off with nothing to hand on, which is no wire at all.</summary>
+    [Fact]
+    public void A_module_switched_off_with_nothing_wired_into_it_leaves_its_readers_on_their_own_numbers()
+    {
+        var catalog = Catalog();
+
+        SameSound(Built(Reading("ada.echoes.wobble()"), catalog), catalog, Built(Reading("sine()"), NodeCatalog.BuiltIn));
+
+        static string Reading(string off) => $"""
+            let silent = {off}
+            let heard = sine(freq: 3)
+            silent |> heard.freq
+            heard |> out.left
+            off silent
+            """;
+    }
+
+    /// <summary>Whatever reads the input inside: a knob, a socket that runs on Time, or the module's own output.</summary>
+    [Theory]
+    [InlineData("module still(at = 0.25) = 0.5 * at")]
+    [InlineData("module still(at = 0.25) = sine(in: at, freq: 1)")]
+    [InlineData("module still(at = 0.25) = at")]
+    public void An_input_nothing_arrives_at_rests_on_its_own_number(string module)
+    {
+        var catalog = Catalog($"pack ada.still 1.0.0\n{module}");
+        var unwired = Heard("ada.still.still() |> out.left");
+
+        Heard("let lfo = sine()\nlfo |> ada.still.still() |> out.left\noff lfo").ShouldBe(unwired);
+        Heard("receive(bus: \"nobody\") |> ada.still.still() |> out.left").ShouldBe(unwired);
+
+        IEnumerable<(OpCode, int, int, int, int, float)> Heard(string source) =>
+            Fingerprint(Built(source, catalog).CompileForAudio(catalog).Program);
+    }
+
     [Fact]
     public void A_pack_module_draws_in_the_picture_too()
     {
@@ -321,6 +355,26 @@ public class PackPlacingTests
         program.Evaluate(0d, 0d, 0d, registers, default);
 
         (registers[program.OutputBase] == registers[program.OutputBase + 2]).ShouldBe(narrowed);
+    }
+
+    [Fact]
+    public void A_color_narrowed_by_a_socket_with_a_range_stays_a_number_past_a_module_switched_off()
+    {
+        var catalog = Catalog("pack ada.tints 1.0.0\n\nmodule same(in = 0 in 0..1) = in");
+        var b = new PatchBuilder(catalog);
+        var color = b.Add("color.rgb", (0, 0.9f), (1, 0.3f), (2, 0.1f));
+        var tint = b.Add("ada.tints.same");
+        var off = b.Add("math.mul");
+        off.Off = true;
+
+        b.Wire(color, 0, tint, 0).Wire(tint, 0, off, 0).Wire(off, 0, b.Add(OutputModule.TypeId), OutputModule.ColorPort);
+
+        var program = b.Patch.CompileForVideo(catalog).Program;
+        var registers = program.AllocateRegisters();
+
+        program.Evaluate(0d, 0d, 0d, registers, default);
+
+        registers[program.OutputBase].ShouldBe(registers[program.OutputBase + 2]);
     }
 
     /// <summary>The range the canvas shows on the module's socket, not one read somewhere inside it.</summary>

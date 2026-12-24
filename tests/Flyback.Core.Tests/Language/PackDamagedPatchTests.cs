@@ -86,6 +86,17 @@ public class PackDamagedPatchTests
         Heard(b.Patch).ShouldBe(before);
     }
 
+    [Fact]
+    public void Of_two_wires_into_a_socket_it_feeds_the_first_is_heard()
+    {
+        var (b, _, sink) = Patched();
+        var before = Heard(b.Patch);
+
+        b.Patch.Connections.Add(new Connection(b.Add("value", (0, 0.7f)).Id, 0, sink.Id, OutputModule.LeftPort));
+
+        Heard(b.Patch).ShouldBe(before);
+    }
+
     /// <summary>'same' hands on 'in', so wired back to it there is nothing going round.</summary>
     [Fact]
     public void An_output_that_only_feeds_itself_gives_nought()

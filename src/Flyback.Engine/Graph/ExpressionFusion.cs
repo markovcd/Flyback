@@ -317,12 +317,14 @@ internal static class ExpressionFusion
         /// What an input is read as when nothing folds into it: what is wired in,
         /// the panel knob it follows, or the number on its knob.
         /// </summary>
-        private Term Leaf(NodeInstance node, int port) =>
-            patch.IncomingTo(node.Id, port) is { } wire
-                ? new Signal(wire.SourceNode, wire.SourcePort)
-                : ControlMap.Of(node, port) is { } link
-                    ? new Knob(node.InputValues[port], link, node.Id, port)
-                    : new Literal(node.InputValues[port]);
+        private Term Leaf(NodeInstance node, int port)
+        {
+            if (patch.IncomingTo(node.Id, port) is { } wire) return new Signal(wire.SourceNode, wire.SourcePort);
+
+            var resting = Resting.Of(node, port, modules.Require(node.TypeId).Inputs[port]);
+
+            return resting.Link is null ? new Literal(resting.Number) : new Knob(resting, node.Id, port);
+        }
 
         /// <summary>A node's value built from what each of its inputs is read as.</summary>
         private Term Build(NodeInstance node, Func<int, Term> input)
@@ -393,8 +395,7 @@ internal static class ExpressionFusion
                         break;
 
                     case Knob knob:
-                        fused.InputValues[socket] = knob.Value;
-                        if (knob.Link is { } link) ControlMap.Link(fused, socket, link);
+                        knob.Held.On(fused, socket);
                         break;
                 }
             }
@@ -442,11 +443,11 @@ internal static class ExpressionFusion
     private static Call Make(string typeId, IReadOnlyList<Term> arguments) => arguments switch
     {
         [Literal left, Literal right] when Folding.Contains(typeId) =>
-            new Call(typeId, [new Knob(left.Value, null, Guid.NewGuid(), 0), new Knob(right.Value, null, Guid.NewGuid(), 1)]),
+            new Call(typeId, [new Knob(new Resting(left.Value, null), Guid.NewGuid(), 0), new Knob(new Resting(right.Value, null), Guid.NewGuid(), 1)]),
 
         // The reader takes a minus on a number for the number, and would then
         // add it to the number beside it.
-        [Literal only] when typeId == "math.neg" => new Call(typeId, [new Knob(only.Value, null, Guid.NewGuid(), 0)]),
+        [Literal only] when typeId == "math.neg" => new Call(typeId, [new Knob(new Resting(only.Value, null), Guid.NewGuid(), 0)]),
 
         _ => new Call(typeId, arguments),
     };
@@ -579,7 +580,7 @@ internal static class ExpressionFusion
     private sealed record Signal(Guid Node, int Port) : Term;
 
     /// <summary>A number that stays on a socket, and the panel knob it follows if any.</summary>
-    private sealed record Knob(float Value, ControlLink? Link, Guid Node, int Port) : Term;
+    private sealed record Knob(Resting Held, Guid Node, int Port) : Term;
 
     private sealed record Call(string TypeId, IReadOnlyList<Term> Arguments) : Term;
 

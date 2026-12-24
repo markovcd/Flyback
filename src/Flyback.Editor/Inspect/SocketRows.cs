@@ -184,7 +184,7 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
         if (ControlMap.Of(node, index) is { } link && editor.History.Patch.Control(link.Control) is { } knob)
             return LinkedRow(node, spec, name, index, link, knob);
 
-        var value = index < node.InputValues.Length ? node.InputValues[index] : spec.Default;
+        var value = node.Number(index, spec);
         var (reads, flag) = RemapReading(def, node, index);
 
         // Named after the socket, so a slider dragged across its range is one

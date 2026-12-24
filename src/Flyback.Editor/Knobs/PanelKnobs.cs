@@ -469,7 +469,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
             return null;
         }
 
-        var resting = pick.Port < node.InputValues.Length ? node.InputValues[pick.Port] : spec.Default;
+        var resting = node.Number(pick.Port, spec);
         var link = knob.Kind == ControlKind.Knob ? ControlLink.For(knob.Id, spec, resting) : ControlLink.Flipping(knob.Id, spec, resting);
 
         // A knob linked for the first time is turned to where the socket already is,

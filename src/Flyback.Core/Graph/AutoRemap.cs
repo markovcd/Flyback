@@ -187,9 +187,11 @@ internal static class AutoRemap
         {
             if (def.Inputs[i].Name != name) continue;
 
-            if (patch.IncomingTo(node.Id, i) is not null || ControlMap.Of(node, i) is not null) return float.NaN;
+            if (patch.IncomingTo(node.Id, i) is not null) return float.NaN;
 
-            return i < node.InputValues.Length ? node.InputValues[i] : def.Inputs[i].Default;
+            var resting = Resting.Of(node, i, def.Inputs[i]);
+
+            return resting.Link is null ? resting.Number : float.NaN;
         }
 
         return null;

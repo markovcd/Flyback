@@ -138,7 +138,7 @@ public static class PatchCompiler
         {
             if (def.Inputs[port].Display != PortDisplay.Duration) continue;
 
-            var decades = DefaultFor(node, port, def.Inputs[port]);
+            var decades = node.Number(port, def.Inputs[port]);
             if (!float.IsFinite(decades)) break;
 
             // Bounded by what there is ring to answer with and by nothing else, so
@@ -158,15 +158,8 @@ public static class PatchCompiler
     {
         if (def.TypeId != BridgeModule.TypeId) return 0f;
 
-        var wrap = DefaultFor(node, BridgeModule.WrapPort, def.Inputs[BridgeModule.WrapPort]);
+        var wrap = node.Number(BridgeModule.WrapPort, def.Inputs[BridgeModule.WrapPort]);
 
         return float.IsFinite(wrap) ? Math.Clamp(wrap, 0f, BridgeModule.MaxWrap) : 0f;
     }
-
-    /// <summary>
-    /// The knob value for an unconnected input, falling back to the definition's
-    /// default when a saved patch predates a change to the module's sockets.
-    /// </summary>
-    internal static float DefaultFor(NodeInstance node, int port, PortSpec spec) =>
-        port < node.InputValues.Length ? node.InputValues[port] : spec.Default;
 }
