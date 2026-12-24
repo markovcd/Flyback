@@ -5,6 +5,6 @@ canonical: true
 nav: plugins
 styles: [pages.css, presets.css, plugins.css]
 page: plugins
-scripts: [ratings.js, plugins.js]
+scripts: [shared.js, ratings.js, plugins.js]
 layout: shared-plugins
 ---

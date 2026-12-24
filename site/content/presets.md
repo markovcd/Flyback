@@ -9,6 +9,6 @@ share:
 nav: presets
 styles: [pages.css, presets.css]
 page: shelf
-scripts: [ratings.js, presets.js]
+scripts: [shared.js, ratings.js, presets.js]
 layout: presets
 ---

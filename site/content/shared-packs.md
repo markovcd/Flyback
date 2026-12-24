@@ -4,6 +4,6 @@ description: "Modules Flyback users wrote in the patch text and shared. Install 
 nav: plugins
 styles: [pages.css, presets.css, plugins.css]
 page: packs
-scripts: [ratings.js, reports.js, packs.js]
+scripts: [shared.js, ratings.js, reports.js, packs.js]
 layout: shared-packs
 ---

@@ -5,6 +5,6 @@ canonical: true
 nav: presets
 styles: [pages.css, presets.css]
 page: submit
-scripts: [presets.js]
+scripts: [shared.js, presets.js]
 layout: submit
 ---

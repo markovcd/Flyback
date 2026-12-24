@@ -19,8 +19,12 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
     /// <summary>The presets shared on the site, as its API answers them.</summary>
     private readonly List<JsonObject> shared = [];
 
-    /// <summary>What the presets page's script built, by element id.</summary>
-    private JsonObject built = [];
+    /// <summary>Whether the API lists them, where the site's own files are still served.</summary>
+    private bool listed = true;
+
+    private SitePage? opened;
+
+    private SitePage Built => opened.ShouldNotBeNull("no page was opened");
 
     [When("someone opens the preset site")]
     public void WhenTheSiteIsOpened()
@@ -76,12 +80,15 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
     public void GivenSharedLacking() =>
         shared.Add(Shared("Murmur", new JsonObject { ["plugins"] = new JsonArray(), ["modules"] = 1, ["said"] = "Needs the Flock plugin" }));
 
+    [Given("the site cannot list them")]
+    public void GivenNotListed() => listed = false;
+
     [When("someone opens the preset site's presets page")]
     public void WhenThePresetsPageIsOpened()
     {
         BuiltSite.Need(runtime);
         page = SiteFiles.Read("/presets.html");
-        built = PresetsPage.Open(runtime, "shelf", "", Answers());
+        opened = new SitePage(runtime, "presets.html", Answers());
     }
 
     [When("someone opens the shared preset's page")]
@@ -91,7 +98,7 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
         var answers = Answers();
         answers[$"api/v1/presets/{preset["id"]}"] = preset.DeepClone();
 
-        built = PresetsPage.Open(runtime, "preset", $"?id={preset["id"]}", answers);
+        opened = new SitePage(runtime, "preset.html", answers, $"?id={preset["id"]}");
     }
 
     [Then("they can submit a preset there")]
@@ -100,36 +107,50 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
     [Then("it lists the presets Flyback ships with, marked as built in, beside the shared one")]
     public void ThenShippedPresetsAreListed()
     {
-        var cards = PresetsPage.OfClass(built["shipped"], "card").ToList();
+        ThenShippedAreListed();
+
+        SitePage.OfClass(Built["shelf"], "card").Select(Named).ShouldBe(shared.Select(p => (string)p["name"]!));
+        ((bool)Built["shared"]["hidden"]!).ShouldBeFalse();
+    }
+
+    [Then("it lists the presets Flyback ships with on their own")]
+    public void ThenOnlyShippedAreListed()
+    {
+        ThenShippedAreListed();
+
+        ((bool)Built["shared"]["hidden"]!).ShouldBeTrue();
+        ((bool)Built["empty"]["hidden"]!).ShouldBeTrue();
+    }
+
+    private void ThenShippedAreListed()
+    {
+        var cards = SitePage.OfClass(Built["shipped"], "card").ToList();
 
         cards.Select(Named).ShouldBe(Shipped().Select(p => p.Name), ignoreOrder: true);
-        cards.ShouldAllBe(card => PresetsPage.Text(PresetsPage.OfClass(card, "badge").Single()) == "Built in");
-
-        PresetsPage.OfClass(built["shelf"], "card").Select(Named).ShouldBe(shared.Select(p => (string)p["name"]!));
-        ((bool)built["shared"]!["hidden"]!).ShouldBeFalse();
+        cards.ShouldAllBe(card => SitePage.Text(SitePage.OfClass(card, "badge").Single()) == "Built in");
     }
 
     [Then("it lists the built-in showcases first, then sound and picture, then one idea")]
     public void ThenShippedPresetsAreListedShowcaseFirst() =>
-        PresetsPage.All(built["shipped"]).Where(e => (string?)e["tag"] == "h2").Select(h => (string)h["text"]!)
+        SitePage.All(Built["shipped"]).Where(e => (string?)e["tag"] == "h2").Select(h => (string)h["text"]!)
             .ShouldBe([.. new[] { PresetKind.Showcase, PresetKind.Interplay, PresetKind.Idea }.Select(k => "BUILT IN · " + PresetKinds.Heading(k))]);
 
     [Then("its card offers it to download, not to play or edit in the browser")]
     public void ThenTheCardOnlyDownloads()
     {
-        var card = PresetsPage.OfClass(built["shelf"], "card").ShouldHaveSingleItem();
+        var card = SitePage.OfClass(Built["shelf"], "card").ShouldHaveSingleItem();
 
-        PresetsPage.OfClass(card, "button").Select(PresetsPage.Text).ShouldBe(["Download"]);
-        PresetsPage.Text(PresetsPage.OfClass(card, "lacks").Single()).ShouldBe("Needs the Flock plugin");
+        SitePage.OfClass(card, "button").Select(SitePage.Text).ShouldBe(["Download"]);
+        SitePage.Text(SitePage.OfClass(card, "lacks").Single()).ShouldBe("Needs the Flock plugin");
     }
 
     [Then("it offers it to download, not to play or edit in the browser, and says why")]
     public void ThenThePageOnlyDownloads()
     {
-        var actions = PresetsPage.OfClass(built["preset"], "actions").ShouldHaveSingleItem();
+        var actions = SitePage.OfClass(Built["preset"], "actions").ShouldHaveSingleItem();
 
-        PresetsPage.OfClass(actions, "button").Select(PresetsPage.Text).ShouldBe(["Download", "All presets"]);
-        PresetsPage.Text(PresetsPage.OfClass(built["preset"], "lacks").Single())
+        SitePage.OfClass(actions, "button").Select(SitePage.Text).ShouldBe(["Download", "All presets"]);
+        SitePage.Text(SitePage.OfClass(Built["preset"], "lacks").Single())
             .ShouldBe("Needs the Flock plugin, which Flyback in a browser does not have: download it to open it in Flyback.");
     }
 
@@ -148,12 +169,14 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
         {
             ["api/v1/admin"] = new JsonObject { ["enabled"] = false, ["signedIn"] = false },
             ["stills/index.json"] = JsonNode.Parse(index.Write()),
-            ["api/v1/presets"] = new JsonObject
-            {
-                ["items"] = new JsonArray([.. shared.Select(p => p.DeepClone())]),
-                ["total"] = shared.Count,
-                ["pageSize"] = 24,
-            },
+            ["api/v1/presets"] = listed
+                ? new JsonObject
+                {
+                    ["items"] = new JsonArray([.. shared.Select(p => p.DeepClone())]),
+                    ["total"] = shared.Count,
+                    ["pageSize"] = 24,
+                }
+                : new JsonObject { ["$status"] = 500 },
             ["api/v1/tags"] = new JsonArray(),
         };
     }
@@ -181,7 +204,7 @@ public sealed partial class WebsiteSteps(IUnitTestRuntimeProvider runtime)
 
     /// <summary>The name a card's header links.</summary>
     private static string Named(JsonObject card) =>
-        PresetsPage.Text(PresetsPage.All(card).First(e => (string?)e["tag"] == "header")["children"]![0]);
+        SitePage.Text(SitePage.All(card).First(e => (string?)e["tag"] == "header")["children"]![0]);
 
     [When("someone opens the web viewer on the preset site")]
     public void WhenTheViewerIsOpened() => page = SiteFiles.Read("/viewer/");

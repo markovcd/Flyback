@@ -1,14 +1,7 @@
 // A preset's or plugin's stars: shown on every card, given only on its own page.
 window.FlybackRatings = (function () {
-  var api = "api/v1/";
+  var make = FlybackShared.make;
   var most = 5;
-
-  function make(tag, attrs, text) {
-    var node = document.createElement(tag);
-    for (var key in attrs || {}) node.setAttribute(key, attrs[key]);
-    if (text != null) node.textContent = text;
-    return node;
-  }
 
   function said(rating) {
     if (!rating || !rating.count) return "Not rated yet";
@@ -28,7 +21,7 @@ window.FlybackRatings = (function () {
 
   /** Five stars to give, with the average and what this visitor gave before. */
   function widget(kind, id) {
-    var at = api + kind + "s/" + encodeURIComponent(id) + "/rating";
+    var at = kind + "s/" + encodeURIComponent(id) + "/rating";
     var box = make("div", { class: "rate" });
     var row = make("div", { class: "row", role: "radiogroup", "aria-label": "Your rating" });
     var status = make("p", { class: "said", role: "status" });
@@ -55,11 +48,7 @@ window.FlybackRatings = (function () {
       button.addEventListener("focus", function () { light(value); });
       button.addEventListener("click", function () {
         buttons.forEach(function (b) { b.disabled = true; });
-        fetch(at, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stars: value }),
-        }).then(function (r) {
+        FlybackShared.send(at, "PUT", { stars: value }).then(function (r) {
           if (r.status === 429) throw new Error("That is a lot of ratings at once. Try again in an hour.");
           if (!r.ok) throw new Error("The rating was not taken.");
           return r.json();
@@ -80,10 +69,7 @@ window.FlybackRatings = (function () {
     box.appendChild(row);
     box.appendChild(status);
 
-    fetch(at).then(function (r) {
-      if (!r.ok) throw new Error();
-      return r.json();
-    }).then(show, function () { status.textContent = "The rating could not be read."; });
+    FlybackShared.read(at).then(show, function () { status.textContent = "The rating could not be read."; });
 
     return box;
   }

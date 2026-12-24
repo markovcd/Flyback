@@ -4,6 +4,6 @@ description: "Share a pack of modules written in the Flyback text."
 nav: plugins
 styles: [pages.css, presets.css, plugins.css]
 page: submit-pack
-scripts: [packs.js]
+scripts: [shared.js, packs.js]
 layout: submit-pack
 ---

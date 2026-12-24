@@ -5,6 +5,6 @@ canonical: true
 nav: plugins
 styles: [pages.css, presets.css, plugins.css]
 page: submit-plugin
-scripts: [plugins.js]
+scripts: [shared.js, plugins.js]
 layout: submit-plugin
 ---

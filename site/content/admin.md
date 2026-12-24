@@ -4,6 +4,6 @@ robots: noindex
 nav: presets
 styles: [pages.css, presets.css]
 page: admin
-scripts: [reports.js, letters.js, packs.js, presets.js]
+scripts: [shared.js, reports.js, letters.js, packs.js, presets.js]
 layout: admin
 ---

@@ -4,6 +4,6 @@ title: "Flyback Presets"
 nav: presets
 styles: [pages.css, presets.css]
 page: preset
-scripts: [ratings.js, reports.js, presets.js]
+scripts: [shared.js, ratings.js, reports.js, presets.js]
 layout: preset
 ---

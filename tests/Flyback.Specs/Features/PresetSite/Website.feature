@@ -21,6 +21,13 @@ Feature: The Worker serves the whole website
     And it lists the built-in showcases first, then sound and picture, then one idea
 
   @node @hugo
+  Scenario: The built-in presets are listed where the shared ones cannot be read
+    Given someone has shared a preset
+    But the site cannot list them
+    When someone opens the preset site's presets page
+    Then it lists the presets Flyback ships with on their own
+
+  @node @hugo
   Scenario: A shared preset a browser cannot play is offered to download
     Given someone has shared a preset that needs a plugin a browser lacks
     When someone opens the preset site's presets page
