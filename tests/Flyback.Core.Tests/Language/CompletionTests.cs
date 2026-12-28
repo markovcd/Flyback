@@ -60,6 +60,16 @@ public class CompletionTests
     }
 
     [Fact]
+    public void A_modules_input_offers_what_it_may_rest_on()
+    {
+        const string header = "pack ada.echoes 1.0.0\nmodule tape(in = 0,\n ";
+
+        Labels(header + "tint = ¦").ShouldBe(["t", "x", "y", "radius", "angle", "aspect", "color"], ignoreOrder: true);
+        Labels(header + "steps = 4 in 1..16 as ¦").ShouldBe(["whole"]);
+        Labels(header + "tint = 0) = ¦").ShouldNotContain("color");
+    }
+
+    [Fact]
     public void A_value_in_a_call_offers_modules_names_and_the_pipes_placeholder()
     {
         var labels = Labels("let wobble = sine(freq: 3)\nsaw(freq: ¦");

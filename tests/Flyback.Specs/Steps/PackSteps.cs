@@ -49,6 +49,15 @@ public sealed class PackSteps
     public void ThenOneModule(string typeId) =>
         Patch.Nodes.Select(n => n.TypeId).Where(id => id != "output").ShouldBe([typeId]);
 
+    [Then("the inputs of {string} rest at:")]
+    public void ThenTheInputsRest(string typeId, DataTable expected)
+    {
+        var def = modules.Require(typeId);
+
+        def.Inputs.Select((input, i) => (input.Name, modules.Unwired(def, i)))
+            .ShouldBe(expected.Rows.Select(row => (row["input"], row["rests at"])));
+    }
+
     [Then("with the pack the speakers play {float}")]
     public void ThenThePackPlays(float expected)
     {

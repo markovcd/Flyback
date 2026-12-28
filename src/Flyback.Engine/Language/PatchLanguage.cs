@@ -77,7 +77,7 @@ public static class PatchLanguage
         return [.. binder.Offered.Select(module => new PackModule(
             pack.Id + "." + module.Name,
             module.Name,
-            [.. module.Parameters.Where(p => p.Within is not ListExpr).Select(Socket)],
+            [.. module.Parameters.Where(p => p.Within is not ListExpr).Select(Socket).OfType<PackSocket>()],
             [.. module.Parameters.Where(p => p.Within is ListExpr).Select(Choice)],
             Outputs(module),
             ModuleCard.Above(lines, module.Line),
@@ -93,11 +93,8 @@ public static class PatchLanguage
         return [.. Enumerable.Range(0, count).Select(i => new PackOutput(count == 1 ? "out" : $"out_{i + 1}"))];
     }
 
-    private static PackSocket Socket(Parameter parameter) => parameter.Within is RangeExpr range
-        ? new(parameter.Name, Value(parameter.Default), Value(range.Low), Value(range.High), parameter.Help)
-        : new(parameter.Name, Value(parameter.Default), Help: parameter.Help);
-
-    private static float Value(Expr? expr) => (float)(PackOffers.Number(expr) ?? 0d);
+    // Only a module whose every socket was read without a complaint is offered.
+    private static PackSocket? Socket(Parameter parameter) => PackSockets.Read(parameter, new Issues([]));
 
     private static PackChoice Choice(Parameter parameter)
     {

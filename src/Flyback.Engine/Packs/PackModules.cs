@@ -194,11 +194,28 @@ internal static class PackModules
 
     /// <remarks>
     /// A range says the socket carries one number, and a socket without one takes a color as it comes.
-    /// A range from above nought to a hundred times as far, as hertz and seconds have, is swept in decades.
+    /// A range from above nought to a hundred times as far, as hertz and seconds have, is swept in decades;
+    /// a note and a length of time are held in steps of a pitch and a size already.
     /// </remarks>
-    private static PortSpec Port(PackSocket socket) => socket is { Min: { } min, Max: { } max }
-        ? new(socket.Name, PortKind.Scalar, socket.Default, min, max) { Help = socket.Help, Knee = min > 0f && max / min >= Decades ? min : 0f }
-        : new(socket.Name, PortKind.Any, socket.Default) { Help = socket.Help };
+    private static PortSpec Port(PackSocket socket) => socket switch
+    {
+        { Rests: { } source } => Resting(socket, source),
+        { Color: true } => Sockets.Col(socket.Name) with { Help = socket.Help },
+        { Min: { } min, Max: { } max } => new(socket.Name, PortKind.Scalar, socket.Default, min, max, Display: socket.Display)
+        {
+            Help = socket.Help,
+            Knee = socket.Display is PortDisplay.Number or PortDisplay.Integer && min > 0f && max / min >= Decades ? min : 0f,
+        },
+        _ => new(socket.Name, PortKind.Any, socket.Default) { Help = socket.Help },
+    };
+
+    /// <summary>A socket that reads the clock or a coordinate until it is wired. The clock is what its module is read across.</summary>
+    private static PortSpec Resting(PackSocket socket, PortNormal source)
+    {
+        var spec = new PortSpec(socket.Name, NormalledTo: source, Domain: source.TypeId == SourceModules.TimeTypeId);
+
+        return spec with { Help = socket.Help.Length > 0 ? socket.Help : SocketHelp.Standard(spec, input: true) };
+    }
 
     private static ExtraField Field(PackChoice choice) =>
         new ExtraField.Choice(choice.Name, choice.Name.Replace('_', ' '), [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default) { Help = choice.Help, Fixed = true };

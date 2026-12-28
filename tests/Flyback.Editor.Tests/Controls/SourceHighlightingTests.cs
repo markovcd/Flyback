@@ -49,6 +49,7 @@ public class SourceHighlightingTests
     [InlineData("pack ada.echoes 1.0.0", "pack", "Keyword")]
     [InlineData("language 1", "language", "Keyword")]
     [InlineData("module tape(in = 0) = delay(in: in)", "module", "Keyword")]
+    [InlineData("module tape(steps = 4 in 1..16 as whole) = steps", "as whole", "Keyword")]
     [InlineData("tags \"slow\"", "tags", "Keyword")]
     [InlineData("sum.b <- sum * 0.94", "<-", "Pipe")]
     [InlineData("t |> sine()", "|>", "Pipe")]

@@ -50,6 +50,7 @@ internal static class Completions
                 TokenKind.Dot => AfterDot(),
                 TokenKind.Pipe => Stages(),
                 TokenKind.Identifier => AfterWord(last.Text),
+                TokenKind.Assign when InModuleHeader() => Rests(),
                 TokenKind.OpenParen or TokenKind.Comma when caret.Call() is { } call => Arguments(call).Concat(Values(true)),
                 TokenKind.Number or TokenKind.Version or TokenKind.Text or TokenKind.Block or TokenKind.CloseParen or TokenKind.CloseBrace => [],
                 _ => Values(caret.Call() is not null),
@@ -68,11 +69,25 @@ internal static class Completions
             _ => [],
         };
 
+        /// <summary>Whether the caret is among the inputs a <c>module</c> line declares.</summary>
+        private bool InModuleHeader()
+        {
+            var line = caret.Tokens.Reverse().TakeWhile(t => t.Kind != TokenKind.NewLine).Reverse().ToList();
+
+            return line is [{ Kind: TokenKind.Identifier, Text: "module" }, ..]
+                && line.Count(t => t.Kind == TokenKind.OpenParen) > line.Count(t => t.Kind == TokenKind.CloseParen);
+        }
+
+        /// <summary>What a module's input may rest on besides a number.</summary>
+        private IEnumerable<Completion> Rests() =>
+            Sources().Append(new Completion("color", CompletionKind.Keyword, "an input that takes a color", "color"));
+
         /// <summary>After a word with no operator between: only what follows a keyword.</summary>
         private IEnumerable<Completion> AfterWord(string word) => word switch
         {
             "off" => Names().Where(n => n.Kind == CompletionKind.Name),
             "in" => Values(false),
+            "as" when InModuleHeader() => [new Completion("whole", CompletionKind.Keyword, "turns through whole numbers", "whole")],
             _ => [],
         };
 
@@ -86,11 +101,7 @@ internal static class Completions
         /// <summary>Anything that is worth a signal: the names in sight, the language's own, then the catalog.</summary>
         private IEnumerable<Completion> Values(bool inCall)
         {
-            var builtins = new List<Completion> { new("t", CompletionKind.Builtin, "the clock, in seconds", "t") };
-
-            if (caret.Modules.Get(SourceModules.CoordTypeId) is { } coordinates)
-                builtins.AddRange(coordinates.Outputs.Select(o =>
-                    new Completion(SocketNames.Written(o), CompletionKind.Builtin, Caret.FirstSentence(o.Help, "one of the picture's coordinates"), SocketNames.Written(o))));
+            var builtins = new List<Completion>(Sources());
 
             builtins.Add(Sum());
             builtins.Add(Len());
@@ -101,6 +112,21 @@ internal static class Completions
             if (inCall) builtins.Add(new Completion("_", CompletionKind.Builtin, "what the pipe brings in", "_"));
 
             return Names().Concat(builtins).Concat(Modules());
+        }
+
+        /// <summary>The clock and the coordinates, by the words that read them.</summary>
+        private IEnumerable<Completion> Sources()
+        {
+            yield return new Completion("t", CompletionKind.Builtin, "the clock, in seconds", "t");
+
+            if (caret.Modules.Get(SourceModules.CoordTypeId) is not { } coordinates) yield break;
+
+            foreach (var output in coordinates.Outputs)
+            {
+                var word = SocketNames.Written(output);
+
+                yield return new Completion(word, CompletionKind.Builtin, Caret.FirstSentence(output.Help, "one of the picture's coordinates"), word);
+            }
         }
 
         private static Completion Sum() => new("sum", CompletionKind.Builtin, "adds up a list: sum(voices)", "sum");

@@ -224,11 +224,17 @@ public static class IssueCode
     /// <summary>A module's parameter with no default, which every socket has.</summary>
     public const string ModuleInputWithoutDefault = "module-input-without-default";
 
-    /// <summary>A module's parameter whose default is not a number, which a socket holds.</summary>
+    /// <summary>A module's parameter whose default is nothing a socket rests on.</summary>
     public const string ModuleDefaultNotANumber = "module-default-not-a-number";
 
     /// <summary>A module's socket range that is not two numbers, the lower first.</summary>
     public const string ModuleBadRange = "module-bad-range";
+
+    /// <summary>A module's socket whose default and range are not all lengths of time where one is.</summary>
+    public const string ModuleMixedRange = "module-mixed-range";
+
+    /// <summary>A module's socket said to turn through whole numbers, with a number that is not one.</summary>
+    public const string ModuleNotWhole = "module-not-whole";
 
     /// <summary>A module's setting whose choices are not 2 to 32 different numbers or texts.</summary>
     public const string ModuleBadChoices = "module-bad-choices";

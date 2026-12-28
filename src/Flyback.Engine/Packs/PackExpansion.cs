@@ -24,6 +24,9 @@ internal sealed class PackExpansion
     private readonly HashSet<(Guid Node, int Port)> narrowed = [];
     private readonly Dictionary<Guid, (Guid Node, int Port)[]> outlets = [];
 
+    // The clock and the coordinates that placed modules' unwired inputs read, one of each however many read it.
+    private readonly Dictionary<string, Guid> sources = new(StringComparer.Ordinal);
+
     private PackExpansion(Patch drawn, ModuleCatalog catalog)
     {
         this.catalog = catalog;
@@ -119,7 +122,7 @@ internal sealed class PackExpansion
             var reader = copies[wire.TargetNode];
 
             if (inner is not null) patch.Connections.Add(new Connection(inner.Id, wire.SourcePort, reader.Id, wire.TargetPort));
-            else if (feeding[input] is null && catalog.Require(reader.TypeId).Inputs[wire.TargetPort].NormalledTo is null) Rests(input).On(reader, wire.TargetPort);
+            else if (feeding[input] is null && def.Inputs[input].NormalledTo is null && catalog.Require(reader.TypeId).Inputs[wire.TargetPort].NormalledTo is null) Rests(input).On(reader, wire.TargetPort);
             else patch.Connections.Add(Joined(Fed(input), reader.Id, wire.TargetPort));
         }
 
@@ -130,8 +133,15 @@ internal sealed class PackExpansion
         Resting Rests(int input) => Resting.Of(node, input, def.Inputs[input]);
 
         // What feeds an input, or a module giving what it rests on, for a reader that takes that only over a wire.
-        InsideSource Fed(int input) => feeding[input]
-            ?? (held.TryGetValue(input, out var source) ? source : held[input] = Value(node, stencil.Sockets[input], Rests(input)));
+        InsideSource Fed(int input)
+        {
+            if (feeding[input] is { } fed) return fed;
+            if (held.TryGetValue(input, out var source)) return source;
+
+            return held[input] = def.Inputs[input].NormalledTo is { } normal
+                ? new InsideSource(Source(node, stencil.Sockets[input], normal.TypeId), normal.Port)
+                : Value(node, stencil.Sockets[input], Rests(input));
+        }
     }
 
     /// <summary>
@@ -162,6 +172,17 @@ internal sealed class PackExpansion
         resting.On(value, 0);
         patch.Nodes.Add(value);
         return new InsideSource(value.Id, 0);
+    }
+
+    /// <summary>The one module of <paramref name="typeId"/> the expansion reads for every unwired input that rests on it, placed the first time one does.</summary>
+    private Guid Source(NodeInstance node, Guid inner, string typeId)
+    {
+        if (sources.TryGetValue(typeId, out var placed)) return placed;
+
+        var source = NodeInstance.Create(catalog.Require(typeId), node.X, node.Y, Inside(node.Id, inner));
+
+        patch.Nodes.Add(source);
+        return sources[typeId] = source.Id;
     }
 
     /// <summary>The wire from <paramref name="source"/> into a socket, which is then as late and as narrow as what it carries.</summary>

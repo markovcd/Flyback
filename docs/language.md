@@ -965,8 +965,27 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   may stand beside it, naming the version of the text it is written in; a Flyback too
   old for it refuses the pack rather than misread it.
 - **`module` is a def the pack offers.** Its name is lower case, every parameter has a
-  default, a number or one of its choices, and it is written at the top of the file. A `def`
+  default, which says what its socket is, and it is written at the top of the file. A `def`
   beside it is a helper the pack keeps to itself.
+- **A default is written as what the input holds**, and the socket is shown, typed and
+  turned as that:
+
+  | Written | The input |
+  |---|---|
+  | `level = 0.5`, `level = 0.5 in 0..1` | a number |
+  | `pitch = A3`, `pitch = A3 in C1..C7` | a note, shown by name |
+  | `release = 100ms`, `release = 100ms in 1ms..3s` | a length of time |
+  | `steps = 4 in 1..16 as whole` | a number that turns through whole ones |
+  | `in = t` | reads the clock until something is wired in |
+  | `x = x`, `y = y`, `far = radius` | reads that coordinate until something is wired in |
+  | `tint = color` | takes a color, and is black until one is wired in |
+
+  A note and a time without a range turn as far as a built-in module's. A length of time
+  reaches the body as every `PortDisplay.Duration` socket holds one, in log₁₀ seconds, so it
+  goes straight into `slew(rise: release)` and is `pow(10, release)` where seconds are wanted.
+  An input that reads the clock or a coordinate, or takes a color, has no knob and so no
+  range. Only such an input may be called `x`, `y`, `t`, `radius`, `angle` or `aspect`, each
+  for the one it reads, and inside the module the word is then that input.
 - **A body is made of Flyback's built-in modules** and the pack's own defs: not a plugin's
   modules, nor another pack's, so a pack works the same wherever it is installed.
 - **`in` after a default** says how far the socket turns, `0.25 in 0.01..2`. A list there,
@@ -1190,7 +1209,7 @@ statement  = comment
            | "length" ( number [ ":" number ] | duration ) ;
 
 param      = ident [ "=" expr ] ;
-offered    = ident "=" expr [ "in" ( expr | list ) ] [ string ] ;
+offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" "whole" ] | list ) ] [ string ] ;
 body       = pipeline | "{" { statement } result "}" ;
 result     = pipeline | "(" pipeline { "," pipeline } ")" | { output } ;
 output     = "out" ident [ "=" pipeline ] [ string ] ;   (* in a module *)

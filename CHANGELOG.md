@@ -10,6 +10,8 @@
 
 ### Editor
 
+- A module pack's inputs can be notes, times, whole numbers and colors, or follow the clock or a coordinate until wired.
+
 ### Viewer
 
 ### Command line

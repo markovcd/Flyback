@@ -109,3 +109,22 @@ brightness, as a plugin's scalar input narrows it. A bare socket takes a color a
 drawn on every frame of the canvas, and a pack may come from anybody.
 
 The words are in the language guide, the completions and the coloring.
+
+## Amendment · 2026-12-28
+
+**What a default is written as says what its socket is.** A plugin's socket can be a note, a
+length of time, a whole number, a color, or rest on the clock or a coordinate, and a pack's
+module is meant to read as a plugin's does. The text already had a spelling for most of it:
+
+- `pitch = A3` is a note and `release = 100ms` a length of time (`PortSpec.Display`), so no
+  word says it a second time. `as note` after a plain number was weighed and set aside for that.
+- `in = t`, `x = x` and `far = radius` read the clock or the coordinate until wired
+  (`PortSpec.NormalledTo`). An input may take one of those words as its name only where it
+  rests on that very source, so the word still means one thing in the body.
+- `tint = color` is a color input, which has no number to write.
+- `as whole` after a range is the one new word, since `1..16` is also how a level is written.
+
+A default outside these, or one that mixes a time with plain numbers, is refused where it is
+written. An unwired input reaches its source through one module the expansion places for every
+pack module that rests on it. The `language` number stays 1: an older Flyback refuses these
+words rather than misreading them.

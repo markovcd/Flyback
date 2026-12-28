@@ -89,30 +89,7 @@ internal sealed partial class PackOffers(Issues issues)
 
         if (parameter.Within is ListExpr choices) return Chosen(parameter.Name, fallback, choices);
 
-        if (Number(fallback) is not { } value)
-        {
-            issues.Complain(IssueCode.ModuleDefaultNotANumber, fallback.Line, fallback.Column,
-                $"'{parameter.Name}' is a socket, so its default is a number, a note or a duration, or arithmetic on those. A text is one of a setting's choices: {parameter.Name} = \"a\" in [\"a\", \"b\"].");
-            return false;
-        }
-
-        if (parameter.Within is not RangeExpr range) return true;
-
-        if (Number(range.Low) is not { } low || Number(range.High) is not { } high || low >= high)
-        {
-            issues.Complain(IssueCode.ModuleBadRange, range.Line, range.Column,
-                $"'{parameter.Name}' turns through a range of two numbers, the lower first: {parameter.Name} = 0 in 0..1.");
-            return false;
-        }
-
-        if (value < low || value > high)
-        {
-            issues.Complain(IssueCode.ModuleDefaultOutsideRange, fallback.Line, fallback.Column,
-                $"'{parameter.Name}' rests at {value}, outside the {low}..{high} it turns through.");
-            return false;
-        }
-
-        return true;
+        return PackSockets.Read(parameter, issues) is not null;
     }
 
     private bool Chosen(string name, Expr fallback, ListExpr choices)
@@ -150,23 +127,7 @@ internal sealed partial class PackOffers(Issues issues)
     internal static (string Value, bool Text)? Option(Expr expr) => expr switch
     {
         TextExpr text => (text.Value, true),
-        _ when Number(expr) is { } number => (number.ToString(System.Globalization.CultureInfo.InvariantCulture), false),
-        _ => null,
-    };
-
-    /// <summary>What a socket's default is worth, or null where it is not arithmetic on numbers.</summary>
-    internal static double? Number(Expr? expr) => expr switch
-    {
-        NumberExpr number => number.Value,
-        NegateExpr { Value: var inner } => -Number(inner),
-        BinaryExpr { Operator: var op, Left: var left, Right: var right } when Number(left) is { } a && Number(right) is { } b => op switch
-        {
-            TokenKind.Plus => a + b,
-            TokenKind.Minus => a - b,
-            TokenKind.Star => a * b,
-            TokenKind.Slash when b != 0 => a / b,
-            _ => null,
-        },
+        _ when PackSockets.Number(expr) is { } number => (number.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), false),
         _ => null,
     };
 

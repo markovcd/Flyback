@@ -1,7 +1,7 @@
 namespace Flyback.Engine.Language.Ast;
 
 /// <summary>One parameter of a <c>def</c>, with what a call that leaves it out gets.</summary>
-/// <param name="Default">A number, a note, a duration or a text, or null where every call must say.</param>
+/// <param name="Default">A number, a note, a duration, a text or, for a module, what its socket reads or takes; null where every call must say.</param>
 public sealed record Parameter(string Name, Expr? Default, int Line, int Column)
 {
     /// <summary>
@@ -9,6 +9,9 @@ public sealed record Parameter(string Name, Expr? Default, int Line, int Column)
     /// through, or a list (<c>[16, 32, 64]</c>) of the choices a module's setting offers; null for neither.
     /// </summary>
     public Expr? Within { get; init; }
+
+    /// <summary>Whether <c>as whole</c> follows a module's range: its socket turns through whole numbers.</summary>
+    public bool Whole { get; init; }
 
     /// <summary>What a module's socket or setting is for, from the text that ends it, or empty.</summary>
     public string Help { get; init; } = "";

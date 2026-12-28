@@ -91,3 +91,43 @@ Feature: Module packs
     Then with the pack the sound is about -1 at 0.45 seconds
     And with the pack the sound is about 0.26 at 0.516 seconds
     And with the pack the sound is about 1 at 0.95 seconds
+
+  Scenario: A pack's inputs are shown as what their defaults are written as
+    Given the pack:
+      """
+      pack ada.voice 1.0.0
+
+      /// A soft voice.
+      module voice(in = t, pitch = A3, release = 100ms in 1ms..3s, voices = 4 in 1..16 as whole, tint = color) = {
+        out sound = sine(in: in, freq: note(pitch)) * voices |> slew(rise: release, fall: release)
+        out glow = tint * 0.5
+      }
+      """
+    Then the inputs of "ada.voice.voice" rest at:
+      | input   | rests at     |
+      | in      | reads Time t |
+      | pitch   | A3           |
+      | release | 100 ms       |
+      | voices  | 4            |
+      | tint    | wired only   |
+
+  Scenario: A pack's input follows the clock until something is wired into it
+    Given the pack:
+      """
+      pack ada.ramp 1.0.0
+
+      /// How far along it is, halved.
+      module half(in = t) = in * 0.5
+      """
+    When the text is read with the pack:
+      """
+      ada.ramp.half() |> out.left
+      out.volume = 1
+      """
+    Then with the pack the sound is about 0.25 at 0.5 seconds
+    When the text is read with the pack:
+      """
+      ada.ramp.half(in: value(0.2)) |> out.left
+      out.volume = 1
+      """
+    Then with the pack the sound is about 0.1 at 0.5 seconds

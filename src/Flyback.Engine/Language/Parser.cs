@@ -373,6 +373,20 @@ public sealed class Parser
                     }
                 }
 
+                var whole = false;
+
+                if (within is not null && Current is { Kind: TokenKind.Identifier, Text: "as" })
+                {
+                    if (!module || within is not RangeExpr || Ahead() is not { Kind: TokenKind.Identifier, Text: "whole" })
+                    {
+                        Complain(IssueCode.Syntax, $"'as whole' follows the range of a module's input that turns through whole numbers: {parameter.Text} = 4 in 1..16 as whole.");
+                        return null;
+                    }
+
+                    at += 2;
+                    whole = true;
+                }
+
                 var help = "";
 
                 if (fallback is not null && Current.Kind == TokenKind.Text)
@@ -387,7 +401,7 @@ public sealed class Parser
                     at++;
                 }
 
-                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Help = help });
+                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Whole = whole, Help = help });
             }
             while (Take(TokenKind.Comma) && Current.Kind != TokenKind.CloseParen);
 

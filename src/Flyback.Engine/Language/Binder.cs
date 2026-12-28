@@ -201,13 +201,13 @@ public sealed class Binder
         _ => null,
     };
 
-    private string? Builtin(string name) => name switch
+    private static string? Builtin(string name) => name switch
     {
         "t" => "the clock",
         "out" => "the Output",
         "_" => "what a pipe brings in",
         "let" or "def" or "group" or "for" or "if" or "else" or "and" or "or" or "not" => "a word of the language",
-        _ => Coordinate(name) >= 0 ? "one of the picture's coordinates" : null,
+        _ => SourceWords.Of(name) is not null ? "one of the picture's coordinates" : null,
     };
 
     /// <summary>
@@ -267,12 +267,13 @@ public sealed class Binder
                 {
                     var (parameter, fallback, _, _) = def.Parameters[i];
 
-                    if (Builtin(parameter) is { } what)
+                    if (Builtin(parameter) is { } what && !(def.Offered && PackSockets.IsItsOwnSource(def.Parameters[i])))
                         issues.Complain(IssueCode.ReservedName, def.Line, def.Column, $"'{parameter}' is already {what}. Call this something else.");
                     else if (def.Parameters.Take(i).Any(p => p.Name == parameter))
                         issues.Complain(IssueCode.BoundTwice, def.Line, def.Column, $"'{def.Name}' takes two parameters called '{parameter}'.");
 
-                    if (fallback is not null && !fallback.Constant)
+                    // A module's defaults are its sockets', which its pack's offers check.
+                    if (fallback is not null && !fallback.Constant && !def.Offered)
                     {
                         issues.Complain(IssueCode.DefaultNotAValue, fallback.Line, fallback.Column,
                             $"a default is a number, a note, a duration or a text. Pass '{parameter}' a signal as an argument instead.");
@@ -741,9 +742,12 @@ public sealed class Binder
 
     private Value? Read(NameExpr expr, Scope scope)
     {
-        if (expr.Port is null && Source(expr.Name) is { } value) return value;
+        // A module may name an input for the source it rests on, and in its body the word is that input.
+        var own = scope.Find(expr.Name) is not null;
 
-        if (expr is { Name: "t", Port: { } port }) return Output(wiring.Clock(), port, expr.Line, expr.Column);
+        if (!own && expr.Port is null && Source(expr.Name) is { } value) return value;
+
+        if (!own && expr is { Name: "t", Port: { } port }) return Output(wiring.Clock(), port, expr.Line, expr.Column);
 
         if (expr.Name == "out")
         {
@@ -925,22 +929,9 @@ public sealed class Binder
     /// <summary>The shared Coordinates or Time a bare word stands for, if it is one.</summary>
     private Value? Source(string name)
     {
-        if (name == "t") return wiring.Clock().Part(0);
+        if (SourceWords.Of(name) is not { } source) return null;
 
-        var port = Coordinate(name);
-
-        return port < 0 ? null : wiring.Coordinates().Part(port);
-    }
-
-    /// <summary>The output of the Coordinates a bare word reads, or -1 where the word is not one of them.</summary>
-    private int Coordinate(string name)
-    {
-        var outputs = modules.Require(SourceModules.CoordTypeId).Outputs;
-
-        for (var i = 0; i < outputs.Count; i++)
-            if (outputs[i].Name == name) return i;
-
-        return -1;
+        return (source.TypeId == SourceModules.TimeTypeId ? wiring.Clock() : wiring.Coordinates()).Part(source.Port);
     }
 
     // --- the pipe rule -------------------------------------------------------
@@ -2033,7 +2024,8 @@ public sealed class Binder
         {
             if (given[p] || parameters[p].Default is not { } fallback) continue;
 
-            if (Bind(fallback, new Scope(null)) is { } value) values[p] = value;
+            if (macro.Offered && PackSockets.IsColor(fallback)) values[p] = new Figure(0d, NumberStyle.Plain);
+            else if (Bind(fallback, new Scope(null)) is { } value) values[p] = value;
             else sound = false;
         }
 

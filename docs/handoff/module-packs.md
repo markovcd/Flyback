@@ -102,15 +102,12 @@ the same sound and picture in all fourteen presets that use it, bit for bit. `Ef
 holds each module to recorded samples.
 
 A module moves only if nothing about it is lost. Of the 50 others in Voice, Mastering, Easy,
-Figures, Fractals, Picture and Drawings, 12 use nothing the text lacks: Fade, Fold, Arc, Box,
-Circle, Combine, Fill, Line, Rotate, Scale, Translate and Perspective. The rest need, most
-common first:
+Figures, Fractals, Picture and Drawings, most now use nothing the text lacks: an input can rest
+on the clock or a coordinate, be shown as a note, a time or a whole number, and carry a color
+(ADR-0241). The rest need:
 
 | Missing from the text | Who needs it |
 |---|---|
-| An input that rests on the clock or a coordinate until wired (`NormalledTo`) | Most of Voice, Figures and Fractals, Cells, Fractal, Raymarch, Drum, Synth |
-| An input shown as a duration, a note or a whole number (`PortDisplay`) | Crush, Decay, Euclid, Hiss, Compressor, Limiter, Drum, Synth, Plot, Polygon, Posterise, Star |
-| A socket that carries a color (`PortKind.Color`) | Julia, Mandelbrot, Orbit, Grade, Hsv, Layer, Palette, Plot, Posterise, Raymarch |
 | A module marked as for the sound only (`ModuleSinks`) | Decay, Hiss, most of Mastering |
 | A right input that rests on the left one (`NormalledFrom`) | Most of Mastering |
 | An editor of its own in the inspector | Overtones, Plate, Fractal, Layer, Text, Path |
@@ -119,5 +116,4 @@ Moving a picture module also has to be measured first: a cycle keeps a plane a p
 the ops a body makes are run for every one.
 
 Every one of these plugins is already linked into the phones and the web editor, so moving
-them brings a user nothing new there. What the table's first three rows would bring is packs
-that feel as finished as the shipped modules.
+them brings a user nothing new there.
