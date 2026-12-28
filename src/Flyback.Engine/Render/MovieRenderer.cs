@@ -1,6 +1,7 @@
 using Flyback.Core;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
+using Flyback.Engine.Graph;
 using Flyback.Engine.Render.ClipWriters;
 
 namespace Flyback.Engine.Render;
@@ -155,7 +156,12 @@ public static class MovieRenderer
         // being written.
         var speaker = audio is null
             ? null
-            : new AudioRenderer(oversample: settings.Oversample) { Aspect = SynthRenderer.AspectOf(width, height), Input = settings.Input };
+            : new AudioRenderer(oversample: settings.Oversample)
+            {
+                Aspect = SynthRenderer.AspectOf(width, height),
+                Input = settings.Input,
+                Beat = HeardBeat.For(settings.Input, GlobalConstants.SampleRate, audio, video),
+            };
         var samples = Array.Empty<float>();
         var written = 0L;
 
@@ -203,6 +209,7 @@ public static class MovieRenderer
                 // samples are still counted from the frame number, and they are
                 // still written to the file after the picture.
                 Meters.Refresh(audio, speaker.Memory, heard);
+                speaker.Beat?.WriteTo(heard);
 
                 // And a Scope or an Analyzer is refilled from the same rings, so
                 // a chart in a clip is a chart of the clip's own sound.

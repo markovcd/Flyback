@@ -96,8 +96,9 @@ context, decision, consequences.
 | [0170](0170-the-knob-panel-randomizes-and-a-held-knob-sits-it-out.md) | The knob panel randomizes, and a held knob sits it out *(user-directed)* |
 | [0209](0209-a-module-rolls-its-own-knobs-as-an-undo-step.md) | A module rolls its own knobs, as an undo step *(user-directed)* |
 | [0205](0205-a-panel-knob-can-be-played-as-a-switch-or-a-button.md) | A panel knob can be played as a switch or a button *(user-directed)* |
-| [0139](0139-a-patch-keeps-to-an-instruments-clock.md) | A patch keeps to an instrument's clock *(user-directed; the Ableton Link session added by [0237](0237-flyback-speaks-ableton-link-itself.md))* |
+| [0139](0139-a-patch-keeps-to-an-instruments-clock.md) | A patch keeps to an instrument's clock *(user-directed; the Ableton Link session added by [0237](0237-flyback-speaks-ableton-link-itself.md), the heard beat by [0246](0246-a-clock-in-follows-the-beat-the-line-in-hears.md))* |
 | [0237](0237-flyback-speaks-ableton-link-itself.md) | Flyback speaks Ableton Link itself *(user-directed)* |
+| [0246](0246-a-clock-in-follows-the-beat-the-line-in-hears.md) | A Clock In follows the beat the Line In hears *(user-directed)* |
 | [0179](0179-a-midi-file-plays-as-tables-read-by-the-clock.md) | A MIDI file plays as tables read by the clock *(user-directed)* |
 | [0140](0140-an-instrument-is-known-by-a-profile-file.md) | An instrument is known by a profile file *(user-directed)* |
 | [0057](0057-a-shape-is-a-distance-and-one-module-inks-it.md) | A shape is a distance, and one module inks it *(user-directed)* |
@@ -177,7 +178,7 @@ context, decision, consequences.
 | [0023](0023-oversample-the-audio-path.md) | Oversample the audio path rather than band-limiting modules *(2× and a setting by [0168](0168-the-sound-is-oversampled-2x-and-a-setting.md))* |
 | [0168](0168-the-sound-is-oversampled-2x-and-a-setting.md) | The sound is oversampled 2× by default, and the factor is a setting *(user-directed)* |
 | [0024](0024-audio-device-in-the-shell.md) | Sample generation in the engine, the audio device in the shell |
-| [0178](0178-a-line-in-hears-the-microphone-while-the-sound-plays.md) | A Line In hears the microphone while the sound plays *(user-directed)* |
+| [0178](0178-a-line-in-hears-the-microphone-while-the-sound-plays.md) | A Line In hears the microphone while the sound plays *(user-directed; opened for a Clock In on the heard beat too by [0246](0246-a-clock-in-follows-the-beat-the-line-in-hears.md))* |
 | [0027](0027-delay-lines-give-the-audio-path-a-memory.md) | Delay lines give the audio path a memory *(user-directed)* |
 | [0029](0029-linux-sound-through-alsa.md) | Linux sound through ALSA, on a thread of our own |
 | [0190](0190-linux-sound-goes-through-jackd-when-one-is-running.md) | Linux sound goes through jackd when one is running |

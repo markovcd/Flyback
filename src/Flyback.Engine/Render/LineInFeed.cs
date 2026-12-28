@@ -36,6 +36,9 @@ public sealed class LineInFeed : ILineInSource
     /// <summary>Frames waiting to be read.</summary>
     public int Pending => (int)Math.Min(Volatile.Read(ref written) - read, Capacity);
 
+    /// <inheritdoc />
+    public int Waiting => Pending;
+
     /// <summary>
     /// Takes what the capture device just heard. Called from its thread only.
     /// </summary>

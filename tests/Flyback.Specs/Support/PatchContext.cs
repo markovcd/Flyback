@@ -1,3 +1,4 @@
+using Flyback.Core;
 using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
@@ -195,7 +196,7 @@ public sealed class PatchContext
     public float[] RenderAudio(int frames = 2_000, ILineInSource? input = null)
     {
         var buffer = new float[frames * 2];
-        new AudioRenderer { Input = input }.Render(Sound.Program, buffer);
+        new AudioRenderer { Input = input, Beat = HeardBeat.For(input, GlobalConstants.SampleRate, Sound.Program) }.Render(Sound.Program, buffer);
         return buffer;
     }
 

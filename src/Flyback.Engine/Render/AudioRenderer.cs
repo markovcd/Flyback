@@ -3,6 +3,7 @@ using Flyback.Core;
 using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
+using Flyback.Engine.Graph;
 
 namespace Flyback.Engine.Render;
 
@@ -88,6 +89,31 @@ public sealed class AudioRenderer
     /// <see cref="Reset"/>: a microphone does not rewind.
     /// </summary>
     public ILineInSource? Input { get; set; }
+
+    /// <summary>
+    /// The beat heard in <see cref="Input"/>, or null where nothing follows it. Kept
+    /// hearing whether or not this renderer's own program reads it, since the picture's may.
+    /// </summary>
+    internal HeardBeat? Beat { get; set; }
+
+    /// <summary>Takes the next frame of <see cref="Input"/>, and has <see cref="Beat"/> hear it. True where the beat is worth looking at again.</summary>
+    internal bool Hear(out float left, out float right)
+    {
+        left = right = 0f;
+        if (Input is not { } input) return false;
+
+        input.Next(out left, out right);
+        return Beat?.Hear(left, right) == true;
+    }
+
+    /// <summary>Tells <see cref="Beat"/> how far behind the sound input is, and puts it into <paramref name="live"/>, before a buffer is heard.</summary>
+    internal void Follow(LiveValues? live)
+    {
+        if (Beat is not { } beat || Input is not { } input) return;
+
+        beat.Behind(input.Waiting / (double)SampleRate);
+        if (live is not null) beat.WriteTo(live);
+    }
 
     /// <summary>Clears filter state and rewinds. Equivalent to the video renderer's Reset.</summary>
     public void Reset()
@@ -237,10 +263,18 @@ public sealed class AudioRenderer
 
         var lineLeft = live?.IndexOf(LineInSignal.Left) ?? -1;
         var lineRight = live?.IndexOf(LineInSignal.Right) ?? -1;
-        var heard = lineLeft >= 0 || lineRight >= 0 ? Input : null;
+        var follows = Beat is not null && live is not null && HeardBeat.ReadBy(live.Keys);
+        var hears = lineLeft >= 0 || lineRight >= 0 || follows;
+
+        Follow(live);
+
+        // Only the picture follows the beat, so it is heard ahead of the buffer.
+        if (Beat is not null && !hears)
+            for (var frame = 0; frame < frames; frame++)
+                Hear(out _, out _);
 
         // A Line In is read once a frame into the block every leg reads, so a sound that hears one plays on one core.
-        if (il?.Legs is { } cut && lineLeft < 0 && lineRight < 0 && relays.For(il) is { } relay)
+        if (il?.Legs is { } cut && !hears && relays.For(il) is { } relay)
         {
             Legs = cut.Count;
 
@@ -261,11 +295,9 @@ public sealed class AudioRenderer
         for (var frame = 0; frame < frames; frame++)
         {
             // Once a frame, so the oversampled evaluations inside it hear the same instant.
-            if (live is not null && (lineLeft >= 0 || lineRight >= 0))
+            if (live is not null && hears)
             {
-                var l = 0f;
-                var r = 0f;
-                heard?.Next(out l, out r);
+                if (Hear(out var l, out var r) && follows) Beat?.WriteTo(live);
 
                 if (lineLeft >= 0) live.Storage[lineLeft] = l;
                 if (lineRight >= 0) live.Storage[lineRight] = r;

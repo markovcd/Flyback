@@ -62,6 +62,14 @@ internal interface IAudioEngine
     // ReSharper disable once ValueParameterNotUsed
     ILineInSource? Input { get => null; set { } }
 
+    /// <summary>
+    /// Whether to listen for the beat in <see cref="Input"/>, for a Clock In in either program.
+    /// Turned on, it is listened for afresh.
+    /// </summary>
+    // A page's worker knows from what it is asked to read, and a still hears nothing.
+    // ReSharper disable once ValueParameterNotUsed
+    bool HearsBeat { get => false; set { } }
+
     /// <summary>The block whoever is playing writes into, made anew by every <see cref="Update"/>.</summary>
     LiveValues Live { get; }
 

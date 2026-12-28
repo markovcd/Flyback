@@ -136,7 +136,10 @@ internal sealed partial class JsSound : IDisposable
             evaluatedPin = GCHandle.Alloc(evaluated, GCHandleType.Pinned);
         }
 
-        JsRender(id, renderer.Time, frames, renderer.Aspect, Element(evaluatedPin), hearsLineIn ? Hear(frames) : 0);
+        renderer.Follow(live);
+        var heard = hearsLineIn || renderer.Beat is not null ? Hear(frames) : 0;
+
+        JsRender(id, renderer.Time, frames, renderer.Aspect, Element(evaluatedPin), heard);
         renderer.Decimate(evaluated.AsSpan(0, count), interleavedStereo);
     }
 
@@ -153,9 +156,7 @@ internal sealed partial class JsSound : IDisposable
 
         for (var frame = 0; frame < frames; frame++)
         {
-            var left = 0f;
-            var right = 0f;
-            renderer.Input?.Next(out left, out right);
+            renderer.Hear(out var left, out var right);
 
             lineIn[frame * 2] = left;
             lineIn[frame * 2 + 1] = right;

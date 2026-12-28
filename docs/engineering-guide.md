@@ -308,6 +308,9 @@ A Line In reads two live inputs, and `AudioRenderer` writes them from an
 and no op was added. `Flyback.Ui/Audio/LineIn` opens the plugin's `IAudioCapture`
 only while the playing program reads them and hands what it hears over in a
 `LineInFeed`; a render hears the file `--input` names, as a `RecordedLineIn`.
+A Clock In can follow the beat in it ([0246](adr/0246-a-clock-in-follows-the-beat-the-line-in-hears.md)):
+`HeardBeat` listens on the same thread, a frame at a time, and writes the five
+live inputs an instrument's clock would.
 
 **Time is seconds** ([0048](adr/0048-time-is-seconds-and-nothing-else.md)), and
 nothing in the engine reads a wall clock. `t` is an argument.

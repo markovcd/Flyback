@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\HeldFile.cs" Link="Shared\HeldFile.cs" />
+    <Compile Include="..\Shared\ChordLoop.cs" Link="Shared\ChordLoop.cs" />
   </ItemGroup>
 
   <!-- The specs' features, which every command is named by. -->

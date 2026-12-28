@@ -1,13 +1,14 @@
 using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
+using Flyback.Engine.Graph;
 
 namespace Flyback.Viewer.Web;
 
 /// <summary>
 /// What the picture knows of the sound, carried from the worker that plays it to the
-/// page that draws: every Meter's reading and every computer keyboard voice, in the
-/// order the picture's program reads them, then every Scope's and Analyzer's buffer.
+/// page that draws: every Meter's reading, every computer keyboard voice and the
+/// beat the microphone hears, in the order the picture's program reads them, then every Scope's and Analyzer's buffer.
 /// </summary>
 /// <remarks>
 /// Both ends compile the same picture program from the same patch, so its live inputs
@@ -47,12 +48,12 @@ internal static class SoundState
         }
     }
 
-    /// <summary>The live inputs of <paramref name="picture"/> a Meter or the computer keyboard plays into, by index.</summary>
+    /// <summary>The live inputs of <paramref name="picture"/> a Meter, the computer keyboard or the heard beat plays into, by index.</summary>
     private static int[] Carried(CompiledPatch picture) =>
     [
         .. picture.LiveInputs
             .Select((key, index) => (key, index))
-            .Where(input => MeterSignals.Is(input.key) || MidiSignal.SourceOf(input.key) == MidiSources.Keyboard)
+            .Where(input => MeterSignals.Is(input.key) || MidiSignal.SourceOf(input.key) == MidiSources.Keyboard || HeardBeat.Is(input.key))
             .Select(input => input.index),
     ];
 }

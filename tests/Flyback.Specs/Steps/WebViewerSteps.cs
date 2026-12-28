@@ -9,6 +9,7 @@ using Flyback.Engine.Render;
 using Flyback.Host;
 using Flyback.Plugins.Hosting;
 using Flyback.Specs.Support;
+using Flyback.Tests;
 using Reqnroll;
 using Reqnroll.UnitTestProvider;
 using Shouldly;
@@ -37,6 +38,7 @@ public sealed class WebViewerSteps(Session session, PatchContext context, IUnitT
     private double seconds;
     private JsonNode? said;
     private string? microphone;
+    private int struckAt;
     private (string Name, float Value)? turned;
     private (int Note, float From, float To)? struck;
 
@@ -368,10 +370,29 @@ public sealed class WebViewerSteps(Session session, PatchContext context, IUnitT
     [Given("the web viewer's microphone hears a {float} Hz tone")]
     public void GivenTheMicrophoneHears(float hertz)
     {
-        microphone = Path.Combine(folder.FullName, "microphone.f32");
+        Overhear(LineInSteps.Tone(hertz, GlobalConstants.SampleRate, 1));
+    }
 
-        var tone = LineInSteps.Tone(hertz, GlobalConstants.SampleRate, 1);
-        File.WriteAllBytes(microphone, MemoryMarshal.AsBytes(tone.SelectMany(sample => new[] { sample, sample }).ToArray().AsSpan()).ToArray());
+    [Given("the web viewer's microphone hears {int} seconds of chords at {int} BPM, with no kick")]
+    public void GivenTheMicrophoneHearsChords(int length, int bpm)
+    {
+        struckAt = bpm;
+        Overhear(ChordLoop.Play(bpm, length));
+    }
+
+    [Then("from {int} seconds on the web viewer's beats fall on the chords")]
+    public void ThenOnTheChords(int from)
+    {
+        ((string?)said!["soundBackend"]).ShouldBe("javascript", "the script is what carries the microphone, and the interpreter's answer is the desktop's");
+
+        HeardBeatSteps.OnTheChords(HeardBeatSteps.Falls(heard), struckAt, from, heard.Length / 2d / GlobalConstants.SampleRate);
+    }
+
+    /// <summary>Hands the microphone <paramref name="sound"/> on both sides.</summary>
+    private void Overhear(float[] sound)
+    {
+        microphone = Path.Combine(folder.FullName, "microphone.f32");
+        File.WriteAllBytes(microphone, MemoryMarshal.AsBytes(sound.SelectMany(sample => new[] { sample, sample }).ToArray().AsSpan()).ToArray());
     }
 
     [Then("the web viewer says it reads a Line In")]

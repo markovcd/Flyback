@@ -171,6 +171,7 @@ flyback-cli complete song.fbks --at 4:12
 flyback-cli hover song.fbks --at 4:12
 flyback-cli levels song.fbks --of bass
 flyback-cli measure nebula.fbk LFO Mixer.out --seconds 10
+flyback-cli beats song.mp3 --json
 flyback-cli modules
 flyback-cli modules adsr
 flyback-cli pack nebula.fbk -o nebula.fbkb

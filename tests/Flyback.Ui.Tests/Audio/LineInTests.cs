@@ -1,11 +1,15 @@
+using System.Text.Json.Nodes;
 using Flyback.Core;
 using Flyback.Core.Graph;
+using Flyback.Core.Graph.Extras;
+using Flyback.Engine.Compile;
 using Flyback.Engine.Graph;
 using Flyback.Host;
 using Flyback.Plugins.Audio;
 using Flyback.Plugins.Hosting;
 using Flyback.Plugins.Settings;
 using Flyback.Plugins.Testing;
+using Flyback.Tests;
 using Flyback.Ui.Audio;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -78,6 +82,21 @@ public class LineInTests
 
         return builder.Wire(line, 0, speaker, OutputModule.LeftPort).Patch;
     }
+
+    /// <summary>A Clock In following the beat the Line In hears, on <paramref name="port"/> of the Output.</summary>
+    private static Patch OnTheBeat(int port)
+    {
+        var builder = new PatchBuilder(NodeCatalog.BuiltIn);
+
+        var clock = builder.Add(MidiModules.ClockTypeId, 0, 0);
+        clock.SetState(MidiClockExtra.StateKey, new JsonObject { [MidiClockExtra.DeviceField] = MidiSources.LineIn });
+        var output = builder.Add(OutputModule.TypeId, 0, 0, (OutputModule.VolumePort, 1f));
+
+        return builder.Wire(clock, 0, output, port).Patch;
+    }
+
+    private static LiveValues Pictured(Patch patch) =>
+        new(patch.CompileForVideo(NodeCatalog.BuiltIn).Program.LiveInputs);
 
     private static Patch Silent()
     {
@@ -277,6 +296,67 @@ public class LineInTests
 
         rig.Said.ShouldHaveSingleItem().ShouldContain("no sound input");
         rig.Speakers.Pump(Frames).ShouldAllBe(sample => sample == 0f);
+    }
+
+    [Fact]
+    public void A_sound_that_follows_the_heard_beat_opens_the_microphone_and_listens_for_it()
+    {
+        var microphone = new Microphone();
+        using var rig = new Rig(microphone);
+
+        rig.Play(OnTheBeat(OutputModule.LeftPort));
+
+        rig.Line.IsListening.ShouldBeTrue();
+        rig.Engine.HearsBeat.ShouldBeTrue();
+
+        rig.Play(ThroughLineIn());
+
+        rig.Line.IsListening.ShouldBeTrue();
+        rig.Engine.HearsBeat.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_picture_that_follows_the_heard_beat_opens_the_microphone_and_is_told_the_beat()
+    {
+        var microphone = new Microphone();
+        using var rig = new Rig(microphone);
+        var patch = OnTheBeat(OutputModule.ColorPort);
+        var picture = Pictured(patch);
+        var drawn = patch.CompileForVideo(NodeCatalog.BuiltIn).Program;
+        var music = ChordLoop.Play(100, 8);
+
+        rig.Play(patch);
+        rig.Line.IsListening.ShouldBeFalse();
+
+        rig.Line.Follow(picture);
+        rig.Line.IsListening.ShouldBeTrue();
+
+        for (var at = 0; at + Frames <= music.Length; at += Frames)
+        {
+            microphone.Say([.. music.Skip(at).Take(Frames).SelectMany(sample => new[] { sample, sample })]);
+            rig.Speakers.Pump(Frames);
+        }
+
+        rig.Engine.Listen(drawn, picture);
+
+        ((double)picture.Find(MidiSignal.ClockKey(MidiSources.LineIn, MidiSignal.Rate)).ShouldNotBeNull()).ShouldBe(100 / 60d, 0.02);
+
+        rig.Line.Follow(LiveValues.None);
+
+        rig.Line.IsListening.ShouldBeFalse();
+        rig.Engine.HearsBeat.ShouldBeFalse();
+        microphone.Closed.ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_beat_with_no_microphone_to_hear_it_says_it_is_the_clock_that_hears_nothing()
+    {
+        using var rig = new Rig(new Microphone(), works: false);
+
+        rig.Play(OnTheBeat(OutputModule.LeftPort));
+
+        rig.Said.ShouldHaveSingleItem().ShouldStartWith("A Clock In hears no beat");
+        rig.Engine.HearsBeat.ShouldBeFalse();
     }
 
     [Fact]

@@ -530,9 +530,9 @@ internal static class RenderCommand
     internal static bool WantsSound(bool still, bool hasPicture, bool reachesSound, CompiledPatch? picture) =>
         (!still && (!hasPicture || reachesSound)) || (picture is not null && Listens(picture));
 
-    // Whether the picture reads what the speakers played: a chart's buffer or a Meter's reading.
+    // Whether the picture reads what the sound's renderer hears: a chart's buffer, a Meter's reading or the beat in the Line In.
     internal static bool Listens(CompiledPatch program) =>
-        program.Taps.Count > 0 || program.LiveInputs.Any(MeterSignals.Is);
+        program.Taps.Count > 0 || program.LiveInputs.Any(MeterSignals.Is) || HeardBeat.ReadBy(program.LiveInputs);
 
     private static void Still(
         CompiledPatch program, CompiledPatch? audio, IFrameRenderer frames, RenderOptions options, ILineInSource? input)
@@ -545,6 +545,7 @@ internal static class RenderCommand
             {
                 Aspect = SynthRenderer.AspectOf(options.Width, options.Height),
                 Input = input,
+                Beat = HeardBeat.For(input, GlobalConstants.SampleRate, audio, program),
             };
 
         StillFrame.Draw(frames, program, options.At, options.Fps, options.Width, options.Height, pixels, stride, speaker, audio);
@@ -585,7 +586,7 @@ internal static class RenderCommand
     {
         // Nothing is drawn, but a patch reading Coordinates' aspect is still told
         // the frame it would have been drawn at.
-        var renderer = new AudioRenderer(oversample: options.Oversample) { Aspect = SynthRenderer.AspectOf(options.Width, options.Height), Input = heard };
+        var renderer = new AudioRenderer(oversample: options.Oversample) { Aspect = SynthRenderer.AspectOf(options.Width, options.Height), Input = heard, Beat = HeardBeat.For(heard, GlobalConstants.SampleRate, program) };
 
         Play(renderer, program, options.From);
 

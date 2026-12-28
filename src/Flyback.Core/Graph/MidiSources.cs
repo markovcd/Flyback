@@ -25,6 +25,9 @@ internal static class MidiSources
     /// <summary>The Ableton Link session on the network, which only a Clock In follows.</summary>
     public const string Ableton = "ableton-link";
 
+    /// <summary>The beat heard in the sound input, which only a Clock In follows.</summary>
+    public const string LineIn = "line-in";
+
     /// <summary>What the shell offers, and the keyboard alone until it has said.</summary>
     private static Func<IReadOnlyList<MidiSource>> ask = Alone;
 
@@ -65,8 +68,16 @@ internal static class MidiSources
         }
     }
 
-    /// <summary>Whatever a Clock In can follow: every instrument, and the Link session where this platform joins one.</summary>
-    public static IReadOnlyList<MidiSource> Clocks => networked ? [.. All, new MidiSource(Ableton, "Ableton Link session")] : All;
+    /// <summary>Whatever a Clock In can follow: every instrument, the beat in the sound input, and the Link session where this platform joins one.</summary>
+    public static IReadOnlyList<MidiSource> Clocks
+    {
+        get
+        {
+            MidiSource heard = new(LineIn, "The beat the Line In hears");
+
+            return networked ? [.. All, heard, new MidiSource(Ableton, "Ableton Link session")] : [.. All, heard];
+        }
+    }
 
     private static IReadOnlyList<MidiSource> Alone() =>
         [new MidiSource(Keyboard, "Computer keyboard")];

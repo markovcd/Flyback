@@ -4,6 +4,8 @@
 
 ### Modules
 
+- Clock In can follow the beat in the music the Line In hears, with or without a kick: pick "The beat the Line In hears".
+
 ### Presets
 
 ### Assistant
@@ -15,6 +17,8 @@
 ### Viewer
 
 ### Command line
+
+- Added `flyback-cli beats`: the tempo of a sound file and when each beat in it falls.
 
 ### Installing
 

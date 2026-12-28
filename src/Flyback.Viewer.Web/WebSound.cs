@@ -32,6 +32,12 @@ internal sealed class WebSound : IDisposable
     private readonly SoundPace pace;
     private readonly LineInFeed microphone;
 
+    /// <summary>The beat in <see cref="microphone"/>, handed to the renderer while something follows it.</summary>
+    private readonly HeardBeat beat;
+
+    /// <summary>Whether the editor's picture follows the beat, as the last <see cref="Watched"/> said.</summary>
+    private bool pictureFollows;
+
     private double rendered;
 
     /// <summary>
@@ -79,6 +85,9 @@ internal sealed class WebSound : IDisposable
         heard = Emptied(after?.heard, sound.LiveInputs) ?? new LiveValues(sound.LiveInputs);
         shown = picture is null ? LiveValues.None : new LiveValues(picture.LiveInputs);
         blocks = picture is null ? [heard] : [shown, heard];
+        beat = after?.beat ?? new HeardBeat(speakers.SampleRate);
+        pictureFollows = after?.pictureFollows ?? false;
+        Attend();
 
         // Where the panel's knobs rest until somebody turns them.
         patch.Seed(heard);
@@ -147,7 +156,7 @@ internal sealed class WebSound : IDisposable
 
         script?.Dispose();
 
-        speakers = new AudioRenderer(speakers.SampleRate, factor) { Aspect = speakers.Aspect, Input = microphone };
+        speakers = new AudioRenderer(speakers.SampleRate, factor) { Aspect = speakers.Aspect, Input = microphone, Beat = speakers.Beat };
         speakers.Prepare(sound);
         speakers.SeekTo(at);
         memory = speakers.DelayMemoryFor(sound);
@@ -157,8 +166,26 @@ internal sealed class WebSound : IDisposable
         pace.Renew();
     }
 
-    /// <summary>Whether the sound reads a Line In, so the page should have the microphone open.</summary>
-    public bool HearsMicrophone => sound.LiveInputs.Contains(LineInSignal.Left) || sound.LiveInputs.Contains(LineInSignal.Right);
+    /// <summary>Whether the sound reads a Line In, or either program follows the beat in it, so the page should have the microphone open.</summary>
+    public bool HearsMicrophone =>
+        sound.LiveInputs.Contains(LineInSignal.Left) || sound.LiveInputs.Contains(LineInSignal.Right) || speakers.Beat is not null;
+
+    /// <summary>Told which live inputs of the editor's picture <see cref="Readings"/> will be asked for, so the beat is listened for where it is one.</summary>
+    public void Watched(LiveValues watched)
+    {
+        pictureFollows = HeardBeat.ReadBy(watched.Keys);
+        Attend();
+    }
+
+    /// <summary>Has the renderer listen for the beat while something follows it, afresh where nothing did.</summary>
+    private void Attend()
+    {
+        var follows = pictureFollows || blocks.Any(block => HeardBeat.ReadBy(block.Keys));
+
+        if (follows && speakers.Beat is null) beat.Forget();
+
+        speakers.Beat = follows ? beat : null;
+    }
 
     /// <summary>Takes what the microphone just heard, as interleaved stereo frames.</summary>
     public void Overhear(ReadOnlySpan<float> interleavedStereo) => microphone.Write(interleavedStereo, channels: 2);
@@ -213,6 +240,7 @@ internal sealed class WebSound : IDisposable
         if (picture is null) return;
 
         Meters.Refresh(sound, memory, shown, heard);
+        speakers.Beat?.WriteTo(shown);
         Traces.Refresh(picture, sound, memory);
 
         SoundState.Write(picture, shown, state);
@@ -220,12 +248,13 @@ internal sealed class WebSound : IDisposable
 
     /// <summary>
     /// Measures the Meters <paramref name="watched"/> is keyed by, playing the readings
-    /// into the sound too, and leaves them in its storage in the order of its keys; and
+    /// into the sound too, reads the beat where it is asked for, and leaves them in its storage in the order of its keys; and
     /// refills <paramref name="charts"/>.
     /// </summary>
     public void Readings(LiveValues watched, IReadOnlyList<TapSpec> charts)
     {
         Meters.Refresh(sound, memory, watched, heard);
+        speakers.Beat?.WriteTo(watched);
         Traces.Refill(charts, sound, memory);
     }
 

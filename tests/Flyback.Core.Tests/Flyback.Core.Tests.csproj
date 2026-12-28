@@ -33,6 +33,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Repository.cs" Link="Shared\Repository.cs" />
     <Compile Include="..\Shared\DrumLoop.cs" Link="Shared\DrumLoop.cs" />
+    <Compile Include="..\Shared\ChordLoop.cs" Link="Shared\ChordLoop.cs" />
   </ItemGroup>
 
 </Project>

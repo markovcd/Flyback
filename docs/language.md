@@ -499,6 +499,7 @@ let keys = midi.in(device: "Launchkey 49", voice: 2)
 let kick = midi.in(device: "Syntakt", channel: 1)
 let pad  = midi.in(voices: 4)
 let box  = midi.clock(device: "Syntakt")
+let band = midi.clock(device: "line-in")
 let px   = expression(x, formula: "(floor(a * 45) + 0.5) / 45")
 let card = text(lines: "Hello|World", font: "tiny", line: beats)
 ```

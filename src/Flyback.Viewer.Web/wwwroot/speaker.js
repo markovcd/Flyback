@@ -271,6 +271,7 @@ function handle(data) {
     });
   } else if (data.watch !== undefined) {
     watched = flyback.Watch(data.watch, data.charts ?? [], data.windows ?? [], data.kinds ?? []);
+    lineIn = JSON.parse(flyback.Status()).lineIn ?? false;
     meters = data.meters;
   } else if (data.oversample !== undefined) {
     flyback.Oversample(data.oversample);

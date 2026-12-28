@@ -116,6 +116,7 @@ internal static class Program
             StillsCommand.Build(plugins),
             TutorialCommand.Build(plugins, json),
             AbletonCommand.Build(json),
+            BeatsCommand.Build(json),
             SendCommand.Build(plugins, settings, json),
         };
     }

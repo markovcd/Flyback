@@ -193,6 +193,7 @@ public static partial class WebExports
 
             var next = new WebSound(new Opened(load.Patch, keptFiles, keptFiles), (float)aspect, sound);
             if (sound is null && oversample is { } asked) next.Oversample = asked;
+            next.Watched(watched);
 
             sound?.Dispose();
             sound = next;
@@ -212,7 +213,7 @@ public static partial class WebExports
     }
 
     /// <summary>
-    /// Says which Meters <see cref="Readings"/> measures, by the names the editor's picture
+    /// Says which Meters, and whether the heard beat, <see cref="Readings"/> reads, by the names the editor's picture
     /// reads them on, and which charts it refills, by module, window and kind: a trace (0),
     /// a spectrum (1) or a beam (2). Answers how many floats the readings take.
     /// </summary>
@@ -220,6 +221,7 @@ public static partial class WebExports
     public static int Watch(string[] keys, string[] charts, double[] windows, int[] kinds)
     {
         watched = new LiveValues(keys);
+        sound?.Watched(watched);
         charted =
         [
             .. charts

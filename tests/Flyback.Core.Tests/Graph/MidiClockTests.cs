@@ -365,6 +365,25 @@ public class MidiClockTests
         Fresh([keyboard, session, box]).ShouldBe(Box);
     }
 
+    /// <summary>Following the heard beat opens the microphone, so a fresh clock never picks it on its own.</summary>
+    [Fact]
+    public void A_fresh_clock_never_follows_the_heard_beat()
+    {
+        MidiSource keyboard = new(MidiSources.Keyboard, "Computer keyboard");
+        MidiSource heard = new(MidiSources.LineIn, "The beat the Line In hears");
+        MidiSource box = new(Box, "Box");
+
+        Fresh([keyboard, heard]).ShouldBe(MidiSources.Keyboard);
+        Fresh([keyboard, heard, box]).ShouldBe(Box);
+    }
+
+    /// <summary>Whether a sound input is plugged in is for whoever plays the patch to say, as it is for a Line In.</summary>
+    [Fact]
+    public void A_clock_following_the_heard_beat_is_accepted_without_complaint()
+    {
+        Followed(MidiSources.LineIn).Issues.ShouldBeEmpty();
+    }
+
     [Fact]
     public void A_clock_following_the_link_session_where_none_can_be_joined_says_so()
     {

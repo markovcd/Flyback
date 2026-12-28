@@ -11,7 +11,8 @@ namespace Flyback.Core.Graph.Extras;
 /// A fresh one follows the instrument known to conduct, or else the first one
 /// plugged in, because the computer's keyboard has no clock and a module that
 /// defaulted to it would be a module that did nothing until somebody found the
-/// field. Never the Link session, since following it joins the network.
+/// field. Never the heard beat or the Link session, since following one opens the
+/// microphone and following the other joins the network.
 /// </remarks>
 public sealed record MidiClockExtra : NodeExtra
 {
@@ -33,7 +34,7 @@ public sealed record MidiClockExtra : NodeExtra
             DeviceField,
             "follows",
             [.. sources.Select(source => new ChoiceOption(source.Id, source.Name))],
-            Conductor(sources)) { Help = "The instrument whose clock it keeps time to, or the Ableton Link session on the network." },
+            Conductor(sources)) { Help = "What it keeps time to: an instrument's clock, the beat in the music the Line In hears, or the Ableton Link session on the network." },
     ];
 
     private static string Conductor(IReadOnlyList<MidiSource> sources)
@@ -42,7 +43,7 @@ public sealed record MidiClockExtra : NodeExtra
             if (source.Conducts) return source.Id;
 
         foreach (var source in sources)
-            if (source.Id is not (MidiSources.Keyboard or MidiSources.Ableton)) return source.Id;
+            if (source.Id is not (MidiSources.Keyboard or MidiSources.LineIn or MidiSources.Ableton)) return source.Id;
 
         return MidiSources.Keyboard;
     }
@@ -85,6 +86,6 @@ public sealed record MidiClockExtra : NodeExtra
     {
         var offered = string.Join(", ", MidiSources.Clocks.Where(source => source.Id != MidiSources.Keyboard).Select(source => source.Id));
 
-        return $"  midi   device, which instrument's clock it follows — one of {offered}, as a string; not a knob";
+        return $"  midi   device, which clock it follows — one of {offered}, as a string; not a knob; '{MidiSources.LineIn}' is the beat in the music the Line In hears";
     }
 }

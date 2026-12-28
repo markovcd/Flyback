@@ -90,7 +90,7 @@ internal sealed class Transport
 
         var relaid = midi.Lay(patch.Keyboard);
         midi.Follow(Blocks);
-        lineIn?.Follow();
+        lineIn?.Follow(Blocks);
 
         return relaid;
     }
@@ -99,7 +99,7 @@ internal sealed class Transport
     public void Start()
     {
         audio.Start();
-        lineIn?.Follow();
+        lineIn?.Follow(Blocks);
 
         // Each tick also hands the picture what the speakers just played: a Scope's
         // chart and a Meter's reading. No sound, no chart.
@@ -122,7 +122,7 @@ internal sealed class Transport
         if (preview is not null) preview.Clock = Paused ? () => frozenAt : null;
 
         audio.Stop();
-        lineIn?.Follow();
+        lineIn?.Follow(Blocks);
 
         if (preview is not null) audio.Deafen(preview.Live);
     }

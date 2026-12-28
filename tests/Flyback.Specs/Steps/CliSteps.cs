@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -55,30 +56,35 @@ public sealed class CliSteps(PatchContext context, IUnitTestRuntimeProvider runt
 
     /// <summary>A mono 16-bit WAV of a sine, a second long at the engine's rate.</summary>
     [Given("a {float} Hz tone saved as {string}")]
-    public void GivenToneSaved(float hertz, string name)
+    public void GivenToneSaved(float hertz, string name) => SaveSound(name, LineInSteps.Tone(hertz, GlobalConstants.SampleRate, 1));
+
+    [Given("{int} seconds of chords at {int} BPM, with no kick, saved as {string}")]
+    public void GivenChordsSaved(int seconds, int bpm, string name) => SaveSound(name, ChordLoop.Play(bpm, seconds));
+
+    [When("flyback-cli beats listens to {string}")]
+    public void WhenBeatsListens(string name) => Run("beats", Path(name));
+
+    [Then("it finds a beat at {int} BPM")]
+    public void ThenFindsABeat(int bpm)
     {
-        var tone = LineInSteps.Tone(hertz, GlobalConstants.SampleRate, 1);
-        var data = new byte[tone.Length * 2];
+        code.ShouldBe(Exit.Ok, said);
+        said.ShouldContain("Found the beat");
 
-        for (var i = 0; i < tone.Length; i++)
-            BitConverter.TryWriteBytes(data.AsSpan(i * 2), (short)(tone[i] * short.MaxValue));
+        var heard = Regex.Matches(said, @"([\d.]+) bpm")[^1].Groups[1].Value;
+        double.Parse(heard, CultureInfo.InvariantCulture).ShouldBe(bpm, 1);
+    }
 
+    [Then("the command says it hears no beat")]
+    public void ThenNoBeat()
+    {
+        code.ShouldBe(Exit.Problems, said);
+        said.ShouldContain("No beat heard.");
+    }
+
+    private void SaveSound(string name, float[] sound)
+    {
         using var file = File.Create(Path(name));
-        using var writer = new BinaryWriter(file);
-
-        writer.Write("RIFF"u8);
-        writer.Write(36 + data.Length);
-        writer.Write("WAVEfmt "u8);
-        writer.Write(16);
-        writer.Write((short)1);
-        writer.Write((short)1);
-        writer.Write(GlobalConstants.SampleRate);
-        writer.Write(GlobalConstants.SampleRate * 2);
-        writer.Write((short)2);
-        writer.Write((short)16);
-        writer.Write("data"u8);
-        writer.Write(data.Length);
-        writer.Write(data);
+        WavWriter.Write(file, sound, GlobalConstants.SampleRate, channels: 1);
     }
 
     /// <summary>A sine across and the same sine a quarter turn on up, at half full scale.</summary>

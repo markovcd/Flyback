@@ -78,7 +78,7 @@ internal static class BeatFollowModule
         "Hears the tempo in a gate of hits and keeps a beat to it: patch a Hits' 'kick' into 'in' to play "
         + "along with the music the Line In hears. Two even gaps between hits set the tempo; after that a "
         + "hit near the beat pulls the beat onto it and fine-tunes the tempo, hits off the beat are let be, "
-        + "and in a break it carries on at the last tempo. "
+        + "and in a break it carries on at the last tempo. Music with no clear kick is a Clock In's to follow. "
         + "Sound only: carry what it gives to the picture through a Bridge.")
     {
         Words = "tempo from a kick, beat tracking, tap tempo",

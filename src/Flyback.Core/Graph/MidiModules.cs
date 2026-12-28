@@ -86,22 +86,24 @@ internal static class MidiModules
                 Domain("in", "The clock the beat is carried forward on between ticks: Time without a wire."),
                 Num("nudge", 0f, -100f, 100f) with
                 {
-                    Help = "Milliseconds to run ahead of the machine, or behind it below nought, on top of "
+                    Help = "Milliseconds to run ahead of what it follows, or behind it below nought, on top of "
                         + "the sound device's own latency. Turn it until the two kicks land as one.",
                 },
             ],
             [
                 Num("beats") with
                 {
-                    Help = "The beats since it pressed Start, held while it is stopped. Patch it into "
-                        + "the 'in' of a sequencer for one step per beat.",
+                    Help = "The beats since the machine pressed Start, held while it is stopped, or since the "
+                        + "beat was found in music. Patch it into the 'in' of a sequencer for one step per beat.",
                 },
-                Num("bpm", 120f, 20f, 300f) with { Help = "The tempo it is sending." },
-                Num("running", 0f, 0f, 1f) with { Help = "High between Start and Stop." },
-                Num("reset", 0f, 0f, 1f) with { Help = "Fires on Start." },
+                Num("bpm", 120f, 20f, 300f) with { Help = "The tempo it follows." },
+                Num("running", 0f, 0f, 1f) with { Help = "High between Start and Stop, or once a beat is found." },
+                Num("reset", 0f, 0f, 1f) with { Help = "Fires on Start, or when a beat is found." },
             ],
             EmitClock,
-            "The clock of a drum machine or sequencer, followed.")
+            "The clock of a drum machine or sequencer, followed, or the beat in the music the Line In hears, "
+            + "kick or none. Music takes a few seconds to find and may be heard at half or double its "
+            + "tempo; where the bar starts is not known. Wear headphones, or it follows its own sound.")
         {
             Words = "follow an external clock",
             Extras = [new MidiClockExtra()],

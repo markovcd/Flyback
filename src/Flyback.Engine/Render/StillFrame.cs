@@ -47,6 +47,7 @@ internal static class StillFrame
             }
 
             Meters.Refresh(sound, speaker.Memory, heard);
+            speaker.Beat?.WriteTo(heard);
             Traces.Refresh(picture, sound, speaker.Memory);
         }
 

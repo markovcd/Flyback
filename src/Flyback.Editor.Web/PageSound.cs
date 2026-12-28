@@ -151,7 +151,7 @@ internal sealed partial class PageSound(PluginCatalog plugins) : UnplayedSound
         for (var i = 0; i < values.Length; i++)
         {
             // ReSharper disable once CompareOfFloatsByEqualityOperator
-            if (values[i] == told[i] || MeterSignals.Is(keys[i])) continue;
+            if (values[i] == told[i] || Worked(keys[i])) continue;
 
             told[i] = values[i];
             (changed ??= []).Add(keys[i]);
@@ -161,13 +161,16 @@ internal sealed partial class PageSound(PluginCatalog plugins) : UnplayedSound
         if (changed is not null) JsPlay([.. changed], [.. to!]);
     }
 
+    /// <summary>Whether the worker works <paramref name="key"/> out itself: a Meter's reading, or the beat it hears.</summary>
+    private static bool Worked(string key) => MeterSignals.Is(key) || HeardBeat.Is(key);
+
     /// <summary>
     /// Names the Meters <paramref name="live"/> reads and the charts <paramref name="taps"/>
     /// draws to the worker, when they are not the ones it was last told.
     /// </summary>
     private void Watch(LiveValues live, IReadOnlyList<TapSpec> taps)
     {
-        var keys = live.Keys.Where(MeterSignals.Is).ToArray();
+        var keys = live.Keys.Where(Worked).ToArray();
         (Guid Node, float Window, ChartKind Chart)[] charts = [.. taps.Select(tap => (tap.Node, tap.Window, tap.Chart))];
 
         if (keys.AsSpan().SequenceEqual(watched) && charts.AsSpan().SequenceEqual(charted)) return;

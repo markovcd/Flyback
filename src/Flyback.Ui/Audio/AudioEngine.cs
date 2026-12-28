@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
+using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
 using Flyback.Plugins.Audio;
 using Flyback.Ui.Capture;
@@ -50,6 +51,9 @@ internal sealed class AudioEngine(AudioSetup sound, IlCompiler? compiler = null)
     private string? backend = sound.Output?.Name;
     private State activeState = new(CompiledPatch.Silent, null, LiveValues.None, new AudioRenderer(sound.Device.SampleRate));
     private IAudioSink? capture;
+
+    /// <summary>The beat in <see cref="lineIn"/>, handed to the renderer while something follows it.</summary>
+    private readonly HeardBeat beat = new(sound.Device.SampleRate);
 
     /// <summary>What a Line In hears, handed to every renderer made here.</summary>
     private ILineInSource? lineIn;
@@ -167,7 +171,7 @@ internal sealed class AudioEngine(AudioSetup sound, IlCompiler? compiler = null)
             var state = Volatile.Read(ref activeState);
             if (value == state.Renderer.Oversample) return;
 
-            var renderer = new AudioRenderer(state.Renderer.SampleRate, value) { Aspect = Volatile.Read(ref aspect), Input = lineIn };
+            var renderer = new AudioRenderer(state.Renderer.SampleRate, value) { Aspect = Volatile.Read(ref aspect), Input = lineIn, Beat = state.Renderer.Beat };
             renderer.SeekTo(state.Renderer.Time);
             renderer.Prepare(state.Program);
 
@@ -182,6 +186,18 @@ internal sealed class AudioEngine(AudioSetup sound, IlCompiler? compiler = null)
         {
             lineIn = value;
             Volatile.Read(ref activeState).Renderer.Input = value;
+        }
+    }
+
+    public bool HearsBeat
+    {
+        get => Volatile.Read(ref activeState).Renderer.Beat is not null;
+        set
+        {
+            if (value == HearsBeat) return;
+            if (value) beat.Forget();
+
+            Volatile.Read(ref activeState).Renderer.Beat = value ? beat : null;
         }
     }
 
@@ -300,6 +316,7 @@ internal sealed class AudioEngine(AudioSetup sound, IlCompiler? compiler = null)
         // written into it before the swap, so no buffer hears it empty.
         var live = new LiveValues(program.LiveInputs);
         Lead(live);
+        renderer.Beat?.WriteTo(live);
         seed?.Invoke(live);
 
         Volatile.Write(ref activeState, new State(program, memory, live, renderer));
@@ -339,6 +356,7 @@ internal sealed class AudioEngine(AudioSetup sound, IlCompiler? compiler = null)
 
         Traces.Refresh(drawn, state.Program, state.Memory);
         Meters.Refresh(state.Program, state.Memory, watching, state.Live);
+        state.Renderer.Beat?.WriteTo(watching);
     }
 
     /// <summary>
