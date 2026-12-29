@@ -85,7 +85,7 @@ internal sealed class PatchWalk
     // Sockets that take one number however wide they are declared.
     private readonly IReadOnlySet<(Guid Node, int Port)> narrowed;
 
-    private readonly Dictionary<(Guid Node, int Port, int Voice), int> planes = [];
+    private readonly Dictionary<(Guid Node, int Port, int Voice), Slot> planes = [];
     private readonly Queue<(Connection Wire, int Slot, int Voice)> loops = new();
 
     /// <param name="expanded">The graph to lower.</param>
@@ -280,13 +280,14 @@ internal sealed class PatchWalk
         foreach (var (slot, carries) in fills) emitter.PlaneWrite(slot, carries);
 
         var value = pack();
+        var ops = emitter.ToProgram(value, remembers: hears, out var owners);
 
         // Once however many voices said it.
         var said = issues.Distinct().ToList();
 
         return new CompileResult(
             new CompiledPatch(
-                emitter.ToProgram(value),
+                ops,
                 emitter.RegisterCount,
                 value.Base,
                 value.Width,
@@ -294,7 +295,7 @@ internal sealed class PatchWalk
                 taps,
                 emitter.LiveInputs,
                 emitter.Pictures,
-                emitter.Owners),
+                owners),
             said);
     }
 
@@ -737,7 +738,8 @@ internal sealed class PatchWalk
     {
         var output = (wire.SourceNode, wire.SourcePort, at);
 
-        if (planes.TryGetValue(output, out var already)) return emitter.PlaneRead(already);
+        // One read serves every reader, as the plane is written only once they are all lowered.
+        if (planes.TryGetValue(output, out var already)) return already;
 
         // Said here because nothing is claiming it from inside an emit
         // function: the plane belongs to the wire, and a wire is named by its
@@ -751,10 +753,9 @@ internal sealed class PatchWalk
 
         emitter.Owner = outer;
 
-        planes[output] = slot;
         loops.Enqueue((wire, slot, at));
 
-        return emitter.PlaneRead(slot);
+        return planes[output] = emitter.PlaneRead(slot);
     }
 
     // The wire that is actually feeding a socket. One running backwards anywhere

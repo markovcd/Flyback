@@ -241,9 +241,7 @@ void main()
     float r42 = r20 - r4;
     vec2 w43 = dad(dml(w0, vec2(r39, 0.0)), vec2(r4, 0.0)); float r43 = w43.x + w43.y;
     float r44 = at2(r42, r41);
-    vec2 w45 = dml(w43, vec2(r7, 0.0)); float r45 = w45.x + w45.y;
-    float r46 = 0.0;
-    float r47 = r44 + (r45 - r44) * r46;
+    float r47 = r44;
     float r48 = cos(r47);
     float r49 = r40 * r48;
     float r50 = r17 + r49;

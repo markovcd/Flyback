@@ -24,6 +24,8 @@
 
 ### Performance
 
+- The picture skips work that modules such as the Phaser do only for the sound, and loops inside pack modules cost less.
+
 ### Fixes
 
 - A minus before a note or a time, `rise: -100ms`, is refused in the text.

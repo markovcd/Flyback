@@ -6,8 +6,8 @@ namespace Flyback.Engine.Packs;
 /// <param name="Patch">The expanded patch, or the one given where it placed no pack module.</param>
 /// <param name="Drawn">The patch given, where a wire still ends on a placed module's own socket and so on its range.</param>
 /// <param name="Delayed">
-/// The sockets whose wires close a loop round a placed module, so the wire that carries the
-/// evaluation before is the one the canvas draws that way and never one inside the module.
+/// The sockets whose wires carry the evaluation before: those that close a loop round a placed
+/// module on the canvas, and those a module's body closes one of its own into.
 /// </param>
 /// <param name="Narrowed">The sockets fed through a placed module's input that carries one number, so a color is narrowed there as a plugin's input narrows it.</param>
 /// <param name="Outlets">For each placed module switched on, the inside socket each of its outputs comes from.</param>

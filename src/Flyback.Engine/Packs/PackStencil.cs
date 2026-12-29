@@ -10,7 +10,9 @@ namespace Flyback.Engine.Packs;
 /// <param name="Inner">The modules and wires the body builds, with the stand-ins and nothing it does not reach.</param>
 /// <param name="Sockets">The stand-in for each input, in order.</param>
 /// <param name="Results">The stand-in taking each output, in order.</param>
-internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IReadOnlyList<Guid> Results)
+/// <param name="Delayed">The sockets whose wires carry the evaluation before: those the body closes a loop into with <c>&lt;-</c>.</param>
+internal sealed record PackStencil(
+    Patch Inner, IReadOnlyList<Guid> Sockets, IReadOnlyList<Guid> Results, IReadOnlySet<(Guid Node, int Port)> Delayed)
 {
     /// <summary>
     /// Builds <paramref name="module"/> from the <paramref name="pack"/> it was read in, its
@@ -67,7 +69,9 @@ internal sealed record PackStencil(Patch Inner, IReadOnlyList<Guid> Sockets, IRe
         // The harness's names are nobody's to read in a complaint about the patch.
         foreach (var node in patch.Nodes.Where(n => n.Name is { } name && (inputs.Contains(name) || outputs.Contains(name)))) node.Name = null;
 
-        return (new PackStencil(Reached(joined, results), sockets, results), [], placed);
+        var body = Reached(joined, results);
+
+        return (new PackStencil(body, sockets, results, Cycles.Closing(body, load.BackWires)), [], placed);
 
         // A mistake in what is written after the pack is one in what the module takes or gives.
         LanguageIssue OnThePack(LanguageIssue issue) => issue.Line <= PatchLanguage.LinesOf(pack)

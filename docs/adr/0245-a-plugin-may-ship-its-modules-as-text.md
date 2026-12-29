@@ -41,3 +41,10 @@ presets that use them play and draw the same, bit for bit.
   `ContractSurfaceTests`.
 - The other plugins stay in C#. What the text cannot say yet, module by module, is in
   `docs/handoff/module-packs.md`.
+
+## Amendment · 2026-12-29
+
+**The Phaser costs what the C# one did.** It keeps five numbers rather than nine, since a loop in
+a body is cut where the text writes it (ADR-0242), and none on the picture, since what
+`interval().remembers` turns off is not worked out there (ADR-0096). Two ops more than the C#
+are left on the sound, the level and offset of the Sine it sweeps by.

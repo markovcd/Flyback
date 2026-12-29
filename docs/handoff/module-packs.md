@@ -112,8 +112,10 @@ on the clock or a coordinate, be shown as a note, a time or a whole number, and 
 | A right input that rests on the left one (`NormalledFrom`) | Most of Mastering |
 | An editor of its own in the inspector | Overtones, Plate, Fractal, Layer, Text, Path |
 
-Moving a picture module also has to be measured first: a cycle keeps a plane a pixel, and
-the ops a body makes are run for every one.
+A body compiles to the ops the C# would emit, give or take a few: Circle, Rotate 3D, Mandelbrot
+and Raymarch written as text draw the same bytes at the same speed. A loop keeps a plane a pixel
+where the picture reads it, so a module whose memory is for the sound mixes itself out by
+`interval().remembers`, as the Phaser does. Measure each before it moves.
 
 Every one of these plugins is already linked into the phones and the web editor, so moving
 them brings a user nothing new there.

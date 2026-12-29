@@ -223,7 +223,7 @@ public class PlateTests
             ? vigil.CompileForAudio(Catalog, played: true).Program
             : vigil.CompileForVideo(Catalog, played: true).Program;
 
-        program.PlaneCount.ShouldBe(heard ? 3 + 3 + 5 : 3 + 5);
+        program.PlaneCount.ShouldBe(heard ? 3 + 3 + 3 : 3 + 5);
     }
 
     private static int Crossings(float[] samples)

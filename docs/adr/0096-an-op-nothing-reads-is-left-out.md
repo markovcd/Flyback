@@ -89,3 +89,20 @@ together, which is not worth it for what is there to win.
 A test that counts ops now counts the ones that matter. Three did otherwise and
 said so in their comments — "which emits all five of its outputs whether or not
 a wire takes them" — and now pin what they were about.
+
+## Amendment · 2026-12-29
+
+**A plane nothing reads is left out, with the loop that fills it.** What fills a plane is
+kept only where an op that is kept reads that plane, so the pass follows a plane from its
+read to its writes. The planes left are numbered afresh and their owners with them. A plane
+is a value for every pixel, and in the speakers' program a cell on every sample: Harmonograph's
+ink is no longer worked out by the ear.
+
+**The picture's program leaves out what only a memory would use.** It runs with no cells, so
+there a cell reads nought, filling one does nothing, and what `HasMemory` turns off is not
+worked out: a mix whose `t` is nought times something is its first side. Two answers
+differ. An infinity that is turned off is left out, where nought times infinity was no number.
+And a nought may come out with the other sign, which only `atan2` tells apart: a shader never
+promised to keep it. The backends are handed the
+shorter program, so they agree as before. All 65 shipped presets play and draw the same bytes;
+Daisy Bell's picture goes from 794 ops to 468, First notes' from 263 to 126.

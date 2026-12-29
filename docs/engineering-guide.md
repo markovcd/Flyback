@@ -165,9 +165,10 @@ never renumbered: the number is what a plugin bakes in. `OpShape` is the table o
 each opcode's inputs, outputs and whether it must be kept.
 
 **Unread ops are swept** ([0096](adr/0096-an-op-nothing-reads-is-left-out.md)).
-`Emitter.ToProgram` makes one backward pass and drops any op whose outputs nothing
-reads, except the ones `OpShape.Kept` names: ops with no output, and `Delay`,
-`Allpass` and `Phase`, which own memory by position.
+`Emitter.ToProgram` drops any op whose outputs nothing reads, except the ones
+`OpShape.Kept` names: ops with no output, and `Delay`, `Allpass` and `Phase`, which own
+memory by position. A plane's write goes too where nothing kept reads the plane, and the
+picture's program, which has no cells, leaves out whatever `HasMemory` turns off.
 
 **A pixel runs only what a pixel changes**
 ([0064](adr/0064-a-pixel-runs-only-what-a-pixel-changes.md)). `FramePlan` gives
@@ -176,7 +177,8 @@ sorts the program into three runs. Most of a large patch lands in `Frame` and
 runs once.
 
 **A cycle carries its own delay** ([0075](adr/0075-a-cycle-carries-its-own-delay.md)).
-`Cycles.Backwards` finds the wire that closes each loop. That wire is read from a
+`Cycles.Backwards` finds the wire that closes each loop, except inside a pack's module,
+where it is the one the text writes with `<-` (`Cycles.Closing`). That wire is read from a
 plane cell rather than followed, and every write is emitted at the end of the
 program, so each read precedes each write and the latency is one evaluation.
 

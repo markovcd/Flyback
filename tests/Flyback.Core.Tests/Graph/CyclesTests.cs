@@ -171,4 +171,60 @@ public class CyclesTests
         result.HasErrors.ShouldBeFalse(string.Join("; ", result.Issues.Select(i => i.Message)));
         result.Program.PlaneCount.ShouldBe(1);
     }
+
+    // --- wires somebody wrote to be the ones that close a loop ----------------
+
+    /// <summary>A ring written with two is delayed at the one that closed it, the first being a wire until then.</summary>
+    [Fact]
+    public void Of_two_written_in_one_ring_only_the_last_closes_it()
+    {
+        var first = b.Add("math.add", 0, 0);
+        var second = b.Add("math.mul", 200, 0);
+
+        b.Wire(first, 0, second, 0).Wire(second, 0, first, 0);
+
+        Cycles.Closing(b.Patch, [(first.Id, 0), (second.Id, 0)]).ShouldBe([(second.Id, 0)]);
+        Cycles.Closing(b.Patch, [(second.Id, 0), (first.Id, 0)]).ShouldBe([(first.Id, 0)]);
+    }
+
+    /// <summary>However many read what is held, each socket it is written back into closes the loop.</summary>
+    [Fact]
+    public void One_written_into_each_of_two_readers_closes_a_loop_at_both()
+    {
+        var gap = b.Add("math.sub", 0, 0);
+        var low = b.Add("math.add", 200, 0);
+        var next = b.Add("math.mul", 400, 0);
+
+        b.Wire(gap, 0, low, 0).Wire(low, 0, next, 0).Wire(next, 0, gap, 1).Wire(next, 0, low, 1);
+
+        Cycles.Closing(b.Patch, [(gap.Id, 1), (low.Id, 1)]).ShouldBe([(gap.Id, 1), (low.Id, 1)], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void One_written_where_there_is_no_loop_or_no_wire_closes_nothing()
+    {
+        var first = b.Add("math.add", 0, 0);
+        var second = b.Add("math.mul", 200, 0);
+
+        b.Wire(first, 0, second, 0);
+
+        Cycles.Closing(b.Patch, [(second.Id, 0), (first.Id, 1), (Guid.NewGuid(), 0)]).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// What a module hears is looked up once for wires written from it in a row, so one drawn
+    /// in between has to be heard: here the last closes a loop only through the one before.
+    /// </summary>
+    [Fact]
+    public void One_closes_a_loop_through_another_written_before_it()
+    {
+        var first = b.Add("math.add", 0, 0);
+        var second = b.Add("math.mul", 200, 0);
+        var third = b.Add("math.sub", 400, 0);
+        var aside = b.Add("math.sin", 400, 200);
+
+        b.Wire(third, 0, aside, 0).Wire(first, 0, second, 0).Wire(second, 0, third, 0).Wire(third, 0, first, 0);
+
+        Cycles.Closing(b.Patch, [(aside.Id, 0), (second.Id, 0), (third.Id, 0), (first.Id, 0)]).ShouldBe([(first.Id, 0)]);
+    }
 }

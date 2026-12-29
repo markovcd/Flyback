@@ -40,6 +40,9 @@ public sealed record LanguageLoad(Patch Patch, IReadOnlyList<LanguageIssue> Issu
     /// <summary>What was read, for a pack, whose modules are each built from it.</summary>
     internal IReadOnlyList<Ast.Statement> Statements { get; init; } = [];
 
+    /// <summary>For a pack, every socket the text wired with <c>&lt;-</c>, in the order written.</summary>
+    internal IReadOnlyList<(Guid Node, int Port)> BackWires { get; init; } = [];
+
     /// <summary>Whether the text built, warnings or not.</summary>
     public bool Ok => Errors == 0;
 

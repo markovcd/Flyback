@@ -121,6 +121,8 @@ internal sealed class PackExpansion
 
             var reader = copies[wire.TargetNode];
 
+            if (stencil.Delayed.Contains((wire.TargetNode, wire.TargetPort))) delayed.Add((reader.Id, wire.TargetPort));
+
             if (inner is not null) patch.Connections.Add(new Connection(inner.Id, wire.SourcePort, reader.Id, wire.TargetPort));
             else if (feeding[input] is null && def.Inputs[input].NormalledTo is null && catalog.Require(reader.TypeId).Inputs[wire.TargetPort].NormalledTo is null) Rests(input).On(reader, wire.TargetPort);
             else patch.Connections.Add(Joined(Fed(input), reader.Id, wire.TargetPort));

@@ -690,6 +690,7 @@ public sealed class DelayState
     public double ReadPlane(int slot) => planes[slot];
 
     /// <summary>Puts a value in plane <paramref name="slot"/>, bounded as <see cref="WriteUnit"/> is.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WritePlane(int slot, double value) =>
         planes[slot] = double.IsNormal(value) ? Math.Clamp(value, -16d, 16d) : 0d;
 

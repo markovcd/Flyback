@@ -99,6 +99,77 @@ internal static class Cycles
     }
 
     /// <summary>
+    /// Which of the sockets in <paramref name="written"/> a loop is closed into, each wire taken
+    /// in turn: one that comes back to its own module once those before it are drawn, less the
+    /// ones already closing a loop. So a loop written with two of them is delayed once.
+    /// </summary>
+    /// <remarks>
+    /// Where a loop is cut decides how many values it keeps: a value held in one module and read
+    /// by two is one plane where it is written back, and two where <see cref="Backwards"/> leaves
+    /// each reader.
+    /// </remarks>
+    public static IReadOnlySet<(Guid Node, int Port)> Closing(Patch patch, IReadOnlyList<(Guid Node, int Port)> written)
+    {
+        var closing = new HashSet<(Guid Node, int Port)>();
+
+        if (written.Count == 0) return closing;
+
+        // Numbers for modules, as a pack is free to write a search this long over and over.
+        var numbers = patch.Nodes.Select((node, at) => (node.Id, at)).ToDictionary(pair => pair.Id, pair => pair.at);
+        var sources = new List<int>[numbers.Count];
+        var late = written.ToHashSet();
+        var wires = new Dictionary<(Guid Node, int Port), (int From, int To)>();
+        var heard = new int[numbers.Count];
+        var (search, searched) = (0, -1);
+
+        foreach (var wire in patch.Connections)
+        {
+            if (!numbers.TryGetValue(wire.SourceNode, out var from) || !numbers.TryGetValue(wire.TargetNode, out var to)) continue;
+
+            if (late.Contains((wire.TargetNode, wire.TargetPort))) wires[(wire.TargetNode, wire.TargetPort)] = (from, to);
+            else (sources[to] ??= []).Add(from);
+        }
+
+        foreach (var socket in written)
+        {
+            if (!wires.Remove(socket, out var wire)) continue;
+
+            if (searched != wire.From) Listen(wire.From);
+
+            if (heard[wire.To] == search)
+            {
+                closing.Add(socket);
+                continue;
+            }
+
+            // Not in what was last searched, so that still holds.
+            (sources[wire.To] ??= []).Add(wire.From);
+        }
+
+        return closing;
+
+        // Marks everything `from` hears, going back along the wires drawn so far.
+        void Listen(int from)
+        {
+            var next = new Stack<int>([from]);
+
+            searched = from;
+            heard[from] = ++search;
+
+            while (next.TryPop(out var at))
+            {
+                foreach (var source in sources[at] ?? [])
+                {
+                    if (heard[source] == search) continue;
+
+                    heard[source] = search;
+                    next.Push(source);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The wires of <paramref name="patch"/> the compiler delays: those that close
     /// a loop once its buses are joined, named as they are drawn.
     /// </summary>

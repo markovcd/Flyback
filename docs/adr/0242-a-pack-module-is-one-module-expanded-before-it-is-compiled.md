@@ -72,3 +72,16 @@ wires are drawn into it.
 **A body's buses are its own.** The stencil keeps a Send and its Receives as the wire they stand
 for, so two copies of a module never hear each other's, nor the patch's. A Receive with no Send
 in the body is refused, since a module is fed through its sockets.
+
+## Amendment · 2026-12-29
+
+**A loop inside a body is delayed where the text writes `<-`.** `Cycles.Backwards` cuts a loop
+where it leaves the module nearest the Output, so a value held in one module and read by two was
+kept twice, once for each reader: a lowpass kept two numbers where the same one in C# keeps one.
+A stencil now carries the sockets its body closes a loop into (`Cycles.Closing`, `PackStencil.Delayed`),
+and the walk is handed them with the ones the canvas draws. The wires are taken in the order
+written, and one that closes no loop with those before it is a wire like any other, so a ring
+written with two is still one evaluation deep. What a module hears is searched for once for all
+the wires written from it in a row, so a pack at the caps opens no slower than it did.
+
+A patch's own text is cut as the canvas draws it, as before: there the dashed wire is what is seen.

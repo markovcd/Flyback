@@ -266,7 +266,7 @@ public class CycleInvariants
     }
 
     /// <summary>
-    /// An output that closes two loops is one plane, read twice and written once
+    /// An output that closes two loops is one plane, read once and written once
     /// — otherwise the same delayed value would be kept in two places and cost
     /// two planes to say one number.
     /// </summary>
@@ -291,7 +291,7 @@ public class CycleInvariants
         var program = b.Patch.CompileForAudio().Program;
 
         program.PlaneCount.ShouldBe(1);
-        program.Ops.Count(o => o.Code == OpCode.PlaneRead).ShouldBe(2);
+        program.Ops.Count(o => o.Code == OpCode.PlaneRead).ShouldBe(1);
         program.Ops.Count(o => o.Code == OpCode.PlaneWrite).ShouldBe(1);
     }
 

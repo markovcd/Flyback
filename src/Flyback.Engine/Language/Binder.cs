@@ -44,6 +44,7 @@ public sealed class Binder
 
     /// <summary>Plugins a <c>requires</c> line named that this build does not have.</summary>
     private readonly List<string> missing = [];
+    private readonly BackWires backWires = new();
 
     /// <summary>The line each top-level name is bound on, for saying so where one is read above it.</summary>
     private readonly Dictionary<string, int> boundOn = [];
@@ -97,6 +98,9 @@ public sealed class Binder
     /// <summary>The module pack the text opened by saying it is, once <see cref="Build"/> has run.</summary>
     public PackHeader? Pack => head.Header;
 
+    /// <summary>For a pack, every socket the text wired with <c>&lt;-</c>, in the order written, once <see cref="Build"/> has run.</summary>
+    internal IReadOnlyList<(Guid Node, int Port)> BackWires { get; private set; } = [];
+
     /// <summary>The <c>module</c> defs the pack offers, once <see cref="Build"/> has run.</summary>
     internal IReadOnlyList<OfferedModule> Offered => offers.Offered;
 
@@ -148,9 +152,12 @@ public sealed class Binder
         // A call to a Maths module the Expression stands for, and the sums and
         // calls around it, arrive as the Expressions a preset's do (ADR-0109).
         var into = new Dictionary<Guid, Guid>();
+        var drawn = patch.Connections.ToList();
         ExpressionFusion.Fuse(patch, modules, into);
         sourceSites.Folded(into);
         levels.Folded(into);
+
+        if (Pack is not null) BackWires = backWires.Sockets(drawn, into, patch);
 
         // Positions are not in the language, so they are worked out afterwards
         // by the same layout the editor uses on a pasted fragment (ADR-0044).
@@ -495,6 +502,7 @@ public sealed class Binder
         if (Bind(statement.Value, scope) is not { } value) return;
 
         wiring.Feed(value, 0, node.Id, port, statement.Line, statement.Column);
+        if (patch.IncomingTo(node.Id, port) is { } wire) backWires.Add(wire);
     }
 
     /// <summary>

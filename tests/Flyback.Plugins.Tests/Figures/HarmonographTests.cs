@@ -107,16 +107,15 @@ public class HarmonographTests
     }
 
     /// <summary>
-    /// A plane write is a root the compiler keeps, so the speakers' program carries the
-    /// ink and the last frame too, as cells nobody reads: the price of one lowering for
-    /// both sinks, about thirty ops a sample.
+    /// The strike is all the speakers' program carries: the ink and the last frame are
+    /// planes only the picture reads.
     /// </summary>
     [Fact]
     public void The_chord_keeps_its_strike_in_planes_and_no_cell()
     {
         var program = Wired(Harmonograph, Left, OutputModule.LeftPort).CompileForAudio(Catalog).Program;
 
-        program.PlaneCount.ShouldBe(5);
+        program.PlaneCount.ShouldBe(3);
         program.UnitCount.ShouldBe(0);
     }
 }

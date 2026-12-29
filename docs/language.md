@@ -1003,8 +1003,10 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   24 by 24 square, 2000 characters at most, drawn in the category's color.
 - **`out` lines end a body with several outputs**, each with a name and its help. A body
   with none has the one output `out`.
-- **A body with memory** is a cycle, as in section 12. `interval()` gives it the seconds
-  since the last sample and whether it remembers at all, so a filter can turn hertz.
+- **A body with memory** is a cycle, as in section 12, delayed at the socket its `<-` closes
+  the loop into. `interval()` gives it the seconds since the last sample and whether it
+  remembers at all, so a filter can turn hertz. A module for the sound mixes itself out by
+  `clock.remembers`, and then costs the picture nothing.
 
 Install a pack by opening its `.fbks` in Flyback, from the Packs tab of the plugins window
 (PACKS on the toolbar in the web editor and on a phone), or with

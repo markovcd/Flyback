@@ -209,7 +209,7 @@ public class ModulationTests
     // --- the phaser ------------------------------------------------------------
 
     /// <summary>
-    /// Two loops in each of four stages and one round them all, plus the two cells the
+    /// One value kept in each of four stages and one round them all, plus the two cells the
     /// emitter keeps for the clock and the flag. No delay line at all.
     /// </summary>
     [Fact]
@@ -218,7 +218,7 @@ public class ModulationTests
         var program = Audio(PhaserType, 0);
 
         program.DelayLengths.ShouldBeEmpty();
-        program.PlaneCount.ShouldBe(9);
+        program.PlaneCount.ShouldBe(5);
         program.UnitCount.ShouldBe(2);
     }
 
@@ -327,7 +327,7 @@ public class ModulationTests
 
         // Three lines for the ear: the flanger's one and the chorus's two.
         audio.Program.DelayLengths.Count.ShouldBe(3);
-        audio.Program.PlaneCount.ShouldBe(9);
+        audio.Program.PlaneCount.ShouldBe(5);
 
         // And none at all for the eye, because nothing is wired to the color.
         video.Program.DelayLengths.ShouldBeEmpty();

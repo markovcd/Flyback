@@ -150,11 +150,12 @@ internal static class OpShape
 
     /// <summary>
     /// Whether the op stays in a program that never reads its result — see
-    /// <see cref="Emitter.ToProgram(Slot)"/>.
+    /// <see cref="Emitter.ToProgram(Slot, bool)"/>.
     /// </summary>
     /// <remarks>
     /// An op that writes no register is kept because a register was never what it
-    /// was for. One that owns memory by position is kept because the position is
+    /// was for, except that a plane's write goes with the plane where nothing reads
+    /// it. One that owns memory by position is kept because the position is
     /// the memory: a renderer hands out delay lines and phase cells in the order
     /// these ops run, and <see cref="StateOwners"/> names their modules in the
     /// same order, so taking one out would hand every one after it its

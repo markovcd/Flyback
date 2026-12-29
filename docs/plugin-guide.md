@@ -500,7 +500,7 @@ return
 ];
 ```
 
-> **What the video path does on its own.** With no state passed, `UnitRead` gives zero and `UnitWrite` goes nowhere (only a plane is kept), a Delay hands its input straight through, and Phase becomes the multiply it replaced. Those fallbacks are total and will not crash, but whether they mean anything is yours to decide. A delay line becomes a wire for free; a bank of allpass stages becomes whatever the arithmetic happens to leave, which is why it should say so explicitly instead.
+> **What the video path does on its own.** With no state passed, `UnitRead` gives zero and `UnitWrite` goes nowhere (only a plane is kept), a Delay hands its input straight through, and Phase becomes the multiply it replaced. What is mixed out by `HasMemory` is not worked out at all. Those fallbacks are total and will not crash, but whether they mean anything is yours to decide. A delay line becomes a wire for free; a bank of allpass stages becomes whatever the arithmetic happens to leave, which is why it should say so explicitly instead.
 
 > **A module for the eye has one more gate.** The preview draws on the GPU, and a table read (`em.Table`, which is a clip or a trace) is a float texture there, read as the interpreter reads it. Cells and delay lines lower to the same no-state fallback the interpreter uses on the video path, so the two backends still agree. Planes are kept by the shader as well, as channels of a float render target; a graphics context that cannot provide one draws the frame on the CPU instead. If your module is for the picture, keep it to arithmetic.
 

@@ -46,6 +46,7 @@ public static class PatchLanguage
             Pack = binder.Pack,
             Modules = Offered(binder, source),
             Statements = binder.Pack is null ? [] : statements,
+            BackWires = binder.BackWires,
         };
     }
 
@@ -61,7 +62,10 @@ public static class PatchLanguage
         // A module's body sees the pack's defs and nothing else of it but its header.
         var statements = pack.Statements.Where(s => s is PackStatement or LanguageStatement or DefStatement).Concat(new Parser(tokens, issues).Parse());
 
-        return new LanguageLoad(new Binder(modules, issues).Build([.. statements]), [.. issues.OrderBy(i => i.Line).ThenBy(i => i.Column)]);
+        var binder = new Binder(modules, issues);
+        var patch = binder.Build([.. statements]);
+
+        return new LanguageLoad(patch, [.. issues.OrderBy(i => i.Line).ThenBy(i => i.Column)]) { BackWires = binder.BackWires };
     }
 
     /// <summary>How many lines the text of <paramref name="load"/> has.</summary>

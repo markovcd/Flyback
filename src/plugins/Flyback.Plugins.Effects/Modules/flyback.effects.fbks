@@ -55,36 +55,45 @@ module phaser(
   let g = tan(clamp(corner * clock.seconds, 0, 0.499) * 3.14159265)
   let gain = g / (g + 1)
 
-  // The loop round the whole chain, one sample deep.
-  let round = add(a: 0)
-  let s0 = in + round * clamp(feedback, -0.9, 0.9)
+  // The loop round the whole chain, one sample deep: s4 comes back into 'round'.
+  let round = mul(b: clamp(feedback, -0.9, 0.9))
+  let s0 = in + round
 
-  // Four allpass stages: a lowpass and its own complement, so only the phase moves.
-  let c1 = add(a: 0)
-  let t1 = (s0 - c1) * gain
-  let l1 = t1 + c1
-  c1.b <- l1 + t1
+  // Four allpass stages: a lowpass and its own complement, so only the phase moves. What a
+  // stage holds is read by d and l, and is one number since both hear it from the same place.
+  let d1 = sub(a: s0)
+  let t1 = d1 * gain
+  let l1 = add(a: t1)
+  let h1 = l1 + t1
+  d1.b <- h1
+  l1.b <- h1
   let s1 = l1 * 2 - s0
 
-  let c2 = add(a: 0)
-  let t2 = (s1 - c2) * gain
-  let l2 = t2 + c2
-  c2.b <- l2 + t2
+  let d2 = sub(a: s1)
+  let t2 = d2 * gain
+  let l2 = add(a: t2)
+  let h2 = l2 + t2
+  d2.b <- h2
+  l2.b <- h2
   let s2 = l2 * 2 - s1
 
-  let c3 = add(a: 0)
-  let t3 = (s2 - c3) * gain
-  let l3 = t3 + c3
-  c3.b <- l3 + t3
+  let d3 = sub(a: s2)
+  let t3 = d3 * gain
+  let l3 = add(a: t3)
+  let h3 = l3 + t3
+  d3.b <- h3
+  l3.b <- h3
   let s3 = l3 * 2 - s2
 
-  let c4 = add(a: 0)
-  let t4 = (s3 - c4) * gain
-  let l4 = t4 + c4
-  c4.b <- l4 + t4
+  let d4 = sub(a: s3)
+  let t4 = d4 * gain
+  let l4 = add(a: t4)
+  let h4 = l4 + t4
+  d4.b <- h4
+  l4.b <- h4
   let s4 = l4 * 2 - s3
 
-  round.b <- s4
+  round.a <- s4
 
   // Without memory the stages are a wire, so the picture gets the dry signal.
   out out = math.mix(in, s4, mix * clock.remembers) "The swept sound, mixed by 'mix'."

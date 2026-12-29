@@ -121,7 +121,7 @@ public sealed class Emitter
         return PlaneSlotCount++;
     }
 
-    /// <summary>Every op as emitted, unpruned. Only tests call it, to run hand-built ops through the interpreter; compiling uses <see cref="ToProgram(Slot)"/>.</summary>
+    /// <summary>Every op as emitted, unpruned. Only tests call it, to run hand-built ops through the interpreter; compiling uses <see cref="ToProgram(Slot, bool)"/>.</summary>
     internal Op[] ToProgram() => [.. ops];
 
     /// <summary>
@@ -133,44 +133,120 @@ public sealed class Emitter
     /// this is the same rule one level down. A module is emitted whole, since its
     /// emit function cannot know which of its outputs are wired — so a Noise read
     /// only for its hiss would otherwise run thirteen rows of pink on every
-    /// sample. The program is SSA and in order, so one pass backwards is enough:
-    /// by the time an op is reached, everything that could read it has been.
+    /// sample. A loop is the one thing read against the order of the program: what
+    /// a plane is handed counts only where the plane is read by something that does.
     /// <para>
     /// Registers keep their numbers, which leaves holes in the bank and leaves
-    /// every slot a caller is holding meaning what it meant.
+    /// every slot a caller is holding meaning what it meant. Planes are numbered
+    /// afresh, since a renderer holds one for each, at every pixel.
     /// </para>
     /// </remarks>
-    internal Op[] ToProgram(Slot result)
+    /// <param name="result">What the program is for.</param>
+    /// <param name="remembers">
+    /// Whether the program is run with cells behind it, as the speakers' is. The
+    /// picture's is not, so there an op that fills a cell does nothing, and neither
+    /// does what <see cref="HasMemory"/> turns off.
+    /// </param>
+    internal Op[] ToProgram(Slot result, bool remembers = true) => ToProgram(result, remembers, out _);
+
+    /// <summary>The same, and who owns what the program left keeps.</summary>
+    internal Op[] ToProgram(Slot result, bool remembers, out StateOwners owners)
     {
-        var read = new bool[RegisterCount];
+        var all = remembers ? ops : Forgetful(ops);
+        var made = new int[RegisterCount];
+        var kept = new bool[all.Count];
+        var next = new Stack<int>();
 
-        for (var i = 0; i < result.Width; i++) read[result.Base + i] = true;
+        Array.Fill(made, -1);
 
-        var kept = new bool[ops.Count];
-        var count = 0;
+        for (var at = 0; at < all.Count; at++)
+            for (var w = 0; w < OpShape.Outputs(all[at].Code); w++)
+                made[all[at].Out + w] = at;
 
-        for (var at = ops.Count - 1; at >= 0; at--)
+        var fills = Enumerable.Range(0, all.Count)
+            .Where(at => all[at].Code == OpCode.PlaneWrite)
+            .ToLookup(at => (int)all[at].K);
+
+        for (var i = 0; i < result.Width; i++) Keep(made[result.Base + i]);
+
+        for (var at = 0; at < all.Count; at++)
+            if (OpShape.Kept(all[at].Code) && all[at].Code != OpCode.PlaneWrite) Keep(at);
+
+        while (next.TryPop(out var at))
         {
-            var op = ops[at];
-            var keep = OpShape.Kept(op.Code);
+            foreach (var register in OpShape.Reads(all[at])) Keep(made[register]);
 
-            for (var w = 0; !keep && w < OpShape.Outputs(op.Code); w++)
-                keep = read[op.Out + w];
-
-            if (!keep) continue;
-
-            kept[at] = true;
-            count++;
-
-            foreach (var register in OpShape.Reads(op)) read[register] = true;
+            if (all[at].Code == OpCode.PlaneRead)
+                foreach (var fill in fills[(int)all[at].K]) Keep(fill);
         }
 
-        var program = new Op[count];
+        return Renumbered([.. all.Where((_, at) => kept[at])], out owners);
 
-        for (int at = 0, next = 0; at < ops.Count; at++)
-            if (kept[at]) program[next++] = ops[at];
+        void Keep(int at)
+        {
+            if (at < 0 || kept[at]) return;
 
-        return program;
+            kept[at] = true;
+            next.Push(at);
+        }
+    }
+
+    /// <summary>
+    /// The ops as they come out where every cell reads nought: what is multiplied by
+    /// one is nought, a mix it settles is its first side, and filling one is nothing.
+    /// </summary>
+    private static List<Op> Forgetful(IReadOnlyList<Op> ops)
+    {
+        var nought = new HashSet<int>();
+        var left = new List<Op>(ops.Count);
+
+        foreach (var op in ops)
+        {
+            switch (op.Code)
+            {
+                case OpCode.UnitWrite or OpCode.ClockWrite:
+                    continue;
+
+                case OpCode.UnitRead:
+                case OpCode.Copy when nought.Contains(op.A):
+                    nought.Add(op.Out);
+                    left.Add(op);
+                    break;
+
+                case OpCode.Mul when nought.Contains(op.A) || nought.Contains(op.B):
+                    nought.Add(op.Out);
+                    left.Add(new Op(OpCode.Copy, op.Out, nought.Contains(op.A) ? op.A : op.B));
+                    break;
+
+                case OpCode.Mix when nought.Contains(op.C):
+                    if (nought.Contains(op.A)) nought.Add(op.Out);
+                    left.Add(new Op(OpCode.Copy, op.Out, op.A));
+                    break;
+
+                default:
+                    left.Add(op);
+                    break;
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>The program with its planes counted from nought, and their owners with them.</summary>
+    private Op[] Renumbered(Op[] program, out StateOwners owners)
+    {
+        var planes = program
+            .Where(op => op.Code is OpCode.PlaneRead or OpCode.PlaneWrite)
+            .Select(op => (int)op.K)
+            .Distinct()
+            .Order()
+            .ToList();
+
+        owners = Owners with { Planes = [.. planes.Select(plane => planeOwners[plane])] };
+
+        return [.. program.Select(op => op.Code is OpCode.PlaneRead or OpCode.PlaneWrite
+            ? new Op(op.Code, op.Out, op.A, op.B, op.C, planes.BinarySearch((int)op.K))
+            : op)];
     }
 
     private int Allocate(int count)
