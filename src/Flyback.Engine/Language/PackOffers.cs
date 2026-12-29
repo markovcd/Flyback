@@ -11,10 +11,15 @@ namespace Flyback.Engine.Language;
 /// </summary>
 internal sealed partial class PackOffers(Issues issues)
 {
-    private readonly List<DefStatement> offered = [];
+    private readonly List<OfferedModule> offered = [];
+    private readonly Dictionary<Parameter, PackSocket> sockets = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Parameter, PackChoice> choices = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The modules offered, in the order written; their cards are read from the source.</summary>
-    public IReadOnlyList<DefStatement> Offered => offered;
+    public IReadOnlyList<OfferedModule> Offered => offered;
+
+    /// <summary>The socket a module's parameter declares, or null where it is a setting or was refused.</summary>
+    public PackSocket? Socket(Parameter parameter) => sockets.GetValueOrDefault(parameter);
 
     /// <summary>Checks a <c>module</c> where it is read; <paramref name="top"/> says it is outside every block.</summary>
     public void Offer(DefStatement module, PackHeader? pack, bool top)
@@ -40,18 +45,23 @@ internal sealed partial class PackOffers(Issues issues)
             return;
         }
 
-        var sound = module.Parameters.Aggregate(true, (ok, parameter) => Checked(parameter) && ok);
-        sound = Named(module) && sound;
-        var settings = module.Parameters.Select(p => p.Within is ListExpr list ? list.Items.Count : 1).Aggregate(1L, (a, b) => a * b);
+        foreach (var parameter in module.Parameters) Read(parameter);
 
-        if (sound && settings > MostSettings)
+        var takes = module.Parameters.Select(sockets.GetValueOrDefault).OfType<PackSocket>().ToList();
+        var decides = module.Parameters.Select(choices.GetValueOrDefault).OfType<PackChoice>().ToList();
+
+        if (!Named(module) || takes.Count + decides.Count < module.Parameters.Count) return;
+
+        var settings = decides.Aggregate(1L, (ways, choice) => ways * choice.Options.Count);
+
+        if (settings > MostSettings)
         {
             issues.Complain(IssueCode.ModuleTooManyChoices, module.Line, module.Column,
                 $"'{module.Name}' can be set {settings} ways, and a module is built once for each: at most {MostSettings}. Offer fewer choices.");
-            sound = false;
+            return;
         }
 
-        if (sound) offered.Add(module);
+        offered.Add(new OfferedModule(module, takes, decides));
     }
 
     /// <summary>Whether every output a module names has a name of its own.</summary>
@@ -75,61 +85,23 @@ internal sealed partial class PackOffers(Issues issues)
     /// <summary>The most ways a module's choices may combine, since each is built when the pack loads.</summary>
     public const int MostSettings = 64;
 
-    /// <summary>The most choices one setting offers.</summary>
-    public const int MostChoices = 32;
-
-    private bool Checked(Parameter parameter)
+    /// <summary>Reads what a parameter declares, a setting or a socket, or says what is wrong with it.</summary>
+    private void Read(Parameter parameter)
     {
-        if (parameter.Default is not { } fallback)
+        if (parameter.Default is null)
         {
             issues.Complain(IssueCode.ModuleInputWithoutDefault, parameter.Line, parameter.Column,
                 $"'{parameter.Name}' has no default. Every socket of a module has one, so give it a value: {parameter.Name} = 0.");
-            return false;
         }
-
-        if (parameter.Within is ListExpr choices) return Chosen(parameter.Name, fallback, choices);
-
-        return PackSockets.Read(parameter, issues) is not null;
-    }
-
-    private bool Chosen(string name, Expr fallback, ListExpr choices)
-    {
-        var options = Options(choices);
-
-        if (options is null || options.Count < 2 || options.Count > MostChoices || options.Distinct().Count() != options.Count)
+        else if (parameter.Within is ListExpr list)
         {
-            issues.Complain(IssueCode.ModuleBadChoices, choices.Line, choices.Column,
-                $"'{name}' offers 2 to {MostChoices} different choices, all numbers or all texts: {name} = 16 in [16, 32, 64].");
-            return false;
+            if (PackChoices.Read(parameter, list, issues) is { } choice) choices[parameter] = choice;
         }
-
-        if (Option(fallback) is not { } chosen || !options.Contains(chosen))
+        else if (PackSockets.Read(parameter, issues) is { } socket)
         {
-            issues.Complain(IssueCode.ModuleDefaultOutsideRange, fallback.Line, fallback.Column,
-                $"'{name}' starts at one of its choices: {string.Join(", ", options.Select(o => o.Text ? $"\"{o.Value}\"" : o.Value))}.");
-            return false;
+            sockets[parameter] = socket;
         }
-
-        return true;
     }
-
-    /// <summary>Each of a setting's choices as written, or null where they are not all numbers or all texts.</summary>
-    internal static IReadOnlyList<(string Value, bool Text)>? Options(ListExpr choices)
-    {
-        var options = choices.Items.Select(Option).ToList();
-
-        return options.All(o => o is { Text: true }) || options.All(o => o is { Text: false })
-            ? [.. options.Select(o => o!.Value)]
-            : null;
-    }
-
-    /// <summary>One choice as written: a text without its quotes, or a number in the invariant form.</summary>
-    internal static (string Value, bool Text)? Option(Expr expr) => expr switch
-    {
-        TextExpr text => (text.Value, true),
-        _ when PackSockets.Number(expr) is { } number => (number.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), false),
-        _ => null,
-    };
 
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex Name();

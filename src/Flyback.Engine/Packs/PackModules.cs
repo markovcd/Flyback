@@ -212,9 +212,11 @@ internal static class PackModules
     /// <summary>A socket that reads the clock or a coordinate until it is wired. The clock is what its module is read across.</summary>
     private static PortSpec Resting(PackSocket socket, PortNormal source)
     {
-        var spec = new PortSpec(socket.Name, NormalledTo: source, Domain: source.TypeId == SourceModules.TimeTypeId);
+        if (source == NodeCatalog.Clock) return Sockets.Domain(socket.Name, socket.Help);
 
-        return spec with { Help = socket.Help.Length > 0 ? socket.Help : SocketHelp.Standard(spec, input: true) };
+        var usual = source == NodeCatalog.Across || source == NodeCatalog.Down ? SocketHelp.Inputs["x"] : "";
+
+        return new PortSpec(socket.Name, NormalledTo: source) { Help = socket.Help.Length > 0 ? socket.Help : usual };
     }
 
     private static ExtraField Field(PackChoice choice) =>

@@ -9,6 +9,8 @@ namespace Flyback.Engine.Language;
 /// </summary>
 internal static class Formulas
 {
+    internal const string TooLarge = "that number is too large to hold.";
+
     internal const string Scaled = "arithmetic on a note or a duration would be done on a scale nobody meant.";
 
     /// <summary>A sum being reckoned: a number, a signal, or an operation on terms.</summary>
@@ -54,6 +56,15 @@ internal static class Formulas
         };
 
         return new Operand(new Figure(folded, NumberStyle.Plain));
+    }
+
+    /// <summary>A number with its sign turned, or null and a complaint where it is a note or a duration.</summary>
+    public static Figure? Negated(Figure figure, int line, int column, Issues issues)
+    {
+        if (figure.Style == NumberStyle.Plain) return figure with { Amount = -figure.Amount };
+
+        issues.Complain(IssueCode.ScaledArithmetic, line, column, Scaled);
+        return null;
     }
 
     /// <summary>The output a value is read from, where it is a signal.</summary>
@@ -117,7 +128,7 @@ internal static class Formulas
 
                 if (!float.IsFinite(value))
                 {
-                    issues.Complain(IssueCode.NumberTooLarge, where.Line, where.Column, "that number is too large to hold.");
+                    issues.Complain(IssueCode.NumberTooLarge, where.Line, where.Column, TooLarge);
                     return null;
                 }
 

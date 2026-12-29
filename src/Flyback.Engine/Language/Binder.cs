@@ -98,7 +98,7 @@ public sealed class Binder
     public PackHeader? Pack => head.Header;
 
     /// <summary>The <c>module</c> defs the pack offers, once <see cref="Build"/> has run.</summary>
-    public IReadOnlyList<DefStatement> Offered => offers.Offered;
+    internal IReadOnlyList<OfferedModule> Offered => offers.Offered;
 
     /// <summary>The patch these statements describe, laid out and ready to compile.</summary>
     public Patch Build(IReadOnlyList<Statement> statements)
@@ -203,11 +203,10 @@ public sealed class Binder
 
     private static string? Builtin(string name) => name switch
     {
-        "t" => "the clock",
         "out" => "the Output",
         "_" => "what a pipe brings in",
         "let" or "def" or "group" or "for" or "if" or "else" or "and" or "or" or "not" => "a word of the language",
-        _ => SourceWords.Of(name) is not null ? "one of the picture's coordinates" : null,
+        _ => SourceWords.Of(name)?.What,
     };
 
     /// <summary>
@@ -747,7 +746,7 @@ public sealed class Binder
 
         if (!own && expr.Port is null && Source(expr.Name) is { } value) return value;
 
-        if (!own && expr is { Name: "t", Port: { } port }) return Output(wiring.Clock(), port, expr.Line, expr.Column);
+        if (expr is { Name: "t", Port: { } port }) return Output(wiring.Clock(), port, expr.Line, expr.Column);
 
         if (expr.Name == "out")
         {
@@ -836,11 +835,9 @@ public sealed class Binder
                 // The sign belongs to the number for diagnostics and write-back.
                 if (value is Formulas.Operand operand)
                 {
-                    return new Formulas.Operand(operand.Figure with
-                    {
-                        Amount = -operand.Figure.Amount,
-                        Where = new Site(negate.Line, negate.Column),
-                    });
+                    return Formulas.Negated(operand.Figure, negate.Line, negate.Column, issues) is { } turned
+                        ? new Formulas.Operand(turned with { Where = new Site(negate.Line, negate.Column) })
+                        : null;
                 }
 
                 return Fit(new Formulas.Operation('-', value, null, negate.Line, negate.Column));
@@ -929,10 +926,12 @@ public sealed class Binder
     /// <summary>The shared Coordinates or Time a bare word stands for, if it is one.</summary>
     private Value? Source(string name)
     {
-        if (SourceWords.Of(name) is not { } source) return null;
-
-        return (source.TypeId == SourceModules.TimeTypeId ? wiring.Clock() : wiring.Coordinates()).Part(source.Port);
+        return SourceWords.Of(name) is { } source ? Read(source.Output) : null;
     }
+
+    /// <summary>What the shared Time or Coordinates gives on <paramref name="source"/>.</summary>
+    private Value Read(PortNormal source) =>
+        (source.TypeId == NodeCatalog.Clock.TypeId ? wiring.Clock() : wiring.Coordinates()).Part(source.Port);
 
     // --- the pipe rule -------------------------------------------------------
 
@@ -2022,15 +2021,39 @@ public sealed class Binder
 
         for (var p = 0; p < parameters.Count; p++)
         {
+            if (offers.Socket(parameters[p]) is { } socket)
+            {
+                if (!given[p]) values[p] = Resting(socket, call);
+                else if (values[p] is Figure figure) values[p] = Held(socket, figure, call);
+
+                sound &= values[p] is not null;
+                continue;
+            }
+
             if (given[p] || parameters[p].Default is not { } fallback) continue;
 
-            if (macro.Offered && PackSockets.IsColor(fallback)) values[p] = new Figure(0d, NumberStyle.Plain);
-            else if (Bind(fallback, new Scope(null)) is { } value) values[p] = value;
+            if (Bind(fallback, new Scope(null)) is { } value) values[p] = value;
             else sound = false;
         }
 
         return sound ? [.. values.Select(value => value!)] : null;
     }
+
+    /// <summary>What a module's input reads where its pack calls the module and gives it nothing, as one placed in a patch does with no wire.</summary>
+    private Value Resting(PackSocket socket, CallExpr call) =>
+        socket.Rests is { } source ? Read(source) : Signal(socket, new Figure(socket.Default, NumberStyle.Plain), call);
+
+    /// <summary>A number a pack's own call puts on a module's input, or null and a complaint where the input is not read that way.</summary>
+    private Value? Held(PackSocket socket, Figure figure, CallExpr call) =>
+        wiring.Reads(new PortSpec(socket.Name, Display: socket.Display), figure, call.Line, call.Column) ? Signal(socket, figure, call) : null;
+
+    /// <summary>
+    /// A number on a module's input as the body reads it. A note and a time arrive as a signal, as they do from
+    /// a socket, so the body may reckon with them and wire them anywhere.
+    /// </summary>
+    private Value Signal(PackSocket socket, Figure figure, CallExpr call) => socket.Display is PortDisplay.Note or PortDisplay.Duration
+        ? wiring.Place(modules.Require(SourceModules.ValueTypeId), [(0, figure with { Style = NumberStyle.Plain })], call.Line, call.Column)
+        : figure;
 
     private static int IndexOf(IReadOnlyList<Parameter> parameters, string name)
     {

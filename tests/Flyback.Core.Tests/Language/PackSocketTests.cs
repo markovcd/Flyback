@@ -4,6 +4,7 @@ using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
 using Flyback.Engine.Packs;
 using Shouldly;
+using static Flyback.Core.Tests.Language.Packs;
 
 namespace Flyback.Core.Tests.Language;
 
@@ -27,45 +28,21 @@ public class PackSocketTests
         module inner(in = 0) = swept() + place() + tinted()
         """;
 
-    private static readonly ModuleCatalog Catalog = Read(Kit);
+    /// <summary>More than a socket can hold.</summary>
+    private const string Huge = "100000000000000000000000000000000000000000";
 
-    private static ModuleCatalog Read(string source)
-    {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, source);
-
-        issues.ShouldBeEmpty();
-
-        return catalog;
-    }
+    private static readonly ModuleCatalog Catalog = Packs.Catalog(Kit);
 
     private static PortSpec Socket(string module, string name) =>
         Catalog.Require("ada.kit." + module).Inputs.Single(p => p.Name == name);
-
-    private static LanguageIssue Refused(string module)
-    {
-        var (_, issues) = PackModules.Into(NodeCatalog.BuiltIn, $"pack ada.kit 1.0.0\n{module}");
-
-        return issues.ShouldHaveSingleItem();
-    }
-
-    private static Patch Built(string source, ModuleCatalog catalog)
-    {
-        var load = PatchLanguage.Build(source, catalog);
-
-        load.Issues.ShouldBeEmpty(load.Report);
-
-        return load.Patch;
-    }
-
-    private static IEnumerable<string> Ops(CompiledPatch program) => program.Ops.Select(o => o.ToString()!);
 
     /// <summary>The picture and the sound of <paramref name="packed"/> are op for op those of <paramref name="written"/>.</summary>
     private static void Same(string packed, string written)
     {
         var (a, b) = (Built(packed, Catalog), Built(written, NodeCatalog.BuiltIn));
 
-        Ops(a.CompileForVideo(Catalog).Program).ShouldBe(Ops(b.CompileForVideo(NodeCatalog.BuiltIn).Program));
-        Ops(a.CompileForAudio(Catalog).Program).ShouldBe(Ops(b.CompileForAudio(NodeCatalog.BuiltIn).Program));
+        Picture(a, Catalog).ShouldBe(Picture(b, NodeCatalog.BuiltIn));
+        Sound(a, Catalog).ShouldBe(Sound(b, NodeCatalog.BuiltIn));
     }
 
     [Fact]
@@ -133,7 +110,6 @@ public class PackSocketTests
     {
         Catalog.Require("ada.kit.place").Inputs.Select(p => p.NormalledTo).ShouldBe(
             [NodeCatalog.Across, NodeCatalog.Down, new PortNormal(SourceModules.CoordTypeId, 2)]);
-        Socket("place", "x").Help.ShouldNotBeEmpty();
 
         Same("ada.kit.place().out_1 |> out.color", "x * 2 |> out.color");
         Same("ada.kit.place().out_2 |> out.color", "y * 3 |> out.color");
@@ -163,6 +139,56 @@ public class PackSocketTests
     }
 
     [Fact]
+    public void An_input_is_helped_by_what_it_rests_on_rather_than_by_its_name()
+    {
+        var catalog = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(x = x, right = y, mix = t, phase = radius) = x + right + mix + phase");
+        var help = catalog.Require("ada.kit.m").Inputs.Select(p => p.Help).ToList();
+
+        help[0].ShouldBe(SocketHelp.Inputs["x"]);
+        help[1].ShouldBe(help[0]);
+        help[2].ShouldBe(SocketHelp.Standard(Sockets.Domain("in"), input: true));
+        help[3].ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("release = 100ms", "pow(10, release)", "")]
+    [InlineData("release = 100ms", "release * 2", "")]
+    [InlineData("release = 100ms", "slew(in: 1, rise: release)", "")]
+    [InlineData("release = 100ms", "pow(10, release)", "release: 250ms")]
+    [InlineData("pitch = A3", "pitch + 12", "")]
+    [InlineData("pitch = A3", "sine(freq: pitch)", "")]
+    [InlineData("pitch = A3", "note(note: pitch)", "pitch: C4")]
+    [InlineData("pitch = A3", "pitch * 2", "pitch: 57")]
+    [InlineData("steps = 4 in 1..16 as whole", "sine(freq: steps)", "steps: 3")]
+    [InlineData("level = 7 % 4", "sine(freq: level)", "")]
+    public void A_module_called_by_another_of_its_pack_sounds_as_it_does_placed(string input, string body, string given)
+    {
+        var catalog = Packs.Catalog($"pack ada.kit 1.0.0\nmodule inner({input}) = {body}\nmodule outer(a = 0) = (inner({given}), a)");
+
+        Sound(Built($"ada.kit.outer().out_1 |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built($"ada.kit.inner({given}) |> out.left", catalog), catalog));
+    }
+
+    [Fact]
+    public void A_bare_number_on_a_time_is_refused_inside_the_pack_too() =>
+        Refused("module inner(release = 100ms) = pow(10, release)\nmodule outer(a = 0) = inner(release: 0.1) + a").Code.ShouldBe(IssueCode.BareDuration);
+
+    [Fact]
+    public void The_clocks_other_outputs_are_read_beside_an_input_called_t()
+    {
+        var catalog = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(t = t) = t * 2 + t.progress");
+
+        Sound(Built("ada.kit.m(t: saw()) |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built("saw() * 2 + t.progress |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
+    [Theory]
+    [InlineData("slew(in: 1, rise: -100ms) |> out.left")]
+    [InlineData("sine(freq: note(note: -A3)) |> out.left")]
+    public void A_note_or_a_time_has_no_minus(string source) =>
+        PatchLanguage.Build(source, NodeCatalog.BuiltIn).Issues.ShouldHaveSingleItem().Code.ShouldBe(IssueCode.ScaledArithmetic);
+
+    [Fact]
     public void Inside_the_pack_a_call_that_leaves_them_out_gets_what_they_rest_on() =>
         Catalog.Get("ada.kit.inner").ShouldNotBeNull();
 
@@ -182,8 +208,12 @@ public class PackSocketTests
     [InlineData("module m(v = 1 in 1ms..3s) = v", IssueCode.ModuleMixedRange)]
     [InlineData("module m(v = 100ms in 1s..3s) = v", IssueCode.ModuleDefaultOutsideRange)]
     [InlineData("module m(v = 90s) = v", IssueCode.ModuleDefaultOutsideRange)]
-    [InlineData("module m(v = A3 + 12) = v", IssueCode.ModuleDefaultNotANumber)]
-    [InlineData("module m(v = 100ms * 2) = v", IssueCode.ModuleDefaultNotANumber)]
+    [InlineData("module m(v = A3 + 12) = v", IssueCode.ScaledArithmetic)]
+    [InlineData("module m(v = 100ms * 2) = v", IssueCode.ScaledArithmetic)]
+    [InlineData("module m(v = -100ms) = v", IssueCode.ScaledArithmetic)]
+    [InlineData("module m(v = 1 in [1, A3 + 12]) = v", IssueCode.ScaledArithmetic)]
+    [InlineData("module m(v = " + Huge + ") = v", IssueCode.NumberTooLarge)]
+    [InlineData("module m(v = 1 in 1.." + Huge + " as whole) = v", IssueCode.NumberTooLarge)]
     [InlineData("module m(v = 0.5 in 0..4 as whole) = v", IssueCode.ModuleNotWhole)]
     [InlineData("module m(v = 1 in 0..4.5 as whole) = v", IssueCode.ModuleNotWhole)]
     [InlineData("module m(v = A3 in C1..C5 as whole) = v", IssueCode.ModuleNotWhole)]

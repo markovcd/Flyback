@@ -18,6 +18,7 @@ window.flybackHighlight = (function () {
     "\\bpack\\b(?=[ \\t]+\\w+\\.\\w)",
     "\\blanguage\\b(?=[ \\t]+\\d)",
     "\\bmodule\\b(?=[ \\t]+\\w+[ \\t]*\\()",
+    "\\bas[ \\t]+whole\\b",
   ].join("|"), "y");
 
   var code = [

@@ -5,6 +5,7 @@ using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
 using Flyback.Engine.Packs;
 using Shouldly;
+using static Flyback.Core.Tests.Language.Packs;
 
 namespace Flyback.Core.Tests.Language;
 
@@ -19,33 +20,7 @@ public class PackSettingsTests
         }
         """;
 
-    private static ModuleCatalog Catalog(string source = Shapes)
-    {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, source);
-
-        issues.ShouldBeEmpty();
-
-        return catalog;
-    }
-
-    private static Patch Built(string source, ModuleCatalog catalog)
-    {
-        var load = PatchLanguage.Build(source, catalog);
-
-        load.Issues.ShouldBeEmpty(load.Report);
-
-        return load.Patch;
-    }
-
-    private static IEnumerable<(OpCode, int, int, int, int, float)> Fingerprint(Patch patch, ModuleCatalog catalog) =>
-        patch.CompileForAudio(catalog).Program.Ops.Select(o => (o.Code, o.Out, o.A, o.B, o.C, o.K));
-
-    private static LanguageIssue Refused(string module)
-    {
-        var (_, issues) = PackModules.Into(NodeCatalog.BuiltIn, "pack ada.bad 1.0.0\n" + module);
-
-        return issues.ShouldHaveSingleItem();
-    }
+    private static ModuleCatalog Catalog(string source = Shapes) => Packs.Catalog(source);
 
     [Fact]
     public void A_range_is_how_far_the_socket_turns()
@@ -69,8 +44,8 @@ public class PackSettingsTests
     {
         var catalog = Catalog();
 
-        Fingerprint(Built("ada.shapes.shaped(rate: 5) |> out.left", catalog), catalog)
-            .ShouldBe(Fingerprint(Built("sine(freq: 5, amp: 0.25) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+        Sound(Built("ada.shapes.shaped(rate: 5) |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built("sine(freq: 5, amp: 0.25) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
     }
 
     [Fact]
@@ -82,8 +57,8 @@ public class PackSettingsTests
 
         placed.SetState(PackModules.SettingsKey, new System.Text.Json.Nodes.JsonObject { ["wave"] = "saw", ["loud"] = "2" });
 
-        Fingerprint(patch, catalog)
-            .ShouldBe(Fingerprint(Built("saw(freq: 5, amp: 0.5) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+        Sound(patch, catalog)
+            .ShouldBe(Sound(Built("saw(freq: 5, amp: 0.5) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
     }
 
     [Fact]
@@ -91,8 +66,8 @@ public class PackSettingsTests
     {
         var catalog = Catalog();
 
-        Fingerprint(Built("ada.shapes.shaped(rate: 5, wave: \"saw\", loud: 2) |> out.left", catalog), catalog)
-            .ShouldBe(Fingerprint(Built("saw(freq: 5, amp: 0.5) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+        Sound(Built("ada.shapes.shaped(rate: 5, wave: \"saw\", loud: 2) |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built("saw(freq: 5, amp: 0.5) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
     }
 
     [Fact]
@@ -104,8 +79,8 @@ public class PackSettingsTests
         patch.Nodes.Single(n => n.TypeId == "ada.shapes.shaped")
             .SetState(PackModules.SettingsKey, new System.Text.Json.Nodes.JsonObject { ["wave"] = "square" });
 
-        Fingerprint(patch, catalog)
-            .ShouldBe(Fingerprint(Built("sine(freq: 5, amp: 0.25) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+        Sound(patch, catalog)
+            .ShouldBe(Sound(Built("sine(freq: 5, amp: 0.25) |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
     }
 
     [Fact]

@@ -75,13 +75,13 @@ public static class PatchLanguage
         var lines = source.ReplaceLineEndings("\n").Split('\n');
 
         return [.. binder.Offered.Select(module => new PackModule(
-            pack.Id + "." + module.Name,
-            module.Name,
-            [.. module.Parameters.Where(p => p.Within is not ListExpr).Select(Socket).OfType<PackSocket>()],
-            [.. module.Parameters.Where(p => p.Within is ListExpr).Select(Choice)],
-            Outputs(module),
-            ModuleCard.Above(lines, module.Line),
-            module.Line))];
+            pack.Id + "." + module.Def.Name,
+            module.Def.Name,
+            module.Sockets,
+            module.Choices,
+            Outputs(module.Def),
+            ModuleCard.Above(lines, module.Def.Line),
+            module.Def.Line))];
     }
 
     private static IReadOnlyList<PackOutput> Outputs(DefStatement module)
@@ -91,15 +91,5 @@ public static class PatchLanguage
         var count = module.Results?.Count ?? (module.Result is TupleExpr tuple ? tuple.Items.Count : 1);
 
         return [.. Enumerable.Range(0, count).Select(i => new PackOutput(count == 1 ? "out" : $"out_{i + 1}"))];
-    }
-
-    // Only a module whose every socket was read without a complaint is offered.
-    private static PackSocket? Socket(Parameter parameter) => PackSockets.Read(parameter, new Issues([]));
-
-    private static PackChoice Choice(Parameter parameter)
-    {
-        var options = PackOffers.Options((ListExpr)parameter.Within!)!;
-
-        return new(parameter.Name, [.. options.Select(o => o.Value)], PackOffers.Option(parameter.Default!)!.Value.Value, options[0].Text, parameter.Help);
     }
 }

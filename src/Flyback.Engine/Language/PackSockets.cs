@@ -1,6 +1,7 @@
 using Flyback.Core.Graph;
 using Flyback.Engine.Language.Ast;
 using Flyback.Engine.Language.Ast.Expressions;
+using Flyback.Engine.Language.Values;
 
 namespace Flyback.Engine.Language;
 
@@ -10,11 +11,14 @@ namespace Flyback.Engine.Language;
 /// </summary>
 internal static class PackSockets
 {
-    /// <summary>The default of a socket that takes a color and rests on none.</summary>
-    private const string ColorWord = "color";
+    /// <summary>What heads the way a range turns, <c>in 1..16 as whole</c>.</summary>
+    public const string AsWord = "as";
 
-    /// <summary>Whether a default says the socket takes a color.</summary>
-    public static bool IsColor(Expr? fallback) => fallback is NameExpr { Name: ColorWord, Port: null };
+    /// <summary>The way that is whole numbers.</summary>
+    public const string WholeWord = "whole";
+
+    /// <summary>The default of a socket that takes a color and rests on none.</summary>
+    public const string ColorWord = "color";
 
     /// <summary>
     /// Whether a parameter is named for the source it rests on, <c>x = x</c>. Inside the module
@@ -28,25 +32,33 @@ internal static class PackSockets
     {
         var (name, fallback) = (parameter.Name, parameter.Default!);
 
-        if (IsColor(fallback)) return Unranged(new PackSocket(name, 0f, Help: parameter.Help) { Color = true });
+        if (fallback is NameExpr { Name: ColorWord, Port: null }) return Unranged(new PackSocket(name, 0f, Help: parameter.Help) { Color = true });
 
-        if (fallback is NameExpr { Port: null } word && SourceWords.Of(word.Name) is { } source)
+        if (fallback is NameExpr { Port: null } word && SourceWords.Of(word.Name) is { Output: var source })
             return Unranged(new PackSocket(name, 0f, Help: parameter.Help) { Rests = source });
 
-        if (Number(fallback) is not { } value)
+        var said = issues.Count;
+        var number = Number(fallback, issues);
+        var range = parameter.Within as RangeExpr;
+        var bounds = (Low: Number(range?.Low, issues), High: Number(range?.High, issues));
+
+        // What is wrong with a sum is said where it is worked out.
+        if (issues.Count > said) return null;
+
+        if (number is not { } value)
         {
             return Refuse(IssueCode.ModuleDefaultNotANumber, fallback,
-                $"'{name}' is a socket, so its default is a number or arithmetic on numbers, a note, a length of time, 'color', or what it reads with no wire: t, x, y, radius, angle or aspect. "
+                $"'{name}' is a socket, so its default is a number or arithmetic on numbers, a note, a length of time, 'color', or what it reads with no wire: {string.Join(", ", SourceWords.All.Select(s => s.Word))}. "
                 + $"A text is one of a setting's choices: {name} = \"a\" in [\"a\", \"b\"].");
         }
-
-        var range = parameter.Within as RangeExpr;
-        var bounds = (Low: Number(range?.Low), High: Number(range?.High));
 
         if (range is not null && (bounds.Low is null || bounds.High is null || bounds.Low.Amount >= bounds.High.Amount))
             return Refuse(IssueCode.ModuleBadRange, range, $"'{name}' turns through a range of two numbers, the lower first: {name} = 0 in 0..1.");
 
-        var written = new[] { value, bounds.Low, bounds.High }.OfType<NumberWritten>().ToList();
+        var written = new[] { value, bounds.Low, bounds.High }.OfType<Figure>().ToList();
+
+        if (written.Any(n => !float.IsFinite((float)n.Amount))) return Refuse(IssueCode.NumberTooLarge, fallback, Formulas.TooLarge);
+
         var timed = written.Count(n => n.Style == NumberStyle.Duration);
         var noted = written.Any(n => n.Style == NumberStyle.Note);
 
@@ -59,7 +71,8 @@ internal static class PackSockets
         if (parameter.Whole && (noted || timed > 0 || written.Any(n => n.Amount != Math.Floor(n.Amount))))
             return Refuse(IssueCode.ModuleNotWhole, fallback, $"'{name}' turns through whole numbers, so it rests on one and its range ends on them: {name} = 4 in 1..16 as whole.");
 
-        var display = timed > 0 ? PortDisplay.Duration : noted ? PortDisplay.Note : parameter.Whole ? PortDisplay.Integer : PortDisplay.Number;
+        var style = timed > 0 ? NumberStyle.Duration : noted ? NumberStyle.Note : NumberStyle.Plain;
+        var display = style.Display() ?? (parameter.Whole ? PortDisplay.Integer : PortDisplay.Number);
 
         // A note and a time turn as far as a built-in module's do where no range is written.
         PortSpec? usual = range is not null ? null : display switch
@@ -91,20 +104,13 @@ internal static class PackSockets
         }
     }
 
-    /// <summary>What a number is worth and how it was written, or null where it is not one. Only plain numbers take arithmetic, as everywhere in the text.</summary>
-    internal static NumberWritten? Number(Expr? expr) => expr switch
+    /// <summary>A number as the text reckons one anywhere, or null: with a complaint for a sum it does not take, without where it is none.</summary>
+    internal static Figure? Number(Expr? expr, Issues issues) => expr switch
     {
-        NumberExpr number => new(number.Value, number.Style),
-        NegateExpr { Value: var inner } when Number(inner) is { Style: NumberStyle.Plain } number => number with { Amount = -number.Amount },
-        BinaryExpr { Operator: var op, Left: var left, Right: var right }
-            when Number(left) is { Style: NumberStyle.Plain, Amount: var a } && Number(right) is { Style: NumberStyle.Plain, Amount: var b } => op switch
-            {
-                TokenKind.Plus => new(a + b, NumberStyle.Plain),
-                TokenKind.Minus => new(a - b, NumberStyle.Plain),
-                TokenKind.Star => new(a * b, NumberStyle.Plain),
-                TokenKind.Slash when b != 0 => new(a / b, NumberStyle.Plain),
-                _ => null,
-            },
+        NumberExpr number => new Figure(number.Value, number.Style),
+        NegateExpr negate when Number(negate.Value, issues) is { } figure => Formulas.Negated(figure, negate.Line, negate.Column, issues),
+        BinaryExpr sum when Number(sum.Left, issues) is { } left && Number(sum.Right, issues) is { } right =>
+            Formulas.Fold(sum.Operator, left, right, sum.Line, sum.Column, issues)?.Figure,
         _ => null,
     };
 }

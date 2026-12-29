@@ -26,6 +26,9 @@
 
 ### Fixes
 
+- A minus before a note or a time, `rise: -100ms`, is refused in the text.
+- A module pack with a number too large to hold is refused.
+
 ## 0.15.0 — 2026-12-24
 
 130 commits since 0.14.0.

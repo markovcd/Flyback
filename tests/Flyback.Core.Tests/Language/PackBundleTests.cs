@@ -5,6 +5,7 @@ using Flyback.Engine.Graph;
 using Flyback.Engine.Language;
 using Flyback.Engine.Packs;
 using Shouldly;
+using static Flyback.Core.Tests.Language.Packs;
 
 namespace Flyback.Core.Tests.Language;
 
@@ -35,15 +36,6 @@ public class PackBundleTests
         }
 
         return catalog;
-    }
-
-    private static Patch Built(string source, ModuleCatalog catalog)
-    {
-        var load = PatchLanguage.Build(source, catalog);
-
-        load.Issues.ShouldBeEmpty(load.Report);
-
-        return load.Patch;
     }
 
     private static MemoryStream Packed(Patch patch, ModuleCatalog catalog)

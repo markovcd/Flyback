@@ -79,15 +79,15 @@ internal static class Completions
         }
 
         /// <summary>What a module's input may rest on besides a number.</summary>
-        private IEnumerable<Completion> Rests() =>
-            Sources().Append(new Completion("color", CompletionKind.Keyword, "an input that takes a color", "color"));
+        private static IEnumerable<Completion> Rests() =>
+            Sources().Append(new Completion(PackSockets.ColorWord, CompletionKind.Keyword, "an input that takes a color", PackSockets.ColorWord));
 
         /// <summary>After a word with no operator between: only what follows a keyword.</summary>
         private IEnumerable<Completion> AfterWord(string word) => word switch
         {
             "off" => Names().Where(n => n.Kind == CompletionKind.Name),
             "in" => Values(false),
-            "as" when InModuleHeader() => [new Completion("whole", CompletionKind.Keyword, "turns through whole numbers", "whole")],
+            PackSockets.AsWord when InModuleHeader() => [new Completion(PackSockets.WholeWord, CompletionKind.Keyword, "turns through whole numbers", PackSockets.WholeWord)],
             _ => [],
         };
 
@@ -115,19 +115,8 @@ internal static class Completions
         }
 
         /// <summary>The clock and the coordinates, by the words that read them.</summary>
-        private IEnumerable<Completion> Sources()
-        {
-            yield return new Completion("t", CompletionKind.Builtin, "the clock, in seconds", "t");
-
-            if (caret.Modules.Get(SourceModules.CoordTypeId) is not { } coordinates) yield break;
-
-            foreach (var output in coordinates.Outputs)
-            {
-                var word = SocketNames.Written(output);
-
-                yield return new Completion(word, CompletionKind.Builtin, Caret.FirstSentence(output.Help, "one of the picture's coordinates"), word);
-            }
-        }
+        private static IEnumerable<Completion> Sources() =>
+            SourceWords.All.Select(source => new Completion(source.Word, CompletionKind.Builtin, Caret.FirstSentence(source.Help, source.What), source.Word));
 
         private static Completion Sum() => new("sum", CompletionKind.Builtin, "adds up a list: sum(voices)", "sum");
 

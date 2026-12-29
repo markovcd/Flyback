@@ -220,16 +220,9 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
     }
 
     /// <summary>Whether a number is written the way a socket reads, said where it is not.</summary>
-    private bool Reads(PortSpec spec, Figure figure, int line, int column)
+    public bool Reads(PortSpec spec, Figure figure, int line, int column)
     {
-        var wanted = figure.Style switch
-        {
-            NumberStyle.Note => PortDisplay.Note,
-            NumberStyle.Duration => PortDisplay.Duration,
-            _ => spec.Display,
-        };
-
-        if (wanted != spec.Display)
+        if (figure.Style.Display() is { } wanted && wanted != spec.Display)
         {
             var written = figure.Style == NumberStyle.Note ? "a note" : "a length of time";
 

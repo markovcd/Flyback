@@ -1,4 +1,5 @@
 using Flyback.Core.Graph;
+using Flyback.Core.Tests.Language;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Language;
 using Flyback.Engine.Packs;
@@ -89,23 +90,9 @@ public class IntervalTests
         }
     }
 
-    private static ModuleCatalog Packed()
-    {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, Lag);
+    private static ModuleCatalog Packed() => Packs.Catalog(Lag);
 
-        issues.ShouldBeEmpty(string.Join("; ", issues.Select(i => $"{i.Line}: {i.Message}")));
-
-        return catalog;
-    }
-
-    private static Patch Built(string source, ModuleCatalog catalog)
-    {
-        var load = PatchLanguage.Build(source + "\nout.volume = 1\n", catalog);
-
-        load.Issues.Where(i => i.IsError).ShouldBeEmpty(load.Report);
-
-        return load.Patch;
-    }
+    private static Patch Built(string source, ModuleCatalog catalog) => Packs.Built(source + "\nout.volume = 1\n", catalog);
 
     private static float[] Heard(string source, ModuleCatalog catalog, Func<int, float> x, int length)
     {

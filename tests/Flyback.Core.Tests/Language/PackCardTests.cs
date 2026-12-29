@@ -22,14 +22,7 @@ public class PackCardTests
         ) = sine(freq: freq * steps_up, amp: level)
         """;
 
-    private static NodeDef Tone()
-    {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, Tones);
-
-        issues.ShouldBeEmpty();
-
-        return catalog.Require("ada.tones.tone");
-    }
+    private static NodeDef Tone() => Packs.Catalog(Tones).Require("ada.tones.tone");
 
     [Fact]
     public void A_text_after_an_input_says_what_it_is_for() =>

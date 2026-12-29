@@ -375,9 +375,9 @@ public sealed class Parser
 
                 var whole = false;
 
-                if (within is not null && Current is { Kind: TokenKind.Identifier, Text: "as" })
+                if (within is not null && Current is { Kind: TokenKind.Identifier, Text: PackSockets.AsWord })
                 {
-                    if (!module || within is not RangeExpr || Ahead() is not { Kind: TokenKind.Identifier, Text: "whole" })
+                    if (!module || within is not RangeExpr || Ahead() is not { Kind: TokenKind.Identifier, Text: PackSockets.WholeWord })
                     {
                         Complain(IssueCode.Syntax, $"'as whole' follows the range of a module's input that turns through whole numbers: {parameter.Text} = 4 in 1..16 as whole.");
                         return null;

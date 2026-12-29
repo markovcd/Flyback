@@ -5,6 +5,7 @@ using Flyback.Engine.Language;
 using Flyback.Engine.Measure;
 using Flyback.Engine.Packs;
 using Shouldly;
+using static Flyback.Core.Tests.Language.Packs;
 
 namespace Flyback.Core.Tests.Language;
 
@@ -32,30 +33,10 @@ public class PackPlacingTests
         sine(freq: 1000) |> out.left
         """;
 
-    private static ModuleCatalog Catalog(string source = Echoes)
-    {
-        var (catalog, issues) = PackModules.Into(NodeCatalog.BuiltIn, source);
-
-        issues.ShouldBeEmpty();
-
-        return catalog;
-    }
-
-    private static Patch Built(string source, ModuleCatalog catalog)
-    {
-        var load = PatchLanguage.Build(source, catalog);
-
-        load.Issues.ShouldBeEmpty(load.Report);
-
-        return load.Patch;
-    }
-
-    private static IEnumerable<(OpCode, int, int, int, int, float)> Fingerprint(CompiledPatch program) =>
-        program.Ops.Select(o => (o.Code, o.Out, o.A, o.B, o.C, o.K));
+    private static ModuleCatalog Catalog(string source = Echoes) => Packs.Catalog(source);
 
     private static void SameSound(Patch actual, ModuleCatalog catalog, Patch expected) =>
-        Fingerprint(actual.CompileForAudio(catalog).Program)
-            .ShouldBe(Fingerprint(expected.CompileForAudio(NodeCatalog.BuiltIn).Program));
+        Sound(actual, catalog).ShouldBe(Sound(expected, NodeCatalog.BuiltIn));
 
     [Fact]
     public void A_pack_module_is_one_module_in_the_catalog_with_its_sockets_and_card()
@@ -158,8 +139,8 @@ public class PackPlacingTests
     {
         var catalog = Catalog();
 
-        Fingerprint(Turned("ada.echoes.wobble() |> out.left", catalog, "ada.echoes.wobble", "rate").CompileForAudio(catalog, played: played).Program)
-            .ShouldBe(Fingerprint(Turned("sine(freq: 3, amp: 0.25) |> out.left", NodeCatalog.BuiltIn, "osc.sine", "freq").CompileForAudio(NodeCatalog.BuiltIn, played: played).Program));
+        Ops(Turned("ada.echoes.wobble() |> out.left", catalog, "ada.echoes.wobble", "rate").CompileForAudio(catalog, played: played).Program)
+            .ShouldBe(Ops(Turned("sine(freq: 3, amp: 0.25) |> out.left", NodeCatalog.BuiltIn, "osc.sine", "freq").CompileForAudio(NodeCatalog.BuiltIn, played: played).Program));
     }
 
     [Fact]
@@ -239,7 +220,7 @@ public class PackPlacingTests
         Heard("receive(bus: \"nobody\") |> ada.still.still() |> out.left").ShouldBe(unwired);
 
         IEnumerable<(OpCode, int, int, int, int, float)> Heard(string source) =>
-            Fingerprint(Built(source, catalog).CompileForAudio(catalog).Program);
+            Sound(Built(source, catalog), catalog);
     }
 
     /// <summary>Two copies of a module with a bus inside, in a patch with a bus of that name: three buses, none hearing another.</summary>
@@ -267,8 +248,8 @@ public class PackPlacingTests
     {
         var catalog = Catalog();
 
-        Fingerprint(Built("hsv(hue: ada.echoes.wobble(rate: x)) |> out.color", catalog).CompileForVideo(catalog).Program)
-            .ShouldBe(Fingerprint(Built("hsv(hue: sine(freq: x, amp: 0.25)) |> out.color", NodeCatalog.BuiltIn).CompileForVideo(NodeCatalog.BuiltIn).Program));
+        Picture(Built("hsv(hue: ada.echoes.wobble(rate: x)) |> out.color", catalog), catalog)
+            .ShouldBe(Picture(Built("hsv(hue: sine(freq: x, amp: 0.25)) |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
     }
 
     [Fact]

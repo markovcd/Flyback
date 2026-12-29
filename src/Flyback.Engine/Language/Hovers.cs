@@ -70,14 +70,12 @@ internal static class Hovers
 
     private static Hover? Builtin(Caret caret, string word)
     {
-        if (word == "t") return new Hover("t · the clock", "Seconds since the patch started playing.");
+        if (SourceWords.Of(word) is { } source) return new Hover($"{word} · {source.What}", source.Help);
         if (word == "sum") return new Hover("sum · adds up a list", "sum(voices), or voices |> sum(), is the items added up as a + b + c would be.");
         if (word == "out" && caret.Modules.Get(OutputModule.TypeId) is { } output) return About(caret, output);
         if (word == "_") return new Hover("_ · what the pipe brings in", "Written as one named argument, it puts the pipe on that socket.");
 
-        return caret.Modules.Get(SourceModules.CoordTypeId) is { } coordinates && Find(coordinates.Outputs, word) is { } coordinate
-            ? new Hover($"{word} · one of the picture's coordinates", coordinate.Help)
-            : null;
+        return null;
     }
 
     /// <summary>A module by the dotted name around the word, longest first, so <c>color</c> in <c>color.mix</c> is the Blend.</summary>
