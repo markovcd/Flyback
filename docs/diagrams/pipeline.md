@@ -27,6 +27,8 @@ flowchart TB
 
     build -- "not green" --> restart["Restart · restart.yml<br/>restarts jobs GitHub dropped, three times at most"]
     restart --> build
+    ios -- "not green" --> restart
+    restart --> ios
     build -- "green on main" --> apk["Android · android.yml<br/>builds the APK"]
     build -- "green on main" --> site["Worker · worker.yml<br/>deploys the site"]
     build -- "green on the commit" --> release

@@ -36,3 +36,6 @@ finishes after its successors, and its own commit would put an older site over a
 - What waits on Build is named in two places, its `workflow_run` trigger and `follow`;
   `WorkflowTests` fails when they disagree.
 - A dropped job in any other workflow is still restarted by hand, with the same script.
+
+**Amended 2026-12-29:** Restart follows the daily iOS run too, whose one job waits for GitHub's
+scarcest Mac. The other workflows' dropped jobs are still restarted by hand.

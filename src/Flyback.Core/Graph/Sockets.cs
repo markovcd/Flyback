@@ -17,8 +17,8 @@ internal static class Sockets
     /// <summary>The hidden clock every domain socket is normalled to.</summary>
     internal static PortNormal Clock => new(SourceModules.TimeTypeId);
 
-    /// <summary>The hidden x and y every socket that wants a position is normalled to.</summary>
-    internal static PortNormal Across => new(SourceModules.CoordTypeId);
+    /// <summary>The hidden x every socket that wants a position across the screen is normalled to.</summary>
+    internal static PortNormal Across => new(SourceModules.CoordTypeId, SourceModules.CoordXPort);
 
     /// <summary>The hidden y every socket that wants a position down the screen is normalled to.</summary>
     internal static PortNormal Down => new(SourceModules.CoordTypeId, SourceModules.CoordYPort);

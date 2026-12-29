@@ -150,7 +150,7 @@ internal static class OpShape
 
     /// <summary>
     /// Whether the op stays in a program that never reads its result — see
-    /// <see cref="Emitter.ToProgram(Slot, bool)"/>.
+    /// <see cref="Emitter.ToProgram(Slot, bool, out StateOwners)"/>.
     /// </summary>
     /// <remarks>
     /// An op that writes no register is kept because a register was never what it

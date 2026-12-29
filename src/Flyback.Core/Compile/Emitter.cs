@@ -121,7 +121,7 @@ public sealed class Emitter
         return PlaneSlotCount++;
     }
 
-    /// <summary>Every op as emitted, unpruned. Only tests call it, to run hand-built ops through the interpreter; compiling uses <see cref="ToProgram(Slot, bool)"/>.</summary>
+    /// <summary>Every op as emitted, unpruned. Only tests call it, to run hand-built ops through the interpreter; compiling uses <see cref="ToProgram(Slot, bool, out StateOwners)"/>.</summary>
     internal Op[] ToProgram() => [.. ops];
 
     /// <summary>
@@ -147,9 +147,7 @@ public sealed class Emitter
     /// picture's is not, so there an op that fills a cell does nothing, and neither
     /// does what <see cref="HasMemory"/> turns off.
     /// </param>
-    internal Op[] ToProgram(Slot result, bool remembers = true) => ToProgram(result, remembers, out _);
-
-    /// <summary>The same, and who owns what the program left keeps.</summary>
+    /// <param name="owners">Who owns what the program left keeps.</param>
     internal Op[] ToProgram(Slot result, bool remembers, out StateOwners owners)
     {
         var all = remembers ? ops : Forgetful(ops);

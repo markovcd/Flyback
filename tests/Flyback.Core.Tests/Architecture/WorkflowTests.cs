@@ -116,13 +116,16 @@ public partial class WorkflowTests
     public void Every_workflow_that_follows_Build_is_started_by_a_bots_Build_too()
     {
         string[] followers = [.. Directory.GetFiles(Repository.Path(".github", "workflows"), "*.yml").Select(file => Path.GetFileName(file))
-            .Where(workflow => Lines(workflow).Any(line => line.Trim() == "workflows: [Build]")).Order(StringComparer.Ordinal)];
+            .Where(workflow => Lines(workflow).Any(line => FollowsBuild().IsMatch(line))).Order(StringComparer.Ordinal)];
         string[] started = [.. Lines("ci.yml").Select(line => Started().Match(line)).Where(match => match.Success)
             .Select(match => match.Groups["file"].Value).Order(StringComparer.Ordinal)];
 
         followers.ShouldNotBeEmpty();
         started.ShouldBe(followers);
     }
+
+    [GeneratedRegex(@"^\s*workflows:\s*\[(.*,\s*)?Build(\s*,.*)?\]\s*$")]
+    private static partial Regex FollowsBuild();
 
     [GeneratedRegex(@"^\s*gh workflow run (?<file>[\w.-]+\.yml)\s")]
     private static partial Regex Started();

@@ -1,19 +1,19 @@
-# Restarts the jobs of a Build that GitHub dropped, up to three times (ADR-0244).
+# Restarts the jobs of a Build or an iOS run that GitHub dropped, up to three times (ADR-0244).
 #
 # GitHub cancels a job no machine has picked up in about fifteen minutes, and on
 # macOS that is common. The run is red though nothing failed. A job that ran and
 # failed is never restarted; scripts/restart-dropped.sh tells the two apart.
 #
-# Runs after every Build that did not pass. A Build started with GITHUB_TOKEN is
+# Runs after every Build and iOS run that did not pass. A Build started with GITHUB_TOKEN is
 # followed by no workflow_run, so its own follow job starts this one by hand.
 
 name: Restart
 
-run-name: Restart Build ${{ github.event.workflow_run.id || inputs.build }}
+run-name: Restart ${{ github.event.workflow_run.name || 'Build' }} ${{ github.event.workflow_run.id || inputs.build }}
 
 on:
   workflow_run:
-    workflows: [Build]
+    workflows: [Build, iOS]
     types: [completed]
   workflow_dispatch:
     inputs:

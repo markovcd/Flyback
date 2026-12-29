@@ -7,7 +7,7 @@ using Shouldly;
 namespace Flyback.Core.Tests.Compile;
 
 /// <summary>
-/// <see cref="Emitter.ToProgram(Slot, bool)"/> — the program without the ops nothing
+/// <see cref="Emitter.ToProgram(Slot, bool, out StateOwners)"/> — the program without the ops nothing
 /// reads.
 /// </summary>
 /// <remarks>
@@ -26,7 +26,7 @@ public class UnreadOpsTests
 
         em.Unary(OpCode.Cos, x);
 
-        var program = em.ToProgram(wanted);
+        var program = em.ToProgram(wanted, remembers: true, out _);
 
         program.Select(op => op.Code).ShouldBe([OpCode.LoadX, OpCode.Sin]);
     }
@@ -41,7 +41,7 @@ public class UnreadOpsTests
 
         for (var i = 0; i < 5; i++) unread = em.Unary(OpCode.Sin, unread);
 
-        em.ToProgram(wanted).Select(op => op.Code).ShouldBe([OpCode.LoadX]);
+        em.ToProgram(wanted, remembers: true, out _).Select(op => op.Code).ShouldBe([OpCode.LoadX]);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class UnreadOpsTests
         em.Ternary(OpCode.Noise3, x, em.Constant(7f), em.Load(OpCode.LoadT));
 
         var whole = new CompiledPatch(em.ToProgram(), em.RegisterCount, wanted.Base, 1);
-        var swept = new CompiledPatch(em.ToProgram(wanted), em.RegisterCount, wanted.Base, 1);
+        var swept = new CompiledPatch(em.ToProgram(wanted, remembers: true, out _), em.RegisterCount, wanted.Base, 1);
 
         swept.Ops.Length.ShouldBeLessThan(whole.Ops.Length);
 
@@ -78,7 +78,7 @@ public class UnreadOpsTests
         var x = em.Load(OpCode.LoadX);
         var color = em.Triple(OpCode.HsvToRgb, x, em.Constant(1f), em.Constant(1f));
 
-        var program = em.ToProgram(Slot.Scalar(color.Base + 2));
+        var program = em.ToProgram(Slot.Scalar(color.Base + 2), remembers: true, out _);
 
         program.Count(op => op.Code == OpCode.HsvToRgb).ShouldBe(1);
     }
@@ -96,7 +96,7 @@ public class UnreadOpsTests
 
         em.UnitWrite(cell, em.Add(em.Unary(OpCode.Sin, em.Load(OpCode.LoadT)), 0.5f));
 
-        var program = em.ToProgram(wanted);
+        var program = em.ToProgram(wanted, remembers: true, out _);
 
         program.Length.ShouldBe(em.ToProgram().Length);
     }
@@ -118,7 +118,7 @@ public class UnreadOpsTests
 
         var wanted = em.DelayLine(OpCode.Delay, t, half, half, 2f);
 
-        var program = new CompiledPatch(em.ToProgram(wanted), em.RegisterCount, wanted.Base, 1);
+        var program = new CompiledPatch(em.ToProgram(wanted, remembers: true, out _), em.RegisterCount, wanted.Base, 1);
 
         program.DelayLengths.ShouldBe([1f, 2f]);
         program.PhaseCount.ShouldBe(1);
@@ -165,7 +165,7 @@ public class UnreadOpsTests
         em.PlaneWrite(first, em.Load(OpCode.LoadX));
         em.PlaneWrite(second, before);
 
-        em.ToProgram(wanted).Length.ShouldBe(em.ToProgram().Length);
+        em.ToProgram(wanted, remembers: true, out _).Length.ShouldBe(em.ToProgram().Length);
     }
 
     /// <summary>
@@ -184,8 +184,8 @@ public class UnreadOpsTests
 
         var wanted = em.Ternary(OpCode.Mix, dry, wet, em.Mul(em.Load(OpCode.LoadY), em.HasMemory()));
 
-        em.ToProgram(wanted, remembers: false).Select(op => op.Code).ShouldBe([OpCode.LoadX, OpCode.Copy]);
-        em.ToProgram(wanted).Length.ShouldBe(em.ToProgram().Length);
+        em.ToProgram(wanted, remembers: false, out _).Select(op => op.Code).ShouldBe([OpCode.LoadX, OpCode.Copy]);
+        em.ToProgram(wanted, remembers: true, out _).Length.ShouldBe(em.ToProgram().Length);
     }
 
     /// <summary>What a cell settles is followed through every step it settles, and a cell the clock fills is one.</summary>
@@ -201,7 +201,7 @@ public class UnreadOpsTests
         var off = em.Unary(OpCode.Copy, em.Mul(em.Mul(em.HasMemory(), dry), wet));
         var wanted = em.Ternary(OpCode.Mix, dry, wet, em.Ternary(OpCode.Mix, off, wet, off));
 
-        em.ToProgram(wanted, remembers: false).Select(op => op.Code).ShouldBe([OpCode.LoadX, OpCode.Copy]);
+        em.ToProgram(wanted, remembers: false, out _).Select(op => op.Code).ShouldBe([OpCode.LoadX, OpCode.Copy]);
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ public class UnreadOpsTests
 
             em.UnitWrite(cell, made[^1]);
 
-            Out(em.ToProgram(made[^1], remembers: false)).ShouldBe(Out(em.ToProgram()));
+            Out(em.ToProgram(made[^1], remembers: false, out _)).ShouldBe(Out(em.ToProgram()));
 
             double Out(Op[] ops)
             {
@@ -257,9 +257,9 @@ public class UnreadOpsTests
         var endless = em.Mul(em.HasMemory(), em.Constant(float.PositiveInfinity));
 
         Out(em.ToProgram(), side).ShouldBe(-Math.PI, 1e-6);
-        Out(em.ToProgram(side, remembers: false), side).ShouldBe(Math.PI, 1e-6);
+        Out(em.ToProgram(side, remembers: false, out _), side).ShouldBe(Math.PI, 1e-6);
         Out(em.ToProgram(), endless).ShouldBe(double.NaN);
-        Out(em.ToProgram(endless, remembers: false), endless).ShouldBe(0d);
+        Out(em.ToProgram(endless, remembers: false, out _), endless).ShouldBe(0d);
 
         double Out(Op[] ops, Slot wanted)
         {
