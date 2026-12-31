@@ -63,7 +63,7 @@ public static class PatchLanguage
         var statements = pack.Statements.Where(s => s is PackStatement or LanguageStatement or DefStatement).Concat(new Parser(tokens, issues).Parse());
 
         var binder = new Binder(modules, issues);
-        var patch = binder.Build([.. statements]);
+        var patch = binder.Build([.. statements], shown: false);
 
         return new LanguageLoad(patch, [.. issues.OrderBy(i => i.Line).ThenBy(i => i.Column)]) { BackWires = binder.BackWires };
     }
@@ -83,15 +83,14 @@ public static class PatchLanguage
             module.Def.Name,
             module.Sockets,
             module.Choices,
-            Outputs(module.Def),
+            module.Outputs.Count > 0 ? module.Outputs : Unnamed(module.Def),
             ModuleCard.Above(lines, module.Def.Line),
             module.Def.Line))];
     }
 
-    private static IReadOnlyList<PackOutput> Outputs(DefStatement module)
+    /// <summary>The outputs of a body that names none.</summary>
+    private static IReadOnlyList<PackOutput> Unnamed(DefStatement module)
     {
-        if (module.Named.Count > 0) return [.. module.Named.Select(o => new PackOutput(o.Name, o.Help))];
-
         var count = module.Results?.Count ?? (module.Result is TupleExpr tuple ? tuple.Items.Count : 1);
 
         return [.. Enumerable.Range(0, count).Select(i => new PackOutput(count == 1 ? "out" : $"out_{i + 1}"))];

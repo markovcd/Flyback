@@ -97,11 +97,5 @@ internal sealed class PatchOpening(
         else await files.OpenFileAsync(file);
     }
 
-    private bool RefuseWhileRecording()
-    {
-        if (!recording.Running) return false;
-
-        report.Say("Stop the recording before opening a file.");
-        return true;
-    }
+    private bool RefuseWhileRecording() => recording.Refuses(report, "a file");
 }

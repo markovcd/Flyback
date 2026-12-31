@@ -93,9 +93,12 @@ internal sealed class PackExpansion
     {
         var sockets = stencil.Sockets.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
         var results = stencil.Results.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
-        var copies = new Dictionary<Guid, NodeInstance>();
+        var copies = new Dictionary<Guid, NodeInstance>(stencil.Inner.Nodes.Count);
         var held = new Dictionary<int, InsideSource>();
         var outputs = new InsideSource?[def.Outputs.Count];
+
+        patch.Nodes.EnsureCapacity(patch.Nodes.Count + stencil.Inner.Nodes.Count);
+        patch.Connections.EnsureCapacity(patch.Connections.Count + stencil.Inner.Connections.Count);
 
         foreach (var inner in stencil.Inner.Nodes)
         {
@@ -129,8 +132,9 @@ internal sealed class PackExpansion
         }
 
         // A result nothing wires is the number its body ended with.
-        return [.. outputs.Select((output, i) =>
-            output ?? Value(node, stencil.Results[i], new Resting(stencil.Inner.Find(stencil.Results[i])!.InputValues[0], null)))];
+        return [.. outputs.Select((output, i) => output is { } given
+            ? given with { Narrow = given.Narrow || def.Outputs[i].Kind == PortKind.Scalar }
+            : Value(node, stencil.Results[i], new Resting(stencil.Inner.Find(stencil.Results[i])!.InputValues[0], null)))];
 
         Resting Rests(int input) => Resting.Of(node, input, def.Inputs[input]);
 

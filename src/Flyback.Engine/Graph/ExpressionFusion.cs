@@ -108,6 +108,14 @@ internal static class ExpressionFusion
         private readonly HashSet<Guid> looped = Looped(patch);
         private readonly Dictionary<Guid, Formula?> formulas = [];
 
+        // Where each module stands and the wires into and out of it, kept as the patch will be once
+        // the new wires are drawn: a patch searched for every one of these takes seconds at thousands of modules.
+        private readonly Dictionary<Guid, int> at = Positions(patch);
+        private readonly Dictionary<Guid, List<Connection>> feeding = Grouped(patch, wire => wire.TargetNode);
+        private readonly Dictionary<Guid, List<Connection>> reading = Grouped(patch, wire => wire.SourceNode);
+        private readonly HashSet<Guid> replaced = [];
+        private readonly List<Connection> drawn = [];
+
         /// <summary>
         /// Grows a branch from every candidate nothing would fold into, and swaps each
         /// root whose branch reads back as a formula for the Expression it is.
@@ -152,8 +160,29 @@ internal static class ExpressionFusion
                 Replace(root, formula, inputs);
             }
 
-            foreach (var id in absorbed) patch.Remove(id);
+            patch.Connections.RemoveAll(wire => replaced.Contains(wire.TargetNode));
+            foreach (var wire in drawn) patch.ConnectFree(wire);
+
+            patch.RemoveMany(absorbed);
         }
+
+        private static Dictionary<Guid, int> Positions(Patch patch)
+        {
+            var at = new Dictionary<Guid, int>(patch.Nodes.Count);
+
+            for (var i = 0; i < patch.Nodes.Count; i++) at.TryAdd(patch.Nodes[i].Id, i);
+
+            return at;
+        }
+
+        private static Dictionary<Guid, List<Connection>> Grouped(Patch patch, Func<Connection, Guid> end) =>
+            patch.Connections.GroupBy(end).ToDictionary(wires => wires.Key, wires => wires.ToList());
+
+        private NodeInstance? Find(Guid id) => at.TryGetValue(id, out var position) ? patch.Nodes[position] : null;
+
+        private List<Connection> Into(Guid node) => feeding.GetValueOrDefault(node) ?? [];
+
+        private Connection? IncomingTo(Guid node, int port) => Into(node).Find(wire => wire.TargetPort == port);
 
         private Formula? FormulaOf(NodeInstance node) =>
             formulas.TryGetValue(node.Id, out var read)
@@ -173,7 +202,7 @@ internal static class ExpressionFusion
             && (node.TypeId == MathModules.ExpressionTypeId
                 ? FormulaOf(node) is not null
                     && Reads(node, expression.Inputs.Count) is var reads
-                    && !patch.Connections.Any(c => c.TargetNode == node.Id && reads[c.TargetPort] == 0)
+                    && !Into(node.Id).Exists(wire => reads[wire.TargetPort] == 0)
                 : names.ContainsKey(node.TypeId) && modules.Get(node.TypeId) is { } def && Retired(def));
 
         /// <summary>
@@ -183,12 +212,10 @@ internal static class ExpressionFusion
         private NodeInstance? Consumer(NodeInstance node)
         {
             if (!Candidate(node) || node.Name is not null || looped.Contains(node.Id)) return null;
-            if (patch.Connections.Count(c => c.SourceNode == node.Id) != 1) return null;
-
-            var wire = patch.Connections.Single(c => c.SourceNode == node.Id);
+            if (reading.GetValueOrDefault(node.Id) is not [var wire]) return null;
 
             return !backwards.Contains(wire)
-                && patch.Find(wire.TargetNode) is { } reader
+                && Find(wire.TargetNode) is { } reader
                 && Candidate(reader)
                 && !looped.Contains(reader.Id)
                 && ReferenceEquals(patch.GroupOf(reader.Id), patch.GroupOf(node.Id))
@@ -198,9 +225,8 @@ internal static class ExpressionFusion
 
         /// <summary>The modules wired into a root that would have folded into it.</summary>
         private List<NodeInstance> Feeding(NodeInstance root) =>
-            [.. patch.Connections
-                .Where(c => c.TargetNode == root.Id)
-                .Select(wire => patch.Find(wire.SourceNode))
+            [.. Into(root.Id)
+                .Select(wire => Find(wire.SourceNode))
                 .OfType<NodeInstance>()
                 .Where(source => Consumer(source) == root)];
 
@@ -250,9 +276,9 @@ internal static class ExpressionFusion
 
             for (var port = 0; port < count; port++)
             {
-                if (patch.IncomingTo(node.Id, port) is not { } wire
+                if (IncomingTo(node.Id, port) is not { } wire
                     || backwards.Contains(wire)
-                    || patch.Find(wire.SourceNode) is not { } source
+                    || Find(wire.SourceNode) is not { } source
                     || Consumer(source) != node)
                 {
                     continue;
@@ -319,7 +345,7 @@ internal static class ExpressionFusion
         /// </summary>
         private Term Leaf(NodeInstance node, int port)
         {
-            if (patch.IncomingTo(node.Id, port) is { } wire) return new Signal(wire.SourceNode, wire.SourcePort);
+            if (IncomingTo(node.Id, port) is { } wire) return new Signal(wire.SourceNode, wire.SourcePort);
 
             var resting = Resting.Of(node, port, modules.Require(node.TypeId).Inputs[port]);
 
@@ -382,8 +408,12 @@ internal static class ExpressionFusion
             fused.Name = root.Name;
             fused.SetState(FormulaExtra.StateKey, new JsonObject { [FormulaExtra.FormulaField] = formula });
 
-            patch.Nodes[patch.Nodes.IndexOf(root)] = fused;
-            patch.Connections.RemoveAll(c => c.TargetNode == root.Id);
+            patch.Nodes[at[root.Id]] = fused;
+            replaced.Add(root.Id);
+
+            foreach (var wire in Into(root.Id)) reading[wire.SourceNode].Remove(wire);
+            feeding[root.Id] = [];
+
             patch.GroupOf(root.Id)?.Exposed.RemoveAll(s => s.Node == root.Id && !s.IsOutput);
 
             for (var socket = 0; socket < inputs.Count; socket++)
@@ -391,7 +421,11 @@ internal static class ExpressionFusion
                 switch (inputs[socket])
                 {
                     case Signal signal:
-                        patch.Connect(signal.Node, signal.Port, root.Id, socket);
+                        var wire = new Connection(signal.Node, signal.Port, root.Id, socket);
+
+                        drawn.Add(wire);
+                        feeding[root.Id].Add(wire);
+                        reading[signal.Node].Add(wire);
                         break;
 
                     case Knob knob:

@@ -45,6 +45,19 @@ public class PackSocketTests
         Sound(a, Catalog).ShouldBe(Sound(b, NodeCatalog.BuiltIn));
     }
 
+    /// <summary>Inside the module the word is the input; everywhere else it stays the coordinate.</summary>
+    [Fact]
+    public void An_input_with_a_number_of_its_own_may_be_named_for_a_source()
+    {
+        var catalog = Packs.Catalog("pack ada.disc 1.0.0\nmodule disc(x = x, y = y, radius = 0.5 in 0..2) = hypot(x, y) - radius");
+
+        var port = catalog.Require("ada.disc.disc").Inputs[2];
+
+        (port.Name, port.Default, port.NormalledTo).ShouldBe(("radius", 0.5f, null));
+        Picture(Built("ada.disc.disc(radius: 0.25) |> out.color", catalog), catalog)
+            .ShouldBe(Picture(Built("hypot(x, y) - 0.25 |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
     [Fact]
     public void A_note_a_time_and_a_whole_number_are_shown_as_what_they_are()
     {
@@ -66,6 +79,59 @@ public class PackSocketTests
     {
         Socket("plain", "pitch").ShouldBe(Sockets.Pitched("pitch", 60f) with { Help = "" });
         Socket("plain", "release").ShouldBe(Sockets.Seconds("release", (float)Math.Log10(0.02)) with { Help = "" });
+    }
+
+    [Theory]
+    [InlineData("440 in 20..4000", 20f)]
+    [InlineData("440 in 300..4000", 0f)]
+    [InlineData("440 in 300..4000 as decades", 300f)]
+    [InlineData("120 in 0..1000 as decades from 10", 10f)]
+    [InlineData("3 in 0.1..16 as even", 0f)]
+    public void A_range_turns_in_decades_where_it_is_wide_or_says_so(string rests, float from) =>
+        Packs.Catalog($"pack ada.kit 1.0.0\nmodule m(v = {rests}) = v").Require("ada.kit.m").Inputs[0].Knee.ShouldBe(from);
+
+    /// <summary>A wire that swings past a range is remarked on, except where a number past it still means something.</summary>
+    [Theory]
+    [InlineData("0 in 0..1", false)]
+    [InlineData("0 in 0..1 as open", true)]
+    public void An_open_range_takes_a_number_past_its_ends(string rests, bool open)
+    {
+        var catalog = Packs.Catalog($"pack ada.kit 1.0.0\nmodule m(phase = {rests}) = phase");
+        var remarks = PatchLanguage.Build("sine(freq: 2, amp: 4) |> ada.kit.m(phase: _) |> out.left", catalog).Patch.CompileForAudio(catalog).Issues;
+
+        catalog.Require("ada.kit.m").Inputs[0].Lenient.ShouldBe(open);
+        remarks.Any(i => i.Message.Contains("phase")).ShouldBe(!open);
+    }
+
+    [Fact]
+    public void A_range_read_as_any_takes_a_color_and_still_has_a_knob()
+    {
+        var catalog = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(in = 0 in -1..1 as any) = in * 0.5");
+        var def = catalog.Require("ada.kit.m");
+
+        def.Inputs[0].Kind.ShouldBe(PortKind.Any);
+        (def.Inputs[0].Min, def.Inputs[0].Max).ShouldBe((-1f, 1f));
+        catalog.Turns(def, 0).ShouldBeTrue();
+        Picture(Built("rgb(1, x, y) |> ada.kit.m(in: _) |> out.color", catalog), catalog)
+            .ShouldBe(Picture(Built("rgb(1, x, y) * 0.5 |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
+    [Fact]
+    public void An_input_may_take_the_words_its_name_has_everywhere()
+    {
+        var def = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(freq = 1 in 0..20 as even standard, gate_length = 0.5 standard, mix = 0.5) = freq * gate_length * mix").Require("ada.kit.m");
+
+        def.Inputs.Select(p => p.Help).ShouldBe([SocketHelp.Inputs["freq"], SocketHelp.Inputs["gate length"], ""]);
+    }
+
+    [Fact]
+    public void An_underscore_in_an_inputs_name_is_a_space_where_a_person_reads_it()
+    {
+        var catalog = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(gate_length = 0.5 in 0..1) = gate_length");
+        var patch = Built("ada.kit.m(gate_length: 0.25) |> out.left", catalog);
+
+        catalog.Require("ada.kit.m").Inputs[0].Name.ShouldBe("gate length");
+        PatchPrinter.Print(patch, catalog).ShouldContain("gate_length: 0.25");
     }
 
     [Fact]
@@ -222,12 +288,26 @@ public class PackSocketTests
     [InlineData("module m(v = tint) = v", IssueCode.ModuleDefaultNotANumber)]
     [InlineData("module m(v = sine()) = v", IssueCode.ModuleDefaultNotANumber)]
     [InlineData("module m(v = t.length) = v", IssueCode.ModuleDefaultNotANumber)]
-    [InlineData("module m(x = 0) = x", IssueCode.ReservedName)]
     [InlineData("module m(x = y) = x", IssueCode.ReservedName)]
+    [InlineData("module m(radius = t) = radius", IssueCode.ReservedName)]
     [InlineData("module m(v = t in [1, 2]) = v", IssueCode.ModuleDefaultOutsideRange)]
     [InlineData("module m(v = 1 in 0..4 as) = v", IssueCode.Syntax)]
     [InlineData("module m(v = 1 in 0..4 as notes) = v", IssueCode.Syntax)]
     [InlineData("module m(v = 1 in [1, 2] as whole) = v", IssueCode.Syntax)]
+    [InlineData("module m(v = 16777216 in 16777216..16777217) = v", IssueCode.ModuleBadRange)]
+    [InlineData("module m(v = 0 in -300000000000000000000000000000000000000..300000000000000000000000000000000000000) = v", IssueCode.NumberTooLarge)]
+    [InlineData("module m(v = 1 standard) = v", IssueCode.ModuleNoStandard)]
+    [InlineData("module m(mix = 1 in [1, 2] standard) = mix", IssueCode.ModuleNoStandard)]
+    [InlineData("module m(mix = \"\" in [\"\", \"b\"]) = 1", IssueCode.ModuleBadChoices)]
+    [InlineData("module m(mix = \" \" in [\" \", \"b\"]) = 1", IssueCode.ModuleBadChoices)]
+    [InlineData("module m(v = 1 in 0..4 as decades) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 1 in -4..4 as decades from 1) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 1 in 0..4 as decades from 4) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 1 in 0..4 as decades from x) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 1 in 1..4 as decades from 2) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 100ms in 1ms..3s as decades) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = A3 in C1..C5 as decades) = v", IssueCode.ModuleBadDecades)]
+    [InlineData("module m(v = 1 in 0..4 as even from 2) = v", IssueCode.Syntax)]
     public void An_input_that_says_two_things_or_nothing_is_refused_where_it_is_written(string module, string code)
     {
         var issue = Refused(module);

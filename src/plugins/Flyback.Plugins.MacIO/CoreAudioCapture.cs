@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Flyback.Plugins.Audio;
 using Flyback.Plugins.Settings;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.MacIO;
 
@@ -134,7 +135,7 @@ public sealed unsafe class CoreAudioCapture(AudioFormat format, string? uid = nu
         {
             if (Chosen() is { } device)
             {
-                var name = CoreFoundation.NewText(device);
+                var name = CFStrings.Make(device);
 
                 try
                 {
@@ -142,7 +143,7 @@ public sealed unsafe class CoreAudioCapture(AudioFormat format, string? uid = nu
                 }
                 finally
                 {
-                    CoreFoundation.Release(name);
+                    CFStrings.Release(name);
                 }
             }
 

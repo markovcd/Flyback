@@ -10,7 +10,7 @@ internal static class LiveWire
 {
     /// <summary>The wire that <paramref name="wire"/> carries, itself where it comes from a module switched on, or null where nothing arrives.</summary>
     /// <param name="passing">Told each wire on the way, <paramref name="wire"/> first.</param>
-    public static Connection? Of(Patch patch, ModuleCatalog modules, Connection? wire, Action<Connection>? passing = null)
+    public static Connection? Of(IWiring patch, ModuleCatalog modules, Connection? wire, Action<Connection>? passing = null)
     {
         HashSet<Guid>? through = null;
 

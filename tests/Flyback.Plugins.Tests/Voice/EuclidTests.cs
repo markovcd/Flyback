@@ -171,26 +171,7 @@ public class EuclidTests
 
     private static Func<double, float> Reader(int port, bool video, params (int Port, float Value)[] knobs)
     {
-        var patch = new Patch();
-
-        var euclid = NodeInstance.Create(Catalog.Require(EuclidType), 0, 0);
-        euclid.InputValues[RatePort] = Rate;
-        foreach (var (at, value) in knobs) euclid.InputValues[at] = value;
-
-        var sink = NodeInstance.Create(Catalog.Require(OutputModule.TypeId), 0, 0);
-        sink.InputValues[OutputModule.VolumePort] = 1f;
-
-        patch.Nodes.Add(euclid);
-        patch.Nodes.Add(sink);
-        patch.Connect(euclid.Id, port, sink.Id, video ? OutputModule.ColorPort : OutputModule.LeftPort);
-
-        var program = video ? patch.CompileForVideo(Catalog).Program : patch.CompileForAudio(Catalog).Program;
-        var registers = program.AllocateRegisters();
-
-        return t =>
-        {
-            program.Evaluate(0f, 0f, t, registers, default);
-            return (float)registers[program.OutputBase];
-        };
+        var read = Placed.Read(Placed.Alone(EuclidType, port, video, [(RatePort, Rate), .. knobs]), video);
+        return t => (float)read(t);
     }
 }

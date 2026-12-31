@@ -10,9 +10,14 @@
 
 ### Assistant
 
+- A program that gives up while it is still connecting to the editor no longer keeps other programs from driving it.
+
 ### Editor
 
+- On a Mac, the Syphon plugin from the preset site shares the picture with VJ software on the same Mac as a Syphon source, with nothing else to install: pick Syphon under Settings → Send.
 - A module pack's inputs can be notes, times, whole numbers and colors, or follow the clock or a coordinate until wired.
+- A module pack can say that a module is for the sound or the picture only, give an output its range or a color, and pick how a knob turns.
+- A chain of more than 128 modules, or a module pack made of one, is followed to its end where it gave 0.
 
 ### Viewer
 
@@ -30,6 +35,8 @@
 
 - A minus before a note or a time, `rise: -100ms`, is refused in the text.
 - A module pack with a number too large to hold is refused.
+- Chorus, Flanger, Phaser and Echo give a number again, not a number or a color.
+- A shared preset opens with a module pack put into the packs folder while the editor runs, where it was refused.
 
 ## 0.15.0 — 2026-12-24
 

@@ -52,6 +52,12 @@ internal sealed class ChannelClient : IAsyncDisposable
             await pipe.DisposeAsync().ConfigureAwait(false);
             return (null, closed);
         }
+        catch (OperationCanceledException)
+        {
+            // Left open, the editor would go on being driven by a program that gave up on it.
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>Calls <paramref name="tool"/> on the open patch.</summary>

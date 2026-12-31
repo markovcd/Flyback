@@ -109,8 +109,8 @@ public class StrokeTests
         b.Wire(clock, 0, rated, 0).Wire(rated, 0, offset, 0).Wire(offset, 0, gone, 0)
          .Wire(gone, 0, left, 1).Wire(left, 0, bent, 0).Wire(bent, 0, sink, OutputModule.LeftPort);
 
-        var byHand = Exact(b.Patch);
-        var module = Exact(Wired(Out, false, (RatePort, 4f), (OffsetPort, 0.5f), (CurvePort, 7f)));
+        var byHand = Placed.Read(b.Patch);
+        var module = Placed.Read(Placed.Alone(StrokeType, Out, false, (RatePort, 4f), (OffsetPort, 0.5f), (CurvePort, 7f)));
 
         foreach (var t in new[] { 0.0, 0.013, 0.77, 12.3456, 301.07 })
             module(t).ShouldBe(byHand(t));
@@ -123,30 +123,7 @@ public class StrokeTests
 
     private static Func<double, float> Reader(int port, bool video, params (int Port, float Value)[] knobs)
     {
-        var exact = Exact(Wired(port, video, knobs), video);
-        return t => (float)exact(t);
-    }
-
-    private static Patch Wired(int port, bool video, params (int Port, float Value)[] knobs)
-    {
-        var b = new PatchBuilder(Catalog);
-        var stroke = b.Add(StrokeType, knobs);
-        var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        b.Wire(stroke, port, sink, video ? OutputModule.ColorPort : OutputModule.LeftPort);
-
-        return b.Patch;
-    }
-
-    private static Func<double, double> Exact(Patch patch, bool video = false)
-    {
-        var program = video ? patch.CompileForVideo(Catalog).Program : patch.CompileForAudio(Catalog).Program;
-        var registers = program.AllocateRegisters();
-
-        return t =>
-        {
-            program.Evaluate(0f, 0f, t, registers, default);
-            return registers[program.OutputBase];
-        };
+        var read = Placed.Read(Placed.Alone(StrokeType, port, video, knobs), video);
+        return t => (float)read(t);
     }
 }

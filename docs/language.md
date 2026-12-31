@@ -977,6 +977,10 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   | `pitch = A3`, `pitch = A3 in C1..C7` | a note, shown by name |
   | `release = 100ms`, `release = 100ms in 1ms..3s` | a length of time |
   | `steps = 4 in 1..16 as whole` | a number that turns through whole ones |
+  | `sweep = 120 in 0..1000 as decades from 10` | a number that turns in decades, from 10 up |
+  | `curve = 3 in 0.1..16 as even` | a number that turns evenly, however wide its range |
+  | `phase = 0 in 0..1 as open` | a number that still means something past either end |
+  | `in = 0 in -1..1 as any` | a number or a color |
   | `in = t` | reads the clock until something is wired in |
   | `x = x`, `y = y`, `far = radius` | reads that coordinate until something is wired in |
   | `tint = color` | takes a color, and is black until one is wired in |
@@ -985,8 +989,9 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   reaches the body as every `PortDisplay.Duration` socket holds one, in log₁₀ seconds, so it
   goes straight into `slew(rise: release)` and is `pow(10, release)` where seconds are wanted.
   An input that reads the clock or a coordinate, or takes a color, has no knob and so no
-  range. Only such an input may be called `x`, `y`, `t`, `radius`, `angle` or `aspect`, each
-  for the one it reads, and inside the module the word is then that input.
+  range. An input may be called `x`, `y`, `t`, `radius`, `angle` or `aspect` where it reads
+  that very one or holds a number, `radius = 0.5`, and inside the module the word is then the
+  input. One that reads another, `x = y`, is refused.
 - **A body is made of Flyback's built-in modules** and the pack's own defs: not a plugin's
   modules, nor another pack's, so a pack works the same wherever it is installed.
 - **`in` after a default** says how far the socket turns, `0.25 in 0.01..2`. A list there,
@@ -994,15 +999,28 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   an `if` can read. A socket with a range carries one number, so a color wired into it
   is narrowed to its brightness; one without takes a color as it comes. A socket whose range
   starts above nought and reaches a hundred times as far, as `20..2000` does, turns in
-  decades, an octave to the same stretch throughout.
+  decades, an octave to the same stretch throughout. `as decades` asks for that of a narrower
+  one, `as decades from 10` of one that starts at nought, and `as even` for the opposite.
 - **Every way the choices combine is built when Flyback starts**, so a module's combine at
   most 64 ways and a pack's modules 256 between them, made of 10,000 modules in all.
-- **A text after an input** says what it is for, where a person rests on its socket.
-- **`///` lines above a module are its card**: `category:`, `words:` and `glyph:` on a line
-  of their own, apart by `·`, and everything else its help. A glyph is SVG path data on a
-  24 by 24 square, 2000 characters at most, drawn in the category's color.
-- **`out` lines end a body with several outputs**, each with a name and its help. A body
-  with none has the one output `out`.
+- **A text after an input** says what it is for, where a person rests on its socket. The bare
+  word `standard` there takes the words every module uses for a socket of that name, `freq`,
+  `mix`, `depth` or `seed` among them, and one with no such words is refused.
+- **`///` lines above a module are its card**: `name:`, `category:`, `words:`, `glyph:` and
+  `only:` on a line of their own, apart by `·`, and everything else its help. `name: FM` is for
+  a name the text cannot spell, 60 characters at most, and is otherwise the module's own with a
+  capital. A glyph is
+  SVG path data on a 24 by 24 square, 2000 characters at most, drawn in the category's color.
+- **`only: sound` or `only: picture`** says a module means something to one of the two, and the
+  module list, the assistant and the command line say so. It changes nothing about how the
+  module runs.
+- **`out` lines end a body with several outputs**, each with a name and its help. A range
+  after the value, `out level = held in 0..1`, says where it stays, and the output is then one
+  number, not a color. `in -4..4` says only that: it is the range a knob has where none is
+  written. `out dim = tint * 0.5 as color` says it gives a color, so its socket is drawn as one.
+  An output that says neither gives whatever arrives. A body with no `out` line has the one output `out`.
+- **An underscore in a name is a space on the canvas**: `gate_length` is the socket
+  "gate length".
 - **A body with memory** is a cycle, as in section 12, delayed at the socket its `<-` closes
   the loop into. `interval()` gives it the seconds since the last sample and whether it
   remembers at all, so a filter can turn hertz. A module for the sound mixes itself out by
@@ -1212,10 +1230,11 @@ statement  = comment
            | "length" ( number [ ":" number ] | duration ) ;
 
 param      = ident [ "=" expr ] ;
-offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" "whole" ] | list ) ] [ string ] ;
+offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" way ] | list ) ] [ string | "standard" ] ;
+way        = "whole" | "decades" [ "from" expr ] | "even" | "open" | "any" ;
 body       = pipeline | "{" { statement } result "}" ;
 result     = pipeline | "(" pipeline { "," pipeline } ")" | { output } ;
-output     = "out" ident [ "=" pipeline ] [ string ] ;   (* in a module *)
+output     = "out" ident [ "=" pipeline ] [ "in" expr | "as" "color" ] [ string | "standard" ] ;   (* in a module *)
 
 pipeline   = expr { "|>" stage } ;
 stage      = call outputs | selector ;

@@ -52,7 +52,7 @@ public class PackPlacingTests
 
     [Fact]
     public void A_module_ending_with_two_things_has_two_outputs() =>
-        Catalog().Get("ada.echoes.split").ShouldNotBeNull().Outputs.Select(p => p.Name).ShouldBe(["out_1", "out_2"]);
+        Catalog().Get("ada.echoes.split").ShouldNotBeNull().Outputs.Select(p => p.Name).ShouldBe(["out 1", "out 2"]);
 
     [Fact]
     public void Placed_it_is_one_module_on_the_canvas()

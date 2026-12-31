@@ -13,7 +13,7 @@ internal sealed class Carrying(ModuleCatalog modules, Wiring wiring, Issues issu
     /// <summary>The file a module names rather than carries (ADR-0052).</summary>
     public void File(Value placed, NodeDef def, string path, int line, int column)
     {
-        if (placed is not Placed node || wiring.Patch.Find(node.Id) is not { } instance) return;
+        if (placed is not Placed node || wiring.Find(node.Id) is not { } instance) return;
 
         if (def.Extra<FileExtra>() is { } file) file.Point(instance, path);
         else issues.Complain(IssueCode.NoFile, line, column, $"'{def.Name}' names no file.");
@@ -26,7 +26,7 @@ internal sealed class Carrying(ModuleCatalog modules, Wiring wiring, Issues issu
     /// <param name="opened">Where the block's '[' is, which what is wrong inside it is counted from.</param>
     public void Block(Value placed, NodeDef def, string block, int line, int column, (int Line, int Column) opened)
     {
-        if (placed is not Placed value || wiring.Patch.Find(value.Id) is not { } node) return;
+        if (placed is not Placed value || wiring.Find(value.Id) is not { } node) return;
 
         if (def.Extra<StepsExtra>() is { } steps)
         {
@@ -75,7 +75,7 @@ internal sealed class Carrying(ModuleCatalog modules, Wiring wiring, Issues issu
         }
 
         var scale = NodeInstance.Create(modules.Require("math.mul"), 0d, 0d, wiring.Identity.Next());
-        wiring.Patch.Nodes.Add(scale);
+        wiring.Add(scale);
 
         scale.InputValues[1] = 1f / by;
 

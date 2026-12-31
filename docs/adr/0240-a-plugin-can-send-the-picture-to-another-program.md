@@ -62,3 +62,22 @@ source. The network has no sound card to pull samples, so the backend fills a bl
 of the asked latency on its own thread and sends it on its own clock, one block
 ahead. NDI stamps each block with its own time, and receivers line the two up by
 when they arrived.
+
+## Amendment, 2026-12-31: Syphon and Spout from pixels
+
+Syphon (macOS) and Spout (Windows) are a plugin each on the same contract, still at
+1.1.0: neither takes a texture yet. Each speaks its protocol itself rather than
+bundling the protocol's own library, so a plugin is managed code alone and is built
+and packed with the others on Linux.
+
+- **Syphon** announces itself by distributed notification and talks to clients over
+  CoreFoundation message ports, as Syphon's framework does, and shares an IOSurface
+  each frame is copied into, bottom row first as its clients draw it. macOS hands
+  distributed notifications only to a main run loop, which `flyback-cli` has none of,
+  so the source also announces itself every second.
+- **Spout** shares a Direct3D 11 texture each frame is copied into, puts its name in
+  Spout's shared list of senders, and writes the texture's details in memory named
+  for it, as Spout's library does.
+
+Each frame is copied from the CPU, which costs a copy Syphon and Spout exist to avoid.
+The texture half of the contract stays for when the copy is measured to matter.

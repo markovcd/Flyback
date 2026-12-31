@@ -5,7 +5,7 @@ delete this file, in the commit that lands the last of it.
 
 - **Kind:** Plan
 - **Status:** Open. Packs work on every host, are announced in the guide, the help, the site and
-  the changelog, and the Effects plugin's modules are written as one (ADR-0245). What is left is
+  the changelog, and Effects, Voice and most of Picture are written as one (ADR-0245). What is left is
   the other plugins' modules, listed under How much moves.
 
 ## What is wanted
@@ -97,20 +97,25 @@ the same from a script. The preset site takes, checks and lists packs at `/api/v
 
 ## How much moves
 
-**Effects (4) moved** (ADR-0245): `src/plugins/Flyback.Plugins.Effects/Modules/flyback.effects.fbks`,
-the same sound and picture in all fourteen presets that use it, bit for bit. `EffectsPackTests`
-holds each module to recorded samples.
+**Effects (4), Voice (12) and Picture (15 of 18) moved** (ADR-0245), each to one `Modules/*.fbks` in its plugin,
+the same sound and picture in every shipped preset, bit for bit. `EffectsModulesTests`,
+`VoiceModulesTests` and `PictureModulesTests` hold each module to recorded values, and `ShippedTextTests` its sockets.
 
-A module moves only if nothing about it is lost. Of the 50 others in Voice, Mastering, Easy,
-Figures, Fractals, Picture and Drawings, most now use nothing the text lacks: an input can rest
-on the clock or a coordinate, be shown as a note, a time or a whole number, and carry a color
-(ADR-0241). The rest need:
+A module moves only if nothing about it is lost. Of the others in Mastering, Easy,
+Figures, Fractals and Drawings, most now use nothing the text lacks: an input can rest
+on the clock or a coordinate, be shown as a note, a time or a whole number, turn in decades and
+carry a color, and a module can be for the sound only (ADR-0241). The rest need:
 
 | Missing from the text | Who needs it |
 |---|---|
-| A module marked as for the sound only (`ModuleSinks`) | Decay, Hiss, most of Mastering |
 | A right input that rests on the left one (`NormalledFrom`) | Most of Mastering |
-| An editor of its own in the inspector | Overtones, Plate, Fractal, Layer, Text, Path |
+| An editor of its own in the inspector | Overtones, Plate, Path |
+| A table worked out as the patch is built | Text |
+| An input read at other moments than now | Plot |
+
+Raymarch can be said and stays in C#: its body is 1,200 modules, and a patch with one takes ten
+times as long to prepare after an edit (ADR-0245). A body past a few hundred modules is the size to
+measure before moving, the first compile and the ones after.
 
 A body compiles to the ops the C# would emit, give or take a few: Circle, Rotate 3D, Mandelbrot
 and Raymarch written as text draw the same bytes at the same speed. A loop keeps a plane a pixel

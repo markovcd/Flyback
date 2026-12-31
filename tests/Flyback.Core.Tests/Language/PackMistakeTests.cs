@@ -88,6 +88,15 @@ public class PackMistakeTests
     }
 
     [Fact]
+    public void Mistakes_read_before_a_pack_is_found_too_large_are_still_said()
+    {
+        const string body = "{\n  let all = [for i in 1..200 { sine(freq: i) * a }]\n  sum(all)\n}";
+
+        PackModules.Into(NodeCatalog.BuiltIn, $"pack ada.huge 1.0.0\nmodule first(a = 0) = nothing(a)\nmodule m(a = 0, b = 1 in [{string.Join(", ", Enumerable.Range(1, 32))}]) = {body}")
+            .Issues.Select(issue => (issue.Line, issue.Code)).ShouldBe([(2, IssueCode.UnknownModule), (3, IssueCode.PackTooLarge)]);
+    }
+
+    [Fact]
     public void A_pack_that_offers_no_module_is_refused() =>
         Refused("pack ada.empty 1.0.0\ndef half(a) = a * 0.5").Code.ShouldBe(IssueCode.PackWithoutModules);
 

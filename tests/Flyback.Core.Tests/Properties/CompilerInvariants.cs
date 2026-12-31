@@ -168,24 +168,15 @@ public class CompilerInvariants
 
     /// <summary>
     /// The walk back from the Output recurses a module at a time, and a stack
-    /// overflow ends the editor with no chance to save, so a chain past what is
-    /// followed is said instead. Run on the stack the editor's own thread has on
-    /// Windows.
+    /// overflow ends the editor with no chance to save. Run on the stack the
+    /// editor's own thread has on Windows.
     /// </summary>
-    [Fact]
-    public void A_chain_longer_than_a_patch_is_followed_is_said_rather_than_ending_the_program()
+    [Theory]
+    [InlineData(PatchWalk.MostDeep)]
+    [InlineData(5_000)]
+    public void A_chain_of_any_length_is_heard_on_a_small_stack(int length)
     {
-        var patch = Chain(1_000);
-
-        var result = OnASmallStack(() => patch.CompileForAudio(NodeCatalog.BuiltIn));
-
-        result.Issues.ShouldHaveSingleItem().Message.ShouldContain($"more than {PatchWalk.MostDeep} modules long");
-    }
-
-    [Fact]
-    public void A_chain_as_long_as_is_followed_is_heard_on_a_small_stack()
-    {
-        var patch = Chain(PatchWalk.MostDeep);
+        var patch = Chain(length);
 
         var result = OnASmallStack(() => patch.CompileForAudio(NodeCatalog.BuiltIn));
 
@@ -195,6 +186,30 @@ public class CompilerInvariants
         result.Program.Evaluate(0d, 0d, 0d, registers, default);
         registers[result.Program.OutputBase].ShouldBe(0.25d);
     }
+
+    /// <summary>What feeds a module that reads its input at moments of its own cannot be lowered ahead of it, so that many in a row are said instead.</summary>
+    [Fact]
+    public void A_longer_run_of_modules_that_sweep_their_input_than_is_followed_is_said_rather_than_ending_the_program()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var previous = b.Add(ScanModule.TypeId);
+
+        for (var i = 0; i < PatchWalk.MostDeep + (2 * PatchWalk.MostSwept); i++)
+        {
+            var next = b.Add(ScanModule.TypeId);
+            b.Wire(previous, 0, next, SweptOf(next));
+            previous = next;
+        }
+
+        b.Wire(previous, 0, b.Add(OutputModule.TypeId), OutputModule.ColorPort);
+
+        var result = OnASmallStack(() => b.Patch.CompileForVideo(NodeCatalog.BuiltIn));
+
+        result.Issues.ShouldHaveSingleItem().Message.ShouldContain($"more than {PatchWalk.MostSwept} modules in a row");
+    }
+
+    private static int SweptOf(NodeInstance node) =>
+        NodeCatalog.BuiltIn.Require(node.TypeId).Inputs.Select((spec, port) => (spec, port)).First(input => input.spec.Swept).port;
 
     /// <summary>Adds in a row, each feeding the next, the first adding a quarter and the last heard.</summary>
     private static Patch Chain(int length)

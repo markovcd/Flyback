@@ -72,3 +72,5 @@ Flyback.Plugins.Ndi	Field	Public	NdiAudioFrame.Metadata	Flyback.Plugins.Ndi.NdiA
 Flyback.Plugins.Ndi	Field	Public	NdiAudioFrame.Timestamp	Flyback.Plugins.Ndi.NdiAudioFrame
 Flyback.Plugins.Ndi	Field	Public	NdiVideoFrame.Metadata	Flyback.Plugins.Ndi.NdiVideoFrame
 Flyback.Plugins.Ndi	Field	Public	NdiVideoFrame.Timestamp	Flyback.Plugins.Ndi.NdiVideoFrame
+Flyback.Plugins.Spout	Field	Public	SharedTexture.TextureDescription.CpuAccessFlags	Flyback.Plugins.Spout.SharedTexture.TextureDescription
+Flyback.Plugins.Spout	Field	Public	SharedTexture.TextureDescription.Usage	Flyback.Plugins.Spout.SharedTexture.TextureDescription

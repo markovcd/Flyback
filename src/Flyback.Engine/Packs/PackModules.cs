@@ -18,9 +18,6 @@ internal static class PackModules
     /// <summary>What the settings an installed pack's module keeps are filed under on each placed instance.</summary>
     public const string SettingsKey = "pack";
 
-    /// <summary>The longest <c>glyph:</c> a card draws, in characters of path data.</summary>
-    public const int MostGlyph = 2000;
-
     /// <summary>The longest pack read, in bytes of UTF-8; a pack is a page or two of text.</summary>
     public const int MostBytes = 1 << 20;
 
@@ -29,9 +26,6 @@ internal static class PackModules
 
     /// <summary>The most modules those bodies are made of between them.</summary>
     public const int MostPlaced = 10_000;
-
-    /// <summary>How many times over a range reaches from its low end before a socket sweeps it in decades.</summary>
-    private const float Decades = 100f;
 
     /// <summary>Whether <paramref name="def"/> is a pack's module, placed by copying what its body is made of.</summary>
     public static bool Offers(NodeDef def) => Stencils.TryGetValue(def, out _);
@@ -79,10 +73,9 @@ internal static class PackModules
 
         foreach (var module in load.Modules)
         {
-            if (module.Card.Glyph is { Length: > MostGlyph })
+            if (module.Card.Mistake(module.Name, module.Line) is { } mistake)
             {
-                issues.Add(new LanguageIssue(module.Line, 1, IssueCode.ModuleGlyphTooLong,
-                    $"'{module.Name}' has a glyph of {module.Card.Glyph.Length} characters, and it is drawn on every frame of the canvas: at most {MostGlyph}."));
+                issues.Add(mistake);
                 continue;
             }
 
@@ -104,7 +97,7 @@ internal static class PackModules
 
                 if ((placed += made) > MostPlaced)
                 {
-                    return (catalog, [new LanguageIssue(module.Line, 1, IssueCode.PackTooLarge,
+                    return (catalog, [.. issues, new LanguageIssue(module.Line, 1, IssueCode.PackTooLarge,
                         $"with '{module.Name}' this pack's modules are made of more than {MostPlaced} others, counting each way their choices combine, and all are built whenever Flyback starts.")]);
                 }
 
@@ -113,7 +106,7 @@ internal static class PackModules
             }
 
             if (said.Count > 0) issues.AddRange(said.DistinctBy(issue => (issue.Line, issue.Column, issue.Code)));
-            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], [.. module.Choices.Select(c => c.Default)], built)));
+            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], built)));
         }
 
         if (issues.Count > 0) return (catalog, issues);
@@ -147,9 +140,11 @@ internal static class PackModules
         if (!load.Ok || load.Pack is null || load.Modules.Count == 0)
             throw new InvalidOperationException($"{name} is not a pack of modules that builds:{Environment.NewLine}{load.Report}");
 
+        if (load.Modules.Select(module => module.Card.Mistake(module.Name, module.Line)).OfType<LanguageIssue>().ToList() is { Count: > 0 } mistakes)
+            throw new InvalidOperationException($"{name} does not build: {Said(mistakes)}");
+
         return [.. load.Modules.Select(module => Placed(module, module.Name, new PackStencils(
             [.. module.Choices.Select(c => c.Name)],
-            [.. module.Choices.Select(c => c.Default)],
             Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(load, name, module, chosen))))))];
     }
 
@@ -158,8 +153,10 @@ internal static class PackModules
         var (stencil, wrong, _) = PackStencil.Build(pack, module, chosen);
 
         return stencil ?? throw new InvalidOperationException(
-            $"'{module.Name}' in {name} does not build: {string.Join("; ", wrong.Select(issue => $"line {issue.Line}: {issue.Message}"))}");
+            $"'{module.Name}' in {name} does not build: {Said(wrong)}");
     }
+
+    private static string Said(IEnumerable<LanguageIssue> issues) => string.Join("; ", issues.Select(issue => $"line {issue.Line}: {issue.Message}"));
 
     private static NodeDef Placed(PackModule module, string settings, PackStencils stencils)
     {
@@ -176,14 +173,15 @@ internal static class PackModules
 
     private static NodeDef Def(PackModule module, string settings) => new(
         module.TypeId,
-        Title(module.Name),
+        module.Card.Name is { Length: > 0 } name ? name : Title(module.Name),
         module.Card.Category ?? "Packs",
         [.. module.Sockets.Select(Port)],
-        [.. module.Outputs.Select(o => new PortSpec(o.Name, PortKind.Any) { Help = o.Help })],
+        [.. module.Outputs.Select(Out)],
         Never,
         module.Card.Help)
     {
         Words = module.Card.Words,
+        Sinks = module.Card.Sinks ?? ModuleSinks.Both,
         Skin = module.Card.Glyph is { } glyph
             ? new ModuleSkin.Palette(CategoryAccents.Of(module.Card.Category ?? "")) { Glyph = glyph }
             : null,
@@ -192,39 +190,50 @@ internal static class PackModules
             : [new SettingsExtra(settings, [.. module.Choices.Select(Field)])],
     };
 
-    /// <remarks>
-    /// A range says the socket carries one number, and a socket without one takes a color as it comes.
-    /// A range from above nought to a hundred times as far, as hertz and seconds have, is swept in decades;
-    /// a note and a length of time are held in steps of a pitch and a size already.
-    /// </remarks>
+    /// <remarks>A range says the socket carries one number, and a socket without one takes a color as it comes.</remarks>
     private static PortSpec Port(PackSocket socket) => socket switch
     {
         { Rests: { } source } => Resting(socket, source),
-        { Color: true } => Sockets.Col(socket.Name) with { Help = socket.Help },
-        { Min: { } min, Max: { } max } => new(socket.Name, PortKind.Scalar, socket.Default, min, max, Display: socket.Display)
+        { Color: true } => Sockets.Col(PackSockets.Spaced(socket.Name)) with { Help = socket.Help },
+        { Min: { } min, Max: { } max } => new(PackSockets.Spaced(socket.Name), socket.Any ? PortKind.Any : PortKind.Scalar, socket.Default, min, max, Display: socket.Display)
         {
             Help = socket.Help,
-            Knee = socket.Display is PortDisplay.Number or PortDisplay.Integer && min > 0f && max / min >= Decades ? min : 0f,
+            Lenient = socket.Open,
+            Knee = socket.Knee,
         },
-        _ => new(socket.Name, PortKind.Any, socket.Default) { Help = socket.Help },
+        _ => new(PackSockets.Spaced(socket.Name), PortKind.Any, socket.Default) { Help = socket.Help },
+    };
+
+    /// <remarks>An output with a range gives one number, as an input with one takes one.</remarks>
+    private static PortSpec Out(PackOutput output) => output switch
+    {
+        { Color: true } => new(PackSockets.Spaced(output.Name), PortKind.Color) { Help = output.Help },
+        { Min: { } min, Max: { } max } => new(PackSockets.Spaced(output.Name), PortKind.Scalar, 0f, min, max) { Help = output.Help },
+        _ => new(PackSockets.Spaced(output.Name), PortKind.Any) { Help = output.Help },
     };
 
     /// <summary>A socket that reads the clock or a coordinate until it is wired. The clock is what its module is read across.</summary>
     private static PortSpec Resting(PackSocket socket, PortNormal source)
     {
-        if (source == NodeCatalog.Clock) return Sockets.Domain(socket.Name, socket.Help);
+        if (source == NodeCatalog.Clock) return Sockets.Domain(PackSockets.Spaced(socket.Name), socket.Help);
 
         var usual = source == NodeCatalog.Across || source == NodeCatalog.Down ? SocketHelp.Inputs["x"] : "";
 
-        return new PortSpec(socket.Name, NormalledTo: source) { Help = socket.Help.Length > 0 ? socket.Help : usual };
+        return new PortSpec(PackSockets.Spaced(socket.Name), NormalledTo: source) { Help = socket.Help.Length > 0 ? socket.Help : usual };
     }
 
-    private static ExtraField Field(PackChoice choice) =>
-        new ExtraField.Choice(choice.Name, choice.Name.Replace('_', ' '), [.. choice.Options.Select(o => new ChoiceOption(o, o))], choice.Default) { Help = choice.Help, Fixed = true };
+    private static ExtraField Field(PackChoice choice)
+    {
+        var titles = choice.Options.Select(Title).ToList();
+
+        // Two that would read the same keep the spelling that tells them apart.
+        var labels = titles.Distinct(StringComparer.Ordinal).Count() == titles.Count ? titles : choice.Options;
+
+        return new ExtraField.Choice(choice.Name, PackSockets.Spaced(choice.Name), [.. choice.Options.Zip(labels, (option, label) => new ChoiceOption(option, label))], choice.Default) { Help = choice.Help, Fixed = true };
+    }
 
     /// <summary><c>tape_echo</c> as a card says it: "Tape echo".</summary>
-    private static string Title(string name) =>
-        char.ToUpperInvariant(name[0]) + name[1..].Replace('_', ' ');
+    private static string Title(string name) => name.Length == 0 ? "" : PackSockets.Spaced(char.ToUpperInvariant(name[0]) + name[1..]);
 
     private static Slot[] Never(Emitter emitter, EmitContext node) =>
         throw new InvalidOperationException("A pack's module is expanded before the patch is compiled.");

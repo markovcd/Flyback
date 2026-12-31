@@ -128,3 +128,29 @@ A default outside these, or one that mixes a time with plain numbers, is refused
 written. An unwired input reaches its source through one module the expansion places for every
 pack module that rests on it. The `language` number stays 1: an older Flyback refuses these
 words rather than misreading them.
+
+## Amendment · 2026-12-31
+
+**What the modules of Voice and Picture say in C#, the text now says too.** They were written in it
+one by one, and each thing they could not say is a word:
+
+- `as decades`, `as decades from 10` and `as even` override the turn read off a range: a pitch
+  sweep starts at nought, and a curve from 0.1 to 16 is no frequency.
+- `as open` is `PortSpec.Lenient`, for a phase or a fold that means something past its range, and
+  `as any` keeps a range on an input that takes a color.
+- `out level = held in 0..1` gives an output a range, which Auto maps from, and makes it one number.
+- `out ink = tint * 0.5 as color` gives an output `PortKind.Color`, as `tint = color` does an input.
+- An input may be named for a source it does not read, `radius = 0.5`, as Circle's is. Resting on
+  another source, `x = y`, stays refused: the word would say one thing and read the other.
+- `name: FM` on the card is for a name no identifier spells, and an underscore in an input's or
+  an output's name is a space on the canvas, as `gate_length` already reaches "gate length".
+- `only: sound` and `only: picture` are `NodeDef.Sinks`. It is a mark for whoever picks the
+  module and changes nothing about how it runs, so it sits on the card with the category rather
+  than among the words that build.
+- `standard` in place of an input's or an output's help is `PortSpec.Standard`: the words every
+  socket of that name has. It is asked for rather than filled in, since a stranger's `mix` or
+  `right` may mean something else.
+
+A choice's options are shown with a capital, as a C# one's are, unless two would then read the
+same. The `language` number stays 1: an older Flyback refuses the words after an input or an
+output, but reads `name:` and `only:` on a card as help.

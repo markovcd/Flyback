@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Flyback.Core.Graph;
 
 /// <summary>The whole document: modules plus the wires between them.</summary>
-public sealed class Patch
+public sealed class Patch : IWiring
 {
     /// <summary>
     /// Which layout of the file this came from, stamped as it is written and
@@ -184,6 +184,8 @@ public sealed class Patch
 
     /// <summary>The module with <paramref name="id"/>, or null where there is none.</summary>
     internal NodeInstance? Find(Guid id) => Nodes.FirstOrDefault(n => n.Id == id);
+
+    NodeInstance? IWiring.Find(Guid id) => Find(id);
 
     /// <summary>A shallow copy over other modules and wires, sharing everything else with this one.</summary>
     internal Patch With(List<NodeInstance> nodes, List<Connection> connections)
@@ -630,6 +632,8 @@ public sealed class Patch
     internal Connection? IncomingTo(Guid node, int port) =>
         Connections.FirstOrDefault(c => c.TargetNode == node && c.TargetPort == port);
 
+    Connection? IWiring.IncomingTo(Guid node, int port) => IncomingTo(node, port);
+
     /// <summary>
     /// Which halves of the Output have anything wired into them: whether there
     /// is a picture to see, and whether there is a sound to hear.
@@ -666,13 +670,19 @@ public sealed class Patch
         if (Connections.Contains(new Connection(sourceNode, sourcePort, targetNode, targetPort))) return;
 
         Connections.RemoveAll(c => c.TargetNode == targetNode && c.TargetPort == targetPort);
-        Connections.Add(new Connection(sourceNode, sourcePort, targetNode, targetPort));
+        ConnectFree(new Connection(sourceNode, sourcePort, targetNode, targetPort));
+    }
+
+    /// <summary>Draws a wire into an input known to have none, without looking for one.</summary>
+    internal void ConnectFree(Connection wire)
+    {
+        Connections.Add(wire);
 
         // A wire drawn across a box's edge puts a socket there for good. Here
         // rather than at the canvas, so it holds for a wire made by an assistant
         // or a preset too — and deliberately not in Disconnect: taking the wire
         // off leaves the socket. See NodeGroup.Exposed.
-        Cross(sourceNode, sourcePort, targetNode, targetPort);
+        Cross(wire.SourceNode, wire.SourcePort, wire.TargetNode, wire.TargetPort);
     }
 
     /// <summary>
@@ -717,5 +727,16 @@ public sealed class Patch
         if (removed) Forget(nodeId);
 
         return removed;
+    }
+
+    /// <summary>The same for many modules at once, none of them an Output.</summary>
+    internal void RemoveMany(IReadOnlySet<Guid> gone)
+    {
+        if (gone.Count == 0) return;
+
+        Nodes.RemoveAll(n => gone.Contains(n.Id));
+        Connections.RemoveAll(c => gone.Contains(c.SourceNode) || gone.Contains(c.TargetNode));
+
+        foreach (var id in gone) Forget(id);
     }
 }

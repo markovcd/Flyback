@@ -83,7 +83,7 @@
     <Rule color="Keyword">\b(?:description|author|tags)\b(?=\s+(?:"|$))</Rule>
     <Rule color="Keyword">\brequires\b(?=\s+(?:["\w]|$))</Rule>
     <Rule color="Keyword">\bpanel\b(?=\s+\w+\s*=)</Rule>
-    <Rule color="Keyword">\b(?:held|switch|button|latching)\b(?=\s*(?:,|$))</Rule>
+    <Rule color="Keyword">\b(?:held|switch|button|latching|standard)\b(?=\s*(?:,|$))</Rule>
     <Rule color="Keyword">\bkeyboard\s+(?:piano|scale)\b</Rule>
     <Rule color="Keyword">\blength\b(?=\s+\d)</Rule>
 
@@ -91,7 +91,7 @@
     <Rule color="Keyword">\bpack\b(?=\s+\w+\.\w)</Rule>
     <Rule color="Keyword">\blanguage\b(?=\s+\d)</Rule>
     <Rule color="Keyword">\bmodule\b(?=\s+\w+\s*\()</Rule>
-    <Rule color="Keyword">\bas[ \t]+whole\b</Rule>
+    <Rule color="Keyword">\bas[ \t]+(?:whole|even|open|any|color|decades(?:[ \t]+from)?)\b</Rule>
 
     <!-- The Output, which every patch has exactly one of. -->
     <Rule color="Sink">\bout\s*\.\s*\w+</Rule>

@@ -3,6 +3,7 @@ using Flyback.Core.Graph;
 using Flyback.Core.Graph.Extras;
 using Shouldly;
 using Xunit;
+using static Flyback.Plugins.Tests.Voice.Signals;
 
 namespace Flyback.Plugins.Tests.Voice;
 
@@ -87,33 +88,6 @@ public class HissTests
 
     // --- harness -----------------------------------------------------------------
 
-    private static float[] Held(float level, int length = 2_400) =>
-        [.. Enumerable.Repeat(level, length)];
-
-    /// <summary>One to nought in a straight line, cubed — a stroke.</summary>
-    private static float[] Falling(int length) =>
-        [.. Enumerable.Range(0, length).Select(i => MathF.Pow(1f - i / (float)length, 3f))];
-
-    private static double[] Played(float[] level, string noise, string band, params (int Port, float Value)[] knobs)
-    {
-        var b = new PatchBuilder(Catalog);
-        var coord = b.Add("coord");
-        var hiss = b.Add(HissType, knobs);
-        hiss.SetState("hiss", new JsonObject { ["noise"] = noise, ["band"] = band });
-        var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        b.Wire(coord, 0, hiss, LevelPort).Wire(hiss, 0, sink, OutputModule.LeftPort);
-
-        return Interpreted.Run(b.Patch, level);
-    }
-
-    /// <summary>The level arrives as x, which is the one input a test can vary per sample.</summary>
-
-    private static int Crossings(double[] signal)
-    {
-        var crossings = 0;
-        for (var i = 1; i < signal.Length; i++)
-            if (signal[i - 1] < 0d != signal[i] < 0d) crossings++;
-        return crossings;
-    }
+    private static double[] Played(float[] level, string noise, string band, params (int Port, float Value)[] knobs) =>
+        Interpreted.Run(Placed.Fed(HissType, LevelPort, knobs, settings: [("noise", noise), ("band", band)]), level);
 }

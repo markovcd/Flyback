@@ -3,7 +3,7 @@
 Written on 2026-11-23, against `main` at `7f48fe5`. It is on TODO.md; take it off there, and delete this file, in the commit that lands it. Nothing here has been built or measured; the effort figures are estimates, and the licenses should be re-read before anything ships.
 
 - **Kind:** Plan
-- **Status:** In progress: the picture output with pixels and time, `flyback-cli send`, the editor's Send tab and the NDI plugin's picture have landed (ADR-0240), checked from `flyback-cli send` on a Mac; NDI's sound backend has landed, untried on a real receiver; the texture, Syphon and Spout are left
+- **Status:** In progress: the picture output, `flyback-cli send`, the editor's Send tab, NDI (picture and sound), Syphon and Spout have landed (ADR-0240). NDI and Syphon were seen in real receivers on a Mac (NDI Video Monitor, Syphon's Simple Client) and are on the preset site. Spout passes its tests on Windows but has not been seen in a real receiver, so it is not on the site yet. The texture half is left.
 
 ## What is wanted
 
@@ -36,7 +36,7 @@ The picture output, an addition to the plugin contract (a minor version):
 
 ## Effort
 
-The picture output's pixel half, `flyback-cli send --to <id> [--fast] [--json]` (its frames come from the same loop a clip is rendered by), Settings → Send and the NDI plugin's picture (`src/plugins/Flyback.Plugins.Ndi`, on the preset site) have landed. On Arek's Mac (2026-12-24, NDI 6.4 from libNDI_for_Mac.pkg) `flyback-cli send` showed Plasma live in NDI Video Monitor at 30 fps; the editor's Send tab sent its first frame, but a playing picture from the editor is still to be seen. Windows is untried. NDI's sound backend (`NdiAudioOutput`, sharing one `NdiSender` with the picture by name) has landed; it has not been heard through a real receiver yet. The texture half comes with Syphon or Spout: Spout 1 to 2 days (C wrapper; the GL/DX interop is where AMD and Intel drivers misbehave), Syphon 2 to 3 days (Objective-C, a small native piece built, signed and notarized on a Mac). Each needs a real check against Resolume's free demo on the Mac and the Windows machine, which CI cannot do.
+The picture output's pixel half, `flyback-cli send --to <id> [--fast] [--json]` (its frames come from the same loop a clip is rendered by), Settings → Send and the NDI plugin's picture (`src/plugins/Flyback.Plugins.Ndi`, on the preset site) have landed. On Arek's Mac (2026-12-24, NDI 6.4 from libNDI_for_Mac.pkg) `flyback-cli send` showed Plasma live in NDI Video Monitor at 30 fps; the editor's Send tab sent its first frame, but a playing picture from the editor is still to be seen. Windows is untried. NDI's sound backend (`NdiAudioOutput`, sharing one `NdiSender` with the picture by name) has landed; Arek heard it through NDI Video Monitor on 2026-12-24. Syphon and Spout speak their protocols themselves from pixels, with nothing bundled (ADR-0240's amendment of 2026-12-31). On Arek's Mac (2026-12-31) `flyback-cli send --to syphon` showed Plasma upright and moving in Syphon's Simple Client. Left: Spout in a real receiver on the Windows machine, the editor's Send tab watched in Resolume, and the GPU texture without a copy if the copy is measured to matter.
 
 ## Open questions
 

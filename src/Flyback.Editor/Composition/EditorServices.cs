@@ -236,6 +236,8 @@ internal static class EditorServices
         services.AddPart<PackWindow>();
         services.AddPart<SoundFailureReport>();
         services.AddPart<PresetAudition>();
+        services.AddSingleton<SavedPresets>();
+        services.AddPart<SharedPresets>();
         services.AddPart<PresetSlot>();
         services.AddPart<SeekBar>();
         services.AddPart<VolumeSlider>();

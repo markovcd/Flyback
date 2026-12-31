@@ -260,21 +260,19 @@ public class SupersawTests
     /// </summary>
     private static Func<float, float[]> Signal(string typeId, params (int Port, float Value)[] knobs)
     {
-        var patch = new Patch();
+        var b = new PatchBuilder(Catalog);
+        var clock = b.Add("time");
+        var osc = b.Add(typeId, knobs);
+        var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
 
-        var clock = Add(patch, "time");
-        var osc = Add(patch, typeId, knobs);
-        var sink = Add(patch, OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        patch.Connect(clock.Id, 0, osc.Id, 0);
-        patch.Connect(osc.Id, 0, sink.Id, OutputModule.LeftPort);
+        b.Wire(clock, 0, osc, 0).Wire(osc, 0, sink, OutputModule.LeftPort);
 
         // 'wide' where the module has one, otherwise the same output twice —
         // which is what the audio sink's normalled right channel would do anyway.
         var right = Catalog.Require(typeId).Outputs.Count > 1 ? 1 : 0;
-        patch.Connect(osc.Id, right, sink.Id, OutputModule.RightPort);
+        b.Wire(osc, right, sink, OutputModule.RightPort);
 
-        var program = patch.CompileForAudio(Catalog).Program;
+        var program = b.Patch.CompileForAudio(Catalog).Program;
         var registers = program.AllocateRegisters();
 
         return time =>
@@ -282,15 +280,5 @@ public class SupersawTests
             program.Evaluate(0f, 0f, time, registers, default);
             return [(float)registers[program.OutputBase], (float)registers[program.OutputBase + 1]];
         };
-    }
-
-    private static NodeInstance Add(Patch patch, string typeId, params (int Port, float Value)[] knobs)
-    {
-        var node = NodeInstance.Create(Catalog.Require(typeId), 0, 0);
-
-        foreach (var (port, value) in knobs) node.InputValues[port] = value;
-
-        patch.Nodes.Add(node);
-        return node;
     }
 }

@@ -123,3 +123,12 @@ made the editor a control a window or a page holds: `EditorView` lays out the
 regions and answers the keys and dropped files, and `MainWindow` is the desktop's
 window around it, keeping the title, the closing question and full screen. "One
 class in one file" above now describes `EditorView`.
+
+## Amendment, 2026-12-31: a patch arrives by one road
+
+`PatchFiles.OpenAsync` reads every patch file and bundle, from this machine or the
+preset site, and `PatchFiles.Arrive` puts every patch that is not text on the canvas
+as the document, a preset included. `PresetSlot` keeps which preset is showing, the
+gallery and the switch to one. `SavedPresets` keeps and deletes somebody's own and
+says so with a `SavedPresetsChanged` notice, and `SharedPresets` downloads, keeps and
+opens the preset site's.

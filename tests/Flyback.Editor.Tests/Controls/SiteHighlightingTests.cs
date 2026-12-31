@@ -29,6 +29,21 @@ public class SiteHighlightingTests
         Named(Regex.Match(Site, @"""t-dom"", (.*)").Groups[1].Value).ShouldBe(expected);
     }
 
+    [Fact]
+    public void Both_and_the_language_guide_know_every_way_a_range_is_read()
+    {
+        var guide = File.ReadAllText(Path.Combine(Repository.Root, "docs", "language.md")).ReplaceLineEndings("\n");
+        var rule = Rules("Keyword").Single(pattern => pattern.StartsWith(@"\bas", StringComparison.Ordinal));
+        var way = Regex.Match(guide, @"^way +=(.*);$", RegexOptions.Multiline).Groups[1].Value;
+
+        foreach (var (word, _, _) in PackSockets.Ways)
+        {
+            Regex.Match($"1..16 as {word},", rule).Value.ShouldBe($"as {word}");
+            way.ShouldContain($"\"{word}\"");
+            guide.ShouldContain($" as {word}");
+        }
+    }
+
     private static IReadOnlyList<string> Rules(string color) =>
         [.. XDocument.Load(Path.Combine(Repository.Root, "src", "Flyback.Editor", "Hubs", "Flyback.xshd")).Descendants()
             .Where(e => e.Name.LocalName == "Rule" && (string?)e.Attribute("color") == color)

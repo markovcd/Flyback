@@ -104,8 +104,12 @@ public sealed class Binder
     /// <summary>The <c>module</c> defs the pack offers, once <see cref="Build"/> has run.</summary>
     internal IReadOnlyList<OfferedModule> Offered => offers.Offered;
 
-    /// <summary>The patch these statements describe, laid out and ready to compile.</summary>
-    public Patch Build(IReadOnlyList<Statement> statements)
+    /// <summary>The patch these statements describe, ready to compile.</summary>
+    /// <param name="shown">
+    /// Whether anybody will look at it. A patch nobody does is left where its modules were placed,
+    /// since laying one out costs more than building it.
+    /// </param>
+    public Patch Build(IReadOnlyList<Statement> statements, bool shown = true)
     {
         // Named rather than left to chance like the rest of it, because the
         // Output is the one module every patch has and the one every rebuild
@@ -158,6 +162,7 @@ public sealed class Binder
         levels.Folded(into);
 
         if (Pack is not null) BackWires = backWires.Sockets(drawn, into, patch);
+        if (!shown) return patch;
 
         // Positions are not in the language, so they are worked out afterwards
         // by the same layout the editor uses on a pasted fragment (ADR-0044).
@@ -273,7 +278,7 @@ public sealed class Binder
                 {
                     var (parameter, fallback, _, _) = def.Parameters[i];
 
-                    if (Builtin(parameter) is { } what && !(def.Offered && PackSockets.IsItsOwnSource(def.Parameters[i])))
+                    if (Builtin(parameter) is { } what && !(def.Offered && PackSockets.MayTakeSourceWord(def.Parameters[i])))
                         issues.Complain(IssueCode.ReservedName, def.Line, def.Column, $"'{parameter}' is already {what}. Call this something else.");
                     else if (def.Parameters.Take(i).Any(p => p.Name == parameter))
                         issues.Complain(IssueCode.BoundTwice, def.Line, def.Column, $"'{def.Name}' takes two parameters called '{parameter}'.");
@@ -388,7 +393,7 @@ public sealed class Binder
     private void Label(Value value, string name)
     {
         if (value is not Placed placed) return;
-        if (patch.Find(placed.Id) is not { Name: null } node) return;
+        if (wiring.Find(placed.Id) is not { Name: null } node) return;
         if (OutputModule.IsSink(node.TypeId)) return;
 
         node.Rename(placed.Def, name);
@@ -528,7 +533,7 @@ public sealed class Binder
 
         if (value is Failed) return;
 
-        if (value is not Placed placed || patch.Find(placed.Id) is not { } node)
+        if (value is not Placed placed || wiring.Find(placed.Id) is not { } node)
         {
             issues.Complain(IssueCode.NotAModule, target.Line, target.Column,
                 $"'{target.Name}' is not a module, so there is nothing to switch off.");
@@ -800,7 +805,7 @@ public sealed class Binder
         if (value is not Placed placed)
             return Refuse(IssueCode.NotAModule, line, column, $"this is not a module, so it has no output called '{name}'.");
 
-        var node = wiring.Patch.Find(placed.Id);
+        var node = wiring.Find(placed.Id);
         var port = node is not null && OutputNames.Own(node, placed.Def, name) is >= 0 and var own
             ? own
             : SocketNames.Find(placed.Def.Outputs, name);
@@ -1734,7 +1739,7 @@ public sealed class Binder
         sourceSites.Call(made.Id, site);
         sourceSites.Mention(site, made.Id);
 
-        if (patch.Find(made.Id) is { } instance)
+        if (wiring.Find(made.Id) is { } instance)
             foreach (var (owner, field, setting, where) in arguments.Fields)
             {
                 Apply(instance, owner, field, setting);
@@ -2116,7 +2121,7 @@ public sealed class Binder
             node = patch.Output;
             def = modules.Require(OutputModule.TypeId);
         }
-        else if (scope.Find(target.Name) is Placed placed && patch.Find(placed.Id) is { } found)
+        else if (scope.Find(target.Name) is Placed placed && wiring.Find(placed.Id) is { } found)
         {
             node = found;
             def = placed.Def;

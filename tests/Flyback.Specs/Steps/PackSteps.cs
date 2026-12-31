@@ -49,6 +49,14 @@ public sealed class PackSteps
     public void ThenOneModule(string typeId) =>
         Patch.Nodes.Select(n => n.TypeId).Where(id => id != "output").ShouldBe([typeId]);
 
+    [Then("{string} is listed as {string}, only for the sound")]
+    public void ThenItIsOnlyForTheSound(string typeId, string name)
+    {
+        var def = modules.Require(typeId);
+
+        (def.Name, def.Sinks).ShouldBe((name, ModuleSinks.Audio));
+    }
+
     [Then("the inputs of {string} rest at:")]
     public void ThenTheInputsRest(string typeId, DataTable expected)
     {

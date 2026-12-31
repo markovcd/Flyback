@@ -49,7 +49,7 @@ internal static partial class PageExports
     [JSExport]
     public static async Task<string?> Shared(string name, string fileName, byte[] bytes)
     {
-        if (await Get<PresetSlot>().OpenSharedAsync(name, fileName, bytes)) return null;
+        if (await Get<SharedPresets>().OpenAsync(name, fileName, bytes)) return null;
 
         var said = Get<ReportLine>().History;
 

@@ -14,7 +14,7 @@ internal sealed class EditorOpened(
     WorkKeeper keeper,
     WorkRecovery recovery,
     PatchOpening opening,
-    PresetSlot presets,
+    SharedPresets shared,
     UsageQuestion usageQuestion) : IStartAt
 {
     public StartPhase Phase => StartPhase.Opened;
@@ -30,6 +30,6 @@ internal sealed class EditorOpened(
 
         if (launch.OpenPath is { } path) await opening.OpenPathAsync(path);
 
-        if (launch.OpenShared is { Length: > 0 } id) await presets.OpenSharedAgainAsync(id);
+        if (launch.OpenShared is { Length: > 0 } id) await shared.OpenAgainAsync(id);
     }
 }

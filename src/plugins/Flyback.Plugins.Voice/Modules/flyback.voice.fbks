@@ -1,0 +1,301 @@
+pack flyback.voice 1.0.0
+
+// The Voice plugin's modules.
+
+// One saw of the seven, at its own share of the detune and its own place in the cycle, so they
+// neither line up nor snap out of it. The center one has neither, and is a plain Saw.
+def saw(across, freq, detune, phase, spread, start) =
+  fract(across * (freq * (detune * spread + 1)) + phase + start) * 2 - 1
+
+// The nearest whole number, a half going up.
+def whole(v) = floor(v + 0.5)
+
+// From 1 to 0 across a phase, straight at a curve of 1.
+def fall(phase, curve) = pow(1 - phase, curve)
+
+/// Seven detuned saws in one module. Patch 'out' and 'wide' to the two channels for stereo, or use 'out' alone.
+/// name: Supersaw · category: Oscillators · words: detuned saws, supersaw
+/// glyph: M3,20 L9,4 M6,20 L12,4 M9,20 L15,4 M12,20 L18,4 M15,20 L21,4
+module osc(
+  in = t,
+  freq = 1 in 0..20000 as decades from 0.02 standard,
+  detune = 0.3 in 0..1 "Spreads the seven saws apart in pitch.",
+  mix = 0.75 in 0..1 "Fades the six outer voices in against the center. At 0 it is exactly a plain Saw.",
+  phase = 0 in 0..1 as open standard,
+  amp = 1 in 0..2 standard,
+  bias = 0 in -2..2 standard
+) = {
+  // At full detune the outermost two are 0.08 of the pitch away, about 1.4 semitones.
+  let v1 = saw(in, freq, detune, phase, -0.08, 0.13)
+  let v2 = saw(in, freq, detune, phase, -0.049599998, 0.27)
+  let v3 = saw(in, freq, detune, phase, -0.019199999, 0.41)
+  let v4 = fract(in * freq + phase) * 2 - 1
+  let v5 = saw(in, freq, detune, phase, 0.019199999, 0.58)
+  let v6 = saw(in, freq, detune, phase, 0.049599998, 0.72)
+  let v7 = saw(in, freq, detune, phase, 0.08, 0.89)
+
+  // Three voices are loud on one side and the other three on the other: that is the width.
+  let these = v1 + v3 + v6
+  let those = v2 + v5 + v7
+
+  // Shared out by what the seven add up to, so 'mix' makes it wider and never louder.
+  let sides = clamp(mix, 0, 1)
+  let center = sides * -0.5 + 1
+  let share = 1 / (center + sides * 4.6499996)
+
+  out out = (v4 * center + (these + those * 0.55) * sides) * share * amp + bias in -1..1 "The voices together, after 'amp' and 'bias'."
+  out wide = (v4 * center + (those + these * 0.55) * sides) * share * amp + bias in -1..1 "The same voices at other weights, so it drifts away from 'out' as they spread."
+}
+
+/// Folds a signal back where it runs past full scale, adding harmonics. Untyped: it folds a color too, and on the screen turns a gradient into bands.
+/// category: Shaping · words: wavefold, harmonics
+/// glyph: M3,6 L21,6 M3,18 L21,18 M4,18 L8,6 L12,18 L16,6 L20,18
+module fold(
+  in = 0 in -1..1 as any "The sound or the picture to fold.",
+  drive = 1 in 0..8 "Multiplies 'in' before the fold. 1 is a wire; turned up, a sine grows a spectrum.",
+  bias = 0 in -2..2 "Added after 'drive', so the folds go asymmetric and even harmonics appear."
+) = {
+  // A triangle read at the signal: a straight line through -1..1, which turns back past either end.
+  out out = abs(fract((in * drive + bias) * 0.25 + 0.75) - 0.5) * 4 - 1 "What went in, folded back on itself."
+}
+
+/// Crunches a signal down to fewer levels and fewer samples.
+/// category: Shaping · words: bitcrush, lo-fi
+/// glyph: M3,18 L3,14 L7,14 L7,8 L11,8 L11,4 L15,4 L15,10 L19,10 L19,16 L21,16
+module crush(
+  in = 0 in -1..1 "The sound to crush.",
+  bits = 8 in 1..16 as whole "How many levels are left across full scale. On the picture it bands a gradient.",
+  rate = 8000 in 50..48000 "Samples taken and held a second. Below the pitch it aliases into new notes; on the picture it holds nothing."
+) = {
+  let clock = interval()
+
+  // Counts up to each sample taken, so the rate is in hertz whatever the engine runs at.
+  let count = add(b: clock.seconds * rate)
+  let due = step(1, count)
+  count.a <- fract(count)
+
+  // Takes one when it is due, and at the start, when it holds nothing yet. A loop keeps up to 16
+  // either way, so what it holds goes round made small: any number up to 16 million is held.
+  let last = mul(b: 1048576)
+  let taken = math.mix(last, in, max(due, 1 - clock.remembers))
+  last.a <- taken / 1048576
+
+  let held = taken * clock.remembers + in * (1 - clock.remembers)
+
+  // Half the levels either side of nought, so one bit is -1, 0 and 1.
+  let levels = pow(2, max(bits, 1) - 1)
+
+  out out = whole(held * levels) / levels in -4..4 "The sound, crushed."
+}
+
+/// A percussive envelope: up over 'attack', then back to silence over 'decay'. Audio only: the picture gets the trigger.
+/// category: Timing · words: percussive envelope · only: sound
+module decay(
+  trigger = 0 in 0..1 as open "Each rise starts it, without waiting for the fall. A hit mid-fall rises from where it is.",
+  attack = 1ms standard,
+  decay = 199.52623ms "How long the fall to silence takes.",
+  curve = 0.6 in 0..1 "The fall's shape: straight at 0, and turned up it drops fast with a long tail, like a drum."
+) = {
+  let clock = interval()
+
+  // Struck where the trigger is open and was shut a sample ago. Only a loop hands on what was,
+  // so 'shut' goes round as well, times nought.
+  let open = step(0.5, trigger)
+  let shut = sub(a: 1)
+  shut.b <- open + shut * 0
+
+  let rising = max(a: open * shut)
+
+  // The level a step up and a step down from where it was. The rise ends once it is at the top.
+  let climb = add(b: clock.seconds / max(pow(10, attack), 0.0001))
+  let drop = sub(b: clock.seconds / max(pow(10, decay), 0.0001))
+  let up = min(climb, 1)
+  let level = math.mix(max(drop, 0), up, rising)
+
+  climb.a <- level
+  drop.a <- level
+  rising.b <- rising * (1 - step(1, up))
+
+  // The ramp is straight and the curve a power of it, so the fall ends when 'decay' says.
+  let shaped = pow(level, clamp(curve, 0, 1) * 3 + 1)
+
+  out out = math.mix(clamp(trigger, 0, 1), shaped, clock.remembers) in 0..1 "The envelope, 0 to 1."
+}
+
+/// A Euclidean rhythm: 'hits' spread as evenly as possible over 'steps'; 3 in 8 is the tresillo. On the picture it runs across its domain like a Sequencer.
+/// category: Timing · words: euclidean rhythm, hits in steps
+/// glyph: M3,12 A9,9 0 1 1 21,12 A9,9 0 1 1 3,12 M12,3 L12,6 M18.36,5.64 L16.24,7.76 M21,12 L18,12 M18.36,18.36 L16.24,16.24 M12,21 L12,18 M5.64,18.36 L7.76,16.24 M3,12 L6,12 M5.64,5.64 L7.76,7.76
+module euclid(
+  in = t,
+  rate = 4 in 0..32 "Steps a second.",
+  steps = 8 in 1..32 as whole "How long the loop is.",
+  hits = 3 in 0..32 as whole "How many of the steps are hits.",
+  rotate = 0 in 0..32 as whole "Slides the pattern by whole steps.",
+  gate_length = 0.5 in 0..1 "The share of each hit step 'gate' stays open.",
+  curve = 3 in 0.1..16 as even "Bends the fall of 'stroke'."
+) = {
+  let length = clamp(whole(steps), 1, 32)
+  let struck = clamp(whole(hits), 0, length)
+
+  let gone = in * rate
+  let place = (floor(gone) + whole(rotate)) % length
+  let within = fract(gone)
+
+  // A step is a hit when its place times the hits, round the loop, falls among the hits.
+  let hit = 1 - step(struck, place * struck % length)
+
+  // The gate takes 0.02 of a step to open and to close, so patched into a level it does not click.
+  let shut = clamp(gate_length, 0, 1)
+  let opening = smoothstep(0, 0.02, within)
+  let closing = 1 - smoothstep(shut - 0.02, shut, within)
+
+  out gate = hit * (opening * closing) in 0..1 "Opens on each hit, for a Decay or an ADSR."
+  out hit in 0..1 "At 1 for the whole of each hit step."
+  out index = place / length in 0..1 "Where the loop is, 0 to 1."
+  out stroke = fall(within, curve) * hit in 0..1 "Falls from 1 to 0 across each hit step, for a Drum's 'level'."
+}
+
+/// A drum hit without a trigger. 'in' times 'rate' counts strokes: a count of beats in and a 'rate' of 4 is every sixteenth, and 'rate' 0.5 with 'offset' 0.5 is beats two and four. The same on the picture as in the speakers.
+/// category: Timing · words: drum hit without a trigger
+/// glyph: M3,18 L10,18 L13,4 L16,18 L21,18
+module stroke(
+  in = t,
+  rate = 1 in 0..32 "Strokes for each unit of 'in'.",
+  offset = 0 in 0..1 as open "Slides the hits by a share of a stroke.",
+  curve = 3 in 0.1..16 as even "The fall's shape: 1 is straight, 3 a pluck, 8 a click."
+) = {
+  let phase = fract(in * rate + offset)
+
+  out out = fall(phase, curve) in 0..1 "Jumps to 1 at each stroke and falls to 0 by its end."
+  out phase in 0..1 "How far through the stroke, 0 to 1."
+}
+
+/// Brings a part in: 'in' is silent while 'level' is under 'from', full over 'to', and fades between; 'from' above 'to' fades out instead. Drive every part's 'level' from one Sequencer, each with its own 'from' and 'to', for a whole arrangement on one lane. Untyped: it fades a picture as readily as a voice.
+/// category: Timing · words: fade in a part
+module fade(
+  in = 1 in -1..1 as any "The part to bring in: a sound or a picture.",
+  level = 0 in 0..1 "How far the track has got.",
+  from = 0 in 0..1 "Where on 'level' the part starts to come in.",
+  to = 1 in 0..1 "Where on 'level' it is all the way in."
+) = {
+  let gate = smoothstep(from, to, level)
+
+  out out = in * gate "The part, at its share of the fade."
+  out gate in 0..1 "The fade alone, 0 to 1."
+}
+
+/// A smooth random value that never repeats, between 'low' and 'high'. For anything that should keep changing: a cutoff, a level, a hue. On the picture it is one value at every pixel, the one the speakers follow.
+/// category: Oscillators · words: slow random drift, LFO
+/// glyph: M2,14 C5,6 6,18 9,10 C11,4 13,16 15,8 C17,3 19,14 22,11
+module wander(
+  in = t,
+  rate = 0.1 in 0..8 "New values a second: 0.05 drifts like weather, 4 wobbles.",
+  seed = 0 in 0..16 "Which walk it takes. Two with the same 'seed' and 'rate' move together.",
+  low = 0 in -4..4 "The bottom of the range it wanders in.",
+  high = 1 in -4..4 "The top of the range it wanders in."
+) = {
+  // The seed on both axes, so it walks one line and every pixel has the same value.
+  out out = math.mix(low, high, clouds(x: seed, y: seed, z: in * rate, scale: 1)) in -4..4 "The wandering value."
+}
+
+/// A kick or a tom: a sine whose pitch drops as its envelope falls.
+/// category: Oscillators · words: kick, tom
+/// glyph: M4,6 A8,3 0 1 1 20,6 A8,3 0 1 1 4,6 M4,6 L4,18 A8,3 0 1 0 20,18 L20,6
+module drum(
+  in = t,
+  level = 1 in 0..1 "An envelope: a Stroke, a Decay, an ADSR. It sets both the loudness and the pitch drop.",
+  pitch = 50 in 20..400 as decades "In hertz, where it rests: 45 a kick, 100 to 250 a tom.",
+  sweep = 120 in 0..1000 as decades from 10 "In hertz, how far above 'pitch' it starts.",
+  bend = 4 in 0.5..8 "How fast the pitch falls: high clicks, low dives.",
+  drive = 2 in 0..16 "Thickens it without making it louder. 0 is clean."
+) = {
+  // The pitch is the level to a power, so the beater is over long before the shell is.
+  let tone = sine(in: in, freq: pitch + pow(level, bend) * sweep, amp: level)
+
+  // Skipped at nought, where the Drive still pushes a little.
+  let on = step(0.001, drive)
+
+  out out = tone * (1 - on) + audio.drive(in: tone, drive: drive) * on in -4..4 "The drum's sound."
+}
+
+/// A bell, a gong, a chime. Patch an envelope into 'level' (a Stroke, a Decay) and a frequency into 'freq'.
+/// category: Oscillators · words: bell, gong, chime
+/// glyph: M12,3 C8,3 8,8 6,10 C4,12 3,14 3,16 L21,16 C21,14 20,12 18,10 C16,8 16,3 12,3 Z M9,18.5 A3,3 0 0 0 15,18.5
+module bell(
+  in = t,
+  freq = 440 in 20..4000 standard,
+  level = 1 in 0..1 "An envelope: a Stroke, a Decay, an ADSR.",
+  ratio = 2.76 in 0.25..16 "Places the overtone above 'freq': a whole number is an organ tone, 2.76 a bronze bar, 1.41 a bright chime, 3.5 glass.",
+  index = 0.3 in 0..2 "How much overtone there is at the strike, fading with the level."
+) = {
+  // The overtone leans on the pitch's phase as hard as the envelope says, so it rings pure.
+  let overtone = sine(in: in, freq: freq * ratio, amp: level * index)
+
+  out out = sine(in: in, freq: freq, phase: overtone, amp: level) in -4..4 "The bell's sound."
+}
+
+/// A four-operator FM synth: electric piano, brass, slap bass, bell. Patch an envelope into 'level' and a frequency into 'freq'. Operator one sounds at the pitch, and every index fades with the level. The algorithm is set on the node: stack (4→3→2→1), branch (4→3, 3 and 2 → 1), fan (2, 3 and 4 → 1), pair (2→1 beside 4→3) or organ (all four heard).
+/// name: FM · category: Oscillators · words: FM synth, electric piano, brass
+/// glyph: M2,9 C4,4 6,4 8,9 C10,14 12,14 14,9 C16,4 18,4 20,9 M2,16 C3,13 4,13 5,16 C6,19 7,19 8,16 C9,13 10,13 11,16 C12,19 13,19 14,16 C15,13 16,13 17,16 C18,19 19,19 20,16
+module fm(
+  in = t,
+  freq = 440 in 20..4000 standard,
+  level = 1 in 0..1 "An envelope: a Stroke, a Decay, an ADSR.",
+  tone = 1 in 0..2 "Scales every index.",
+  ratio2 = 1 in 0.25..16 "Operator two's pitch over 'freq'.",
+  ratio3 = 2 in 0.25..16 "Operator three's pitch over 'freq'.",
+  ratio4 = 3 in 0.25..16 "Operator four's pitch over 'freq'.",
+  index2 = 0.4 in 0..2 "How hard operator two bends what it feeds.",
+  index3 = 0.2 in 0..2 "How hard operator three bends what it feeds.",
+  index4 = 0 in 0..2 "How hard operator four bends what it feeds.",
+  algorithm = "stack" in ["stack", "branch", "fan", "pair", "organ"] "Which operators feed which, and which are heard."
+) = {
+  let depth = level * tone
+
+  let heard = if algorithm == "stack" {
+    let four = sine(in: in, freq: freq * ratio4, amp: depth * index4)
+    let three = sine(in: in, freq: freq * ratio3, phase: four, amp: depth * index3)
+    let two = sine(in: in, freq: freq * ratio2, phase: three, amp: depth * index2)
+    sine(in: in, freq: freq, phase: two, amp: level)
+  } else if algorithm == "branch" {
+    let four = sine(in: in, freq: freq * ratio4, amp: depth * index4)
+    let two = sine(in: in, freq: freq * ratio2, phase: four, amp: depth * index2)
+    let three = sine(in: in, freq: freq * ratio3, amp: depth * index3)
+    sine(in: in, freq: freq, phase: two + three, amp: level)
+  } else if algorithm == "fan" {
+    let two = sine(in: in, freq: freq * ratio2, amp: depth * index2)
+    let three = sine(in: in, freq: freq * ratio3, amp: depth * index3)
+    let four = sine(in: in, freq: freq * ratio4, amp: depth * index4)
+    sine(in: in, freq: freq, phase: two + three + four, amp: level)
+  } else if algorithm == "pair" {
+    let two = sine(in: in, freq: freq * ratio2, amp: depth * index2)
+    let four = sine(in: in, freq: freq * ratio4, amp: depth * index4)
+    (sine(in: in, freq: freq, phase: two, amp: level) + sine(in: in, freq: freq * ratio3, phase: four, amp: level)) * 0.5
+  } else {
+    // More than one heard is shared out, so the peak is the level whatever the algorithm.
+    (sine(in: in, freq: freq, amp: level) + sine(in: in, freq: freq * ratio2, amp: level)
+      + sine(in: in, freq: freq * ratio3, amp: level) + sine(in: in, freq: freq * ratio4, amp: level)) * 0.25
+  }
+
+  out out = heard in -4..4 "The synth's sound."
+}
+
+/// A hi-hat, a snare's wires, a clap, a riser: noise through a filter. White or pink, and low, band or high, are set on the node. Audio only.
+/// category: Oscillators · words: hi-hat, snare, clap · only: sound
+/// glyph: M2,12 L4,8 L5,15 L7,6 L9,17 L11,9 L13,14 L15,7 L17,16 L19,10 L21,13 L22,11
+module hiss(
+  in = t,
+  level = 1 in 0..1 "An envelope: a Stroke, a Decay, a Euclid's 'stroke'.",
+  cutoff = 8000 in 20..12000 "The filter's corner, in hertz. 8000 on the high band is a hat, 1900 on the band a snare, and swept upwards a riser.",
+  resonance = 0.2 in 0..1 standard,
+  gain = 1 in 0..4 "Makes up what a narrow band takes away.",
+  seed = 0 in 0..16 as whole standard,
+  noise = "white" in ["white", "pink"] "White is bright hiss; pink is darker, like rain.",
+  band = "high" in ["low", "band", "high"] "What the filter keeps: under 'cutoff', around it or over it."
+) = {
+  let source = audio.noise(in: in, seed: seed)
+  let kept = audio.filter(in: if noise == "pink" { source.pink } else { source.white }, cutoff: cutoff, resonance: resonance)
+  let heard = if band == "low" { kept.low } else if band == "band" { kept.band } else { kept.high }
+
+  out out = level * heard * gain in -4..4 "The filtered noise, times 'level'."
+}

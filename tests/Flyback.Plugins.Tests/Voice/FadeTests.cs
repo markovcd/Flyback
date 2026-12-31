@@ -125,12 +125,5 @@ public class FadeTests
         return b.Patch;
     }
 
-    private static double Exact(Patch patch)
-    {
-        var program = patch.CompileForAudio(Catalog).Program;
-        var registers = program.AllocateRegisters();
-
-        program.Evaluate(0f, 0f, 0d, registers, default);
-        return registers[program.OutputBase];
-    }
+    private static double Exact(Patch patch) => Placed.Read(patch)(0d);
 }

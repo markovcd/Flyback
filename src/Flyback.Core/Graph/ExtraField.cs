@@ -135,6 +135,7 @@ public abstract record ExtraField(string Key, string Label)
         /// What is chosen, which is whatever was stored.
         /// </summary>
         /// <remarks>
+        /// Where the options are <see cref="Fixed"/>, always one of them: the nearest for a number, and the default for anything else.
         /// A number where the options are numbers is the nearest of them: a patch may have been
         /// saved while this was a <see cref="Number"/>. Otherwise deliberately not held to
         /// <see cref="Options"/>: an id that is not in the list is a device switched off rather than a broken value, and falling
@@ -144,14 +145,15 @@ public abstract record ExtraField(string Key, string Label)
         /// </remarks>
         internal string Value(JsonNode? stored) => stored?.GetValueKind() switch
         {
-            JsonValueKind.String when stored.AsValue().TryGetValue<string>(out var chosen) && !string.IsNullOrWhiteSpace(chosen) => chosen,
-            JsonValueKind.Number => Nearest(stored) ?? Fallback,
+            JsonValueKind.String when stored.AsValue().TryGetValue<string>(out var chosen) && !string.IsNullOrWhiteSpace(chosen) =>
+                !Fixed || Options.Any(option => option.Id == chosen) ? chosen : Nearest(chosen) ?? Fallback,
+            JsonValueKind.Number => Nearest(stored.ToJsonString()) ?? Fallback,
             _ => Fallback,
         };
 
-        private string? Nearest(JsonNode stored)
+        private string? Nearest(string written)
         {
-            if (!double.TryParse(stored.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return null;
+            if (!double.TryParse(written, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return null;
 
             return Options
                 .Select(option => (option.Id, Is: double.TryParse(option.Id, NumberStyles.Float, CultureInfo.InvariantCulture, out var value), Value: value))

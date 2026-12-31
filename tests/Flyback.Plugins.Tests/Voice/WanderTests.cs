@@ -105,9 +105,9 @@ public class WanderTests
         b.Wire(clock, 0, drift, 0).Wire(lane, 0, mood, 0).Wire(lane, 0, mood, 1).Wire(drift, 0, mood, 2)
          .Wire(mood, 0, hang, 0).Wire(hang, 0, sink, OutputModule.LeftPort);
 
-        var byHand = Exact(b.Patch, false, 0f, 0f);
-        var module = Exact(
-            Wired(false, (RatePort, 0.06f), (SeedPort, 2.31f), (LowPort, 0.24f), (HighPort, 0.6f)), false, 0f, 0f);
+        var byHand = Placed.Read(b.Patch);
+        var module = Placed.Read(
+            Placed.Alone(WanderType, 0, false, (RatePort, 0.06f), (SeedPort, 2.31f), (LowPort, 0.24f), (HighPort, 0.6f)));
 
         foreach (var t in new[] { 0.0, 0.013, 7.7, 123.456, 3010.07 })
             module(t).ShouldBe(byHand(t));
@@ -120,30 +120,7 @@ public class WanderTests
 
     private static Func<double, float> Reader(bool video, float x, float y, params (int Port, float Value)[] knobs)
     {
-        var exact = Exact(Wired(video, knobs), video, x, y);
-        return t => (float)exact(t);
-    }
-
-    private static Patch Wired(bool video, params (int Port, float Value)[] knobs)
-    {
-        var b = new PatchBuilder(Catalog);
-        var wander = b.Add(WanderType, knobs);
-        var sink = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        b.Wire(wander, 0, sink, video ? OutputModule.ColorPort : OutputModule.LeftPort);
-
-        return b.Patch;
-    }
-
-    private static Func<double, double> Exact(Patch patch, bool video, float x, float y)
-    {
-        var program = video ? patch.CompileForVideo(Catalog).Program : patch.CompileForAudio(Catalog).Program;
-        var registers = program.AllocateRegisters();
-
-        return t =>
-        {
-            program.Evaluate(x, y, t, registers, default);
-            return registers[program.OutputBase];
-        };
+        var read = Placed.Read(Placed.Alone(WanderType, 0, video, knobs), video, x, y);
+        return t => (float)read(t);
     }
 }

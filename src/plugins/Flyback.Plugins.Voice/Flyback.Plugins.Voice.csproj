@@ -15,6 +15,8 @@
     <!-- Retaken by PluginPreviewShotTests. -->
     <EmbeddedResource Include="preview.webp" LogicalName="preview.webp" />
     <EmbeddedResource Include="*.fbks" LogicalName="%(Filename)%(Extension)" />
+    <!-- The modules, in one text. -->
+    <EmbeddedResource Include="Modules\*.fbks" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

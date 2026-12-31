@@ -33,11 +33,18 @@ public class DecayTests
         Catalog.All.Count(d => d.TypeId.Split('.')[^1] == "decay").ShouldBe(1);
     }
 
-    /// <summary>The shared clock and memory flag, plus level, stage and the trigger as it was.</summary>
+    /// <summary>
+    /// What it keeps goes round loops one evaluation deep: its level, whether it rises, and
+    /// the trigger as it was. The two cells are the emitter's, for the clock and the flag.
+    /// </summary>
     [Fact]
-    public void It_keeps_three_cells_of_its_own()
+    public void It_keeps_three_values_and_no_buffer()
     {
-        Wired().CompileForAudio(Catalog).Program.UnitCount.ShouldBe(5);
+        var program = Wired().CompileForAudio(Catalog).Program;
+
+        program.DelayLengths.ShouldBeEmpty();
+        program.PlaneCount.ShouldBe(3);
+        program.UnitCount.ShouldBe(2);
     }
 
     [Fact]
@@ -123,25 +130,8 @@ public class DecayTests
     private static float[] Through(float[] trigger, params (int Port, float Value)[] knobs) =>
         Interpreted.Heard(Wired(OutputModule.LeftPort, knobs), trigger);
 
-    private static Patch Wired(int into = OutputModule.LeftPort, params (int Port, float Value)[] knobs)
-    {
-        var patch = new Patch();
-
-        var coord = NodeInstance.Create(Catalog.Require("coord"), 0, 0);
-        var decay = NodeInstance.Create(Catalog.Require(DecayType), 0, 0);
-        foreach (var (port, value) in knobs) decay.InputValues[port] = value;
-
-        var sink = NodeInstance.Create(Catalog.Require(OutputModule.TypeId), 0, 0);
-        sink.InputValues[OutputModule.VolumePort] = 1f;
-
-        patch.Nodes.Add(coord);
-        patch.Nodes.Add(decay);
-        patch.Nodes.Add(sink);
-        patch.Connect(coord.Id, 0, decay.Id, 0);
-        patch.Connect(decay.Id, 0, sink.Id, into);
-
-        return patch;
-    }
+    private static Patch Wired(int into = OutputModule.LeftPort, params (int Port, float Value)[] knobs) =>
+        Placed.Fed(DecayType, 0, knobs, into: into);
 
     /// <summary>High for the first <paramref name="high"/> samples, then low.</summary>
     private static float[] Pulse(int high, int length) =>

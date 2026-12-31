@@ -3,6 +3,7 @@ using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Shouldly;
 using Xunit;
+using static Flyback.Plugins.Tests.Voice.Signals;
 
 namespace Flyback.Plugins.Tests.Voice;
 
@@ -94,16 +95,14 @@ public class TimbreTests
     [Fact]
     public void A_fold_works_on_a_color_channel_by_channel()
     {
-        var patch = new Patch();
+        var b = new PatchBuilder(Catalog);
+        var color = b.Add("color.rgb", (0, 0.25f), (1, 0.9f), (2, 0.6f));
+        var fold = b.Add(FoldType, (1, 3f));
+        var screen = b.Add(OutputModule.TypeId, (OutputModule.VolumePort, 1f));
 
-        var color = Add(patch, "color.rgb", (0, 0.25f), (1, 0.9f), (2, 0.6f));
-        var fold = Add(patch, FoldType, (1, 3f));
-        var screen = Add(patch, OutputModule.TypeId, (OutputModule.VolumePort, 1f));
+        b.Wire(color, 0, fold, 0).Wire(fold, 0, screen, OutputModule.ColorPort);
 
-        patch.Connect(color.Id, 0, fold.Id, 0);
-        patch.Connect(fold.Id, 0, screen.Id, OutputModule.ColorPort);
-
-        var program = patch.CompileForVideo(Catalog).Program;
+        var program = b.Patch.CompileForVideo(Catalog).Program;
         var registers = program.AllocateRegisters();
         program.Evaluate(0f, 0f, 0f, registers, default);
 
@@ -159,67 +158,16 @@ public class TimbreTests
     /// <param name="typeId"></param>
     /// <param name="knobs"></param>
     private static float[] Through(
-        string typeId, float[] signal, int port, params (int Port, float Value)[] knobs)
-    {
-        var patch = new Patch();
-
-        var coord = Add(patch, "coord");
-        var effect = Add(patch, typeId, knobs);
-        var sink = Add(patch, OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        patch.Connect(coord.Id, 0, effect.Id, 0);
-        patch.Connect(effect.Id, port, sink.Id, OutputModule.LeftPort);
-
-        var program = patch.CompileForAudio(Catalog).Program;
-        var delays = new DelayState(
-            program.DelayLengths, Rate, program.PhaseCount, program.UnitCount);
-
-        var registers = program.AllocateRegisters();
-        var output = new float[signal.Length];
-
-        for (var i = 0; i < signal.Length; i++)
-        {
-            program.Evaluate(signal[i], 0f, i / (double)Rate, registers, default, delays);
-            output[i] = (float)registers[program.OutputBase];
-        }
-
-        return output;
-    }
+        string typeId, float[] signal, int port, params (int Port, float Value)[] knobs) =>
+        Interpreted.Heard(Placed.Fed(typeId, 0, knobs, port), signal);
 
     /// <summary>Compiles the module into the video sink and reads it with no state, as SynthRenderer does.</summary>
     private static (float X, float Seen)[] Painted(
         string typeId, int port, params (int Port, float Value)[] knobs)
     {
-        var patch = new Patch();
+        var patch = Placed.Fed(typeId, 0, knobs, port, OutputModule.ColorPort);
 
-        var coord = Add(patch, "coord");
-        var effect = Add(patch, typeId, knobs);
-        var screen = Add(patch, OutputModule.TypeId);
-
-        patch.Connect(coord.Id, 0, effect.Id, 0);
-        patch.Connect(effect.Id, port, screen.Id, OutputModule.ColorPort);
-
-        var program = patch.CompileForVideo(Catalog).Program;
-        var registers = program.AllocateRegisters();
-
-        return
-        [
-            .. new[] { -0.75f, 0f, 0.25f, 0.5f, 1f }.Select(x =>
-            {
-                program.Evaluate(x, 0f, 0f, registers, default);
-                return (x, (float)registers[program.OutputBase]);
-            }),
-        ];
-    }
-
-    private static NodeInstance Add(Patch patch, string typeId, params (int Port, float Value)[] knobs)
-    {
-        var node = NodeInstance.Create(Catalog.Require(typeId), 0, 0);
-
-        foreach (var (port, value) in knobs) node.InputValues[port] = value;
-
-        patch.Nodes.Add(node);
-        return node;
+        return [.. new[] { -0.75f, 0f, 0.25f, 0.5f, 1f }.Select(x => (x, (float)Placed.Read(patch, video: true, x)(0d)))];
     }
 
     /// <summary>
@@ -234,12 +182,6 @@ public class TimbreTests
 
         return Energy(partials, 1_000, tone.Length);
     }
-
-    private static float[] Tone(float hz, int length) =>
-        [.. Enumerable.Range(0, length).Select(i => MathF.Sin(MathF.Tau * hz * i / Rate))];
-
-    private static float[] Ramp(float from, float to, int length) =>
-        [.. Enumerable.Range(0, length).Select(i => from + (to - from) * i / (length - 1f))];
 
     /// <summary>Deterministic, so a failure is reproducible.</summary>
     private static float[] Noise(int length) =>

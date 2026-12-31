@@ -24,6 +24,10 @@ using Xunit.v3;
 // application, on a UI thread the session owns. Declared once, at the assembly.
 [assembly: AvaloniaTestApplication(typeof(EditorTest))]
 
+// One application for the whole assembly. A new one per test, the default, gives the UI thread
+// up between tests, where a plain test on a pool thread can take it.
+[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]
+
 // xunit's default, named because the UI tests depend on it: they all queue on the
 // one thread headless gives the assembly, so running a class's tests at once buys nothing.
 [assembly: Parallelization(Mode = ParallelMode.Collections)]
