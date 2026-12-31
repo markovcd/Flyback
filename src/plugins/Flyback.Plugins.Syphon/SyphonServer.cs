@@ -11,6 +11,10 @@ namespace Flyback.Plugins.Syphon;
 /// Everything that talks to clients runs on one thread of its own with a run loop, so a
 /// client that stops answering never holds up the frame being drawn. The message types and
 /// names are Syphon's (github.com/Syphon/Syphon-Framework, <c>SyphonPrivate.h</c>).
+/// macOS hands distributed notifications only to a program's main run loop, which
+/// <c>flyback-cli</c> never runs, so a client's request to announce may go unheard; the
+/// source announces itself every <see cref="AnnounceEvery"/> as well, well inside the six
+/// seconds a Syphon client waits before taking a silent source for gone.
 /// </remarks>
 internal sealed unsafe class SyphonServer : IDisposable
 {
@@ -23,6 +27,9 @@ internal sealed unsafe class SyphonServer : IDisposable
 
     /// <summary>What the server sends clients: <c>SyphonMessageTypeUpdateServerName</c> and the rest.</summary>
     internal enum Notice { NewFrame = 1, SurfaceId = 2, Retire = 3 }
+
+    /// <summary>How often the source announces itself unasked.</summary>
+    internal static readonly TimeSpan AnnounceEvery = TimeSpan.FromSeconds(1);
 
     /// <summary>The longest client id taken; Syphon's are its identifier and a UUID.</summary>
     internal const int LongestClientId = 128;
@@ -37,6 +44,7 @@ internal sealed unsafe class SyphonServer : IDisposable
     private IntPtr loop;
     private IntPtr port;
     private IntPtr wake;
+    private IntPtr timer;
     private Exception? failed;
 
     private uint surfaceId;
@@ -100,7 +108,7 @@ internal sealed unsafe class SyphonServer : IDisposable
             loop = CoreFoundation.CFRunLoopGetCurrent();
 
             var portName = CoreFoundation.String(Uuid);
-            var context = new CoreFoundation.PortContext { Info = info };
+            var context = new CoreFoundation.Context { Info = info };
 
             try
             {
@@ -122,6 +130,11 @@ internal sealed unsafe class SyphonServer : IDisposable
             CoreFoundation.CFRunLoopAddSource(loop, wake, CoreFoundation.DefaultMode);
 
             CoreFoundation.CFNotificationCenterAddObserver(center, info, &AskedToAnnounce, request, IntPtr.Zero, CoreFoundation.DeliverImmediately);
+
+            var every = AnnounceEvery.TotalSeconds;
+            var timerContext = new CoreFoundation.Context { Info = info };
+            timer = CoreFoundation.CFRunLoopTimerCreate(IntPtr.Zero, CoreFoundation.CFAbsoluteTimeGetCurrent() + every, every, 0, 0, &Due, &timerContext);
+            CoreFoundation.CFRunLoopAddTimer(loop, timer, CoreFoundation.DefaultMode);
         }
         catch (Exception ex)
         {
@@ -152,6 +165,12 @@ internal sealed unsafe class SyphonServer : IDisposable
 
         infoClients.Clear();
         frameClients.Clear();
+
+        if (timer != IntPtr.Zero)
+        {
+            CoreFoundation.CFRunLoopTimerInvalidate(timer);
+            CoreFoundation.CFRelease(timer);
+        }
 
         if (wake != IntPtr.Zero)
         {
@@ -372,6 +391,19 @@ internal sealed unsafe class SyphonServer : IDisposable
         catch
         {
             // As above: the next request is answered instead.
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void Due(IntPtr timer, IntPtr info)
+    {
+        try
+        {
+            Of(info).Broadcast("ServerAnnounce");
+        }
+        catch
+        {
+            // As above: the next tick announces instead.
         }
     }
 

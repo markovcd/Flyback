@@ -6,11 +6,10 @@ using Xunit;
 namespace Flyback.Plugins.Syphon.Tests;
 
 /// <summary>The picture shared over Syphon's own protocol, checked against a client playing Syphon's part.</summary>
+/// <remarks>That a source is announced needs a main run loop to hear, so it is checked against a real Syphon client by hand.</remarks>
 public sealed class SyphonFeedTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
-
-    private static SettingValues Named(string name) => new(new Dictionary<string, string> { [SyphonVideoOutput.NameKey] = name });
 
     /// <summary>A frame whose every pixel says where it is, so a flipped or shifted copy shows.</summary>
     private static byte[] Gradient(int width, int height, int stride)
@@ -43,24 +42,6 @@ public sealed class SyphonFeedTests
     }
 
     [Fact]
-    public void The_source_is_announced_by_the_name_it_was_given_and_answers_when_asked_again()
-    {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Syphon is macOS's.");
-
-        using var client = new SyphonClient();
-        var name = Unique();
-        using var feed = new SyphonVideoOutput().Create(new VideoFormat(16, 9, 30), Named(name));
-
-        var heard = Heard(client, name);
-        heard.App.ShouldBe("Flyback");
-        heard.Uuid.ShouldStartWith("info.v002.Syphon.");
-
-        SyphonClient.AskForServers();
-
-        Heard(client, name).Uuid.ShouldBe(heard.Uuid);
-    }
-
-    [Fact]
     public void A_client_is_told_the_surface_and_each_frame_and_reads_the_picture_as_it_was_drawn()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Syphon is macOS's.");
@@ -69,11 +50,12 @@ public sealed class SyphonFeedTests
         var drawn = Gradient(width, height, stride);
 
         using var client = new SyphonClient();
-        var name = Unique();
-        using var feed = new SyphonVideoOutput().Create(new VideoFormat(width, height, 30), Named(name));
+        using var surface = new SharedSurface(width, height);
+        using var server = new SyphonServer("Test");
 
-        client.Join(Heard(client, name).Uuid);
-        feed.Send(new VideoFrame(drawn, stride, TimeSpan.Zero));
+        client.Join(server.Uuid);
+        surface.Write(drawn, stride);
+        server.Publish(surface.Id);
 
         var told = Next(client);
         told.Notice.ShouldBe(2);
@@ -92,15 +74,14 @@ public sealed class SyphonFeedTests
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Syphon is macOS's.");
 
         using var client = new SyphonClient();
-        var name = Unique();
-        var feed = new SyphonVideoOutput().Create(new VideoFormat(8, 8, 30), Named(name));
+        var server = new SyphonServer("Test");
 
-        client.Join(Heard(client, name).Uuid);
-        feed.Send(new VideoFrame(new byte[8 * 8 * 4], 8 * 4, TimeSpan.Zero));
+        client.Join(server.Uuid);
+        server.Publish(1);
         Next(client).Notice.ShouldBe(2);
         Next(client).Notice.ShouldBe(1);
 
-        feed.Dispose();
+        server.Dispose();
 
         Next(client).Notice.ShouldBe(3);
     }
@@ -135,17 +116,6 @@ public sealed class SyphonFeedTests
             CoreFoundation.CFRelease(archived);
             CoreFoundation.CFRelease(tooLong);
         }
-    }
-
-    /// <summary>A name no other run's source has, since every Syphon client on the machine hears every announcement.</summary>
-    private static string Unique() => $"Test {Guid.NewGuid():N}";
-
-    private static (string Uuid, string? Name, string? App) Heard(SyphonClient client, string name)
-    {
-        while (client.Announced.TryTake(out var heard, Patience))
-            if (heard.Name == name) return heard;
-
-        throw new ShouldAssertException($"No source called {name} was announced within {Patience.TotalSeconds} s.");
     }
 
     private static (int Notice, uint? Surface) Next(SyphonClient client) =>

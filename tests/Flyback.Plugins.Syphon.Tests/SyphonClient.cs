@@ -6,9 +6,13 @@ using Shouldly;
 namespace Flyback.Plugins.Syphon.Tests;
 
 /// <summary>
-/// A Syphon client as Syphon's framework is one: it hears servers announce themselves,
-/// asks one for its frames through the server's port, and is told on a port of its own.
+/// A Syphon client as Syphon's framework is one: it asks a server for its frames through
+/// the server's port, and is told on a port of its own.
 /// </summary>
+/// <remarks>
+/// It cannot hear announcements: macOS hands those only to a main run loop, which a test
+/// host does not run. A real client hears them; that half is checked against one by hand.
+/// </remarks>
 internal sealed unsafe partial class SyphonClient : IDisposable
 {
     private readonly Thread thread;
@@ -28,9 +32,6 @@ internal sealed unsafe partial class SyphonClient : IDisposable
 
     public string Uuid { get; }
 
-    /// <summary>The ids of servers announced, in order.</summary>
-    public BlockingCollection<(string Uuid, string? Name, string? App)> Announced { get; } = [];
-
     /// <summary>What the server sent: the notice and, for a surface, its id.</summary>
     public BlockingCollection<(int Notice, uint? Surface)> Told { get; } = [];
 
@@ -39,14 +40,6 @@ internal sealed unsafe partial class SyphonClient : IDisposable
     {
         Ask(server, 0);
         Ask(server, 1);
-    }
-
-    /// <summary>Asks every server to announce itself, as a client does when it starts.</summary>
-    public static void AskForServers()
-    {
-        var name = CoreFoundation.String("info.v002.Syphon.ServerAnnounceRequest");
-        CoreFoundation.CFNotificationCenterPostNotification(CoreFoundation.CFNotificationCenterGetDistributedCenter(), name, IntPtr.Zero, IntPtr.Zero, 1);
-        CoreFoundation.CFRelease(name);
     }
 
     private void Ask(string server, int request)
@@ -78,7 +71,7 @@ internal sealed unsafe partial class SyphonClient : IDisposable
 
         var info = GCHandle.ToIntPtr(self);
         var name = CoreFoundation.String(Uuid);
-        var context = new CoreFoundation.PortContext { Info = info };
+        var context = new CoreFoundation.Context { Info = info };
         port = CoreFoundation.CFMessagePortCreateLocal(IntPtr.Zero, name, &Received, &context, null);
         CoreFoundation.CFRelease(name);
 
@@ -86,14 +79,9 @@ internal sealed unsafe partial class SyphonClient : IDisposable
         CoreFoundation.CFRunLoopAddSource(loop, source, CoreFoundation.DefaultMode);
         CoreFoundation.CFRelease(source);
 
-        var announce = CoreFoundation.String("info.v002.Syphon.ServerAnnounce");
-        CoreFoundation.CFNotificationCenterAddObserver(CoreFoundation.CFNotificationCenterGetDistributedCenter(), info, &Heard, announce, IntPtr.Zero, CoreFoundation.DeliverImmediately);
-        CoreFoundation.CFRelease(announce);
-
         started.Set();
         CoreFoundation.CFRunLoopRun();
 
-        CoreFoundation.CFNotificationCenterRemoveEveryObserver(CoreFoundation.CFNotificationCenterGetDistributedCenter(), info);
         CoreFoundation.CFMessagePortInvalidate(port);
         CoreFoundation.CFRelease(port);
     }
@@ -126,26 +114,5 @@ internal sealed unsafe partial class SyphonClient : IDisposable
         return IntPtr.Zero;
     }
 
-    [UnmanagedCallersOnly]
-    private static void Heard(IntPtr center, IntPtr observer, IntPtr name, IntPtr @object, IntPtr userInfo)
-    {
-        Of(observer).Announced.Add((
-            CoreFoundation.Text(@object)!,
-            Value(userInfo, "SyphonServerDescriptionNameKey"),
-            Value(userInfo, "SyphonServerDescriptionAppNameKey")));
-    }
-
-    private static string? Value(IntPtr dictionary, string key)
-    {
-        if (dictionary == IntPtr.Zero) return null;
-
-        var name = CoreFoundation.String(key);
-        var value = CFDictionaryGetValue(dictionary, name);
-        CoreFoundation.CFRelease(name);
-
-        return CoreFoundation.Text(value);
-    }
-
     [LibraryImport(CoreFoundation.Library)] private static partial byte CFNumberGetValue(IntPtr number, nint type, void* into);
-    [LibraryImport(CoreFoundation.Library)] private static partial IntPtr CFDictionaryGetValue(IntPtr dictionary, IntPtr key);
 }

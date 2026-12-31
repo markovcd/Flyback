@@ -75,9 +75,9 @@ internal static unsafe partial class CoreFoundation
     [StructLayout(LayoutKind.Sequential)]
     public readonly record struct Range(nint Location, nint Length);
 
-    /// <summary><c>CFMessagePortContext</c>.</summary>
+    /// <summary><c>CFMessagePortContext</c> and <c>CFRunLoopTimerContext</c>, which share a layout.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    public struct PortContext
+    public struct Context
     {
         public nint Version;
         public IntPtr Info;
@@ -121,8 +121,12 @@ internal static unsafe partial class CoreFoundation
     [LibraryImport(Library)] public static partial IntPtr CFRunLoopSourceCreate(IntPtr allocator, nint order, SourceContext* context);
     [LibraryImport(Library)] public static partial void CFRunLoopSourceSignal(IntPtr source);
     [LibraryImport(Library)] public static partial void CFRunLoopSourceInvalidate(IntPtr source);
+    [LibraryImport(Library)] public static partial double CFAbsoluteTimeGetCurrent();
+    [LibraryImport(Library)] public static partial IntPtr CFRunLoopTimerCreate(IntPtr allocator, double fireDate, double interval, nuint flags, nint order, delegate* unmanaged<IntPtr, IntPtr, void> callout, Context* context);
+    [LibraryImport(Library)] public static partial void CFRunLoopAddTimer(IntPtr loop, IntPtr timer, IntPtr mode);
+    [LibraryImport(Library)] public static partial void CFRunLoopTimerInvalidate(IntPtr timer);
 
-    [LibraryImport(Library)] public static partial IntPtr CFMessagePortCreateLocal(IntPtr allocator, IntPtr name, delegate* unmanaged<IntPtr, int, IntPtr, IntPtr, IntPtr> callout, PortContext* context, byte* shouldFreeInfo);
+    [LibraryImport(Library)] public static partial IntPtr CFMessagePortCreateLocal(IntPtr allocator, IntPtr name, delegate* unmanaged<IntPtr, int, IntPtr, IntPtr, IntPtr> callout, Context* context, byte* shouldFreeInfo);
     [LibraryImport(Library)] public static partial IntPtr CFMessagePortCreateRemote(IntPtr allocator, IntPtr name);
     [LibraryImport(Library)] public static partial IntPtr CFMessagePortCreateRunLoopSource(IntPtr allocator, IntPtr port, nint order);
     [LibraryImport(Library)] public static partial int CFMessagePortSendRequest(IntPtr remote, int messageId, IntPtr data, double sendTimeout, double receiveTimeout, IntPtr replyMode, IntPtr* returnData);
