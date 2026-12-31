@@ -10,8 +10,11 @@ public sealed record Parameter(string Name, Expr? Default, int Line, int Column)
     /// </summary>
     public Expr? Within { get; init; }
 
-    /// <summary>Whether <c>as whole</c> follows a module's range: its socket turns through whole numbers.</summary>
-    public bool Whole { get; init; }
+    /// <summary>What <c>as</c> after a module's range says of its socket.</summary>
+    public RangeWay Way { get; init; }
+
+    /// <summary>Where <c>as decades from</c> says the decades start, or null.</summary>
+    public Expr? From { get; init; }
 
     /// <summary>What a module's socket or setting is for, from the text that ends it, or empty.</summary>
     public string Help { get; init; } = "";

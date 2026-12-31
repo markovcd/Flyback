@@ -65,7 +65,7 @@ public class CompletionTests
         const string header = "pack ada.echoes 1.0.0\nmodule tape(in = 0,\n ";
 
         Labels(header + "tint = ¦").ShouldBe(["t", "x", "y", "radius", "angle", "aspect", "color"], ignoreOrder: true);
-        Labels(header + "steps = 4 in 1..16 as ¦").ShouldBe(["whole"]);
+        Labels(header + "steps = 4 in 1..16 as ¦").ShouldBe(["whole", "decades", "even", "open", "any"], ignoreOrder: true);
         Labels(header + "tint = 0) = ¦").ShouldNotContain("color");
     }
 

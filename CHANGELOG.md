@@ -13,6 +13,7 @@
 ### Editor
 
 - A module pack's inputs can be notes, times, whole numbers and colors, or follow the clock or a coordinate until wired.
+- A module pack can say that a module is for the sound or the picture only, give an output its range, and pick how a knob turns.
 
 ### Viewer
 

@@ -373,18 +373,26 @@ public sealed class Parser
                     }
                 }
 
-                var whole = false;
+                var way = RangeWay.Plain;
+                Expr? from = null;
 
                 if (within is not null && Current is { Kind: TokenKind.Identifier, Text: PackSockets.AsWord })
                 {
-                    if (!module || within is not RangeExpr || Ahead() is not { Kind: TokenKind.Identifier, Text: PackSockets.WholeWord })
+                    if (!module || within is not RangeExpr || Ahead() is not { Kind: TokenKind.Identifier } said || PackSockets.WayOf(said.Text) is not { } known)
                     {
-                        Complain(IssueCode.Syntax, $"'as whole' follows the range of a module's input that turns through whole numbers: {parameter.Text} = 4 in 1..16 as whole.");
+                        Complain(IssueCode.Syntax, $"'as' follows the range of a module's input and says how it is read, {PackSockets.WaysSaid}: {parameter.Text} = 4 in 1..16 as whole.");
                         return null;
                     }
 
                     at += 2;
-                    whole = true;
+                    way = known;
+
+                    if (way == RangeWay.Decades && Current is { Kind: TokenKind.Identifier, Text: PackSockets.FromWord })
+                    {
+                        at++;
+
+                        if ((from = expressions.Pipeline()) is null) return null;
+                    }
                 }
 
                 var help = "";
@@ -401,7 +409,7 @@ public sealed class Parser
                     at++;
                 }
 
-                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Whole = whole, Help = help });
+                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Way = way, From = from, Help = help });
             }
             while (Take(TokenKind.Comma) && Current.Kind != TokenKind.CloseParen);
 
@@ -495,7 +503,7 @@ public sealed class Parser
 
     /// <summary>
     /// The <c>out</c> lines that end a module's body, through to its closing brace: each a
-    /// name, the value it gives where that is not the binding of the same name, and its help.
+    /// name, the value it gives where that is not the binding of the same name, its range and its help.
     /// </summary>
     private List<Expr> Outputs(List<NamedOutput> named)
     {
@@ -519,6 +527,18 @@ public sealed class Parser
                 continue;
             }
 
+            RangeExpr? within = null;
+
+            if (AtWord("in"))
+            {
+                at++;
+
+                if ((within = expressions.Pipeline() as RangeExpr) is null)
+                {
+                    Complain(IssueCode.Syntax, $"'in' after an output takes the range it stays in: out {name.Text} = value in 0..1.");
+                }
+            }
+
             var help = "";
 
             if (Current.Kind == TokenKind.Text)
@@ -527,7 +547,7 @@ public sealed class Parser
                 at++;
             }
 
-            named.Add(new NamedOutput(name.Text, help, line, column));
+            named.Add(new NamedOutput(name.Text, help, line, column) { Within = within });
             values.Add(value);
 
             Finished(inBraces: true);

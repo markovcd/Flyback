@@ -236,6 +236,12 @@ public static class IssueCode
     /// <summary>A module's socket said to turn through whole numbers, with a number that is not one.</summary>
     public const string ModuleNotWhole = "module-not-whole";
 
+    /// <summary>A module's socket said to turn in decades, whose range does not say where they start.</summary>
+    public const string ModuleBadDecades = "module-bad-decades";
+
+    /// <summary>A module's card that says it is for something other than the sound or the picture.</summary>
+    public const string ModuleBadSink = "module-bad-sink";
+
     /// <summary>A module's setting whose choices are not 2 to 32 different numbers or texts.</summary>
     public const string ModuleBadChoices = "module-bad-choices";
 

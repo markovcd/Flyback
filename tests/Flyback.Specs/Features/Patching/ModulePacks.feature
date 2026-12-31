@@ -131,3 +131,26 @@ Feature: Module packs
       out.volume = 1
       """
     Then with the pack the sound is about 0.1 at 0.5 seconds
+
+  Scenario: A pack's module says it is only for the sound, and what it is called
+    Given the pack:
+      """
+      pack ada.keys 1.0.0
+
+      /// A pluck that dies away.
+      /// name: VCA pluck · category: Oscillators · only: sound
+      module vca_pluck(sweep = 120 in 0..1000 as decades from 10, gate_length = 0.5 in 0..1) = {
+        out level = gate_length in 0..1 "How loud it is."
+      }
+      """
+    Then "ada.keys.vca_pluck" is listed as "VCA pluck", only for the sound
+    And the inputs of "ada.keys.vca_pluck" rest at:
+      | input       | rests at |
+      | sweep       | 120      |
+      | gate length | 0.5      |
+    When the text is read with the pack:
+      """
+      ada.keys.vca_pluck(gate_length: 0.25).level |> out.left
+      out.volume = 1
+      """
+    Then with the pack the speakers play 0.25

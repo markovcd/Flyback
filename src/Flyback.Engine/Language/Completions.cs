@@ -87,7 +87,7 @@ internal static class Completions
         {
             "off" => Names().Where(n => n.Kind == CompletionKind.Name),
             "in" => Values(false),
-            PackSockets.AsWord when InModuleHeader() => [new Completion(PackSockets.WholeWord, CompletionKind.Keyword, "turns through whole numbers", PackSockets.WholeWord)],
+            PackSockets.AsWord when InModuleHeader() => PackSockets.Ways.Select(way => new Completion(way.Word, CompletionKind.Keyword, way.What, way.Word)),
             _ => [],
         };
 

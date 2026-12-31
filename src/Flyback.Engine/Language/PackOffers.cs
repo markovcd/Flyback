@@ -61,7 +61,7 @@ internal sealed partial class PackOffers(Issues issues)
             return;
         }
 
-        offered.Add(new OfferedModule(module, takes, decides));
+        offered.Add(new OfferedModule(module, takes, decides, [.. module.Named.Select(Output)]));
     }
 
     /// <summary>Whether every output a module names has a name of its own.</summary>
@@ -80,6 +80,21 @@ internal sealed partial class PackOffers(Issues issues)
         }
 
         return sound;
+    }
+
+    /// <summary>An output as its <c>out</c> line declares it, its range read.</summary>
+    private PackOutput Output(NamedOutput output)
+    {
+        var said = issues.Count;
+        var (low, high) = (PackSockets.Number(output.Within?.Low, issues), PackSockets.Number(output.Within?.High, issues));
+
+        if (output.Within is { } within && issues.Count == said && (low is null || high is null || !((float)low.Amount < (float)high.Amount) || !float.IsFinite((float)(high.Amount - low.Amount))))
+        {
+            issues.Complain(IssueCode.ModuleBadRange, within.Line, within.Column,
+                $"'{output.Name}' stays in a range of two numbers, the lower first: out {output.Name} = value in 0..1.");
+        }
+
+        return new PackOutput(output.Name, output.Help, (float?)low?.Amount, (float?)high?.Amount);
     }
 
     /// <summary>The most ways a module's choices may combine, since each is built when the pack loads.</summary>

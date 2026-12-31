@@ -11,11 +11,21 @@ namespace Flyback.Engine.Language;
 /// </summary>
 internal static class PackSockets
 {
-    /// <summary>What heads the way a range turns, <c>in 1..16 as whole</c>.</summary>
+    /// <summary>What heads the way a range is read, <c>in 1..16 as whole</c>.</summary>
     public const string AsWord = "as";
 
-    /// <summary>The way that is whole numbers.</summary>
-    public const string WholeWord = "whole";
+    /// <summary>What heads where decades start, <c>in 0..1000 as decades from 10</c>.</summary>
+    public const string FromWord = "from";
+
+    /// <summary>The ways a range is read, by the word after <c>as</c>, and what each says.</summary>
+    public static readonly IReadOnlyList<(string Word, RangeWay Way, string What)> Ways =
+    [
+        ("whole", RangeWay.Whole, "turns through whole numbers"),
+        ("decades", RangeWay.Decades, "turns in decades, as a frequency is heard"),
+        ("even", RangeWay.Even, "turns evenly, however wide the range"),
+        ("open", RangeWay.Open, "a number past either end still means something, as a phase's does"),
+        ("any", RangeWay.Any, "takes a number or a color"),
+    ];
 
     /// <summary>The default of a socket that takes a color and rests on none.</summary>
     public const string ColorWord = "color";
@@ -26,6 +36,12 @@ internal static class PackSockets
     /// </summary>
     public static bool IsItsOwnSource(Parameter parameter) =>
         parameter.Default is NameExpr { Port: null } word && word.Name == parameter.Name && SourceWords.Of(word.Name) is not null;
+
+    /// <summary>The way <paramref name="word"/> names, or null.</summary>
+    public static RangeWay? WayOf(string word) => Ways.Where(way => way.Word == word).Select(way => (RangeWay?)way.Way).FirstOrDefault();
+
+    /// <summary>The ways as a complaint lists them.</summary>
+    public static string WaysSaid => string.Join(", ", Ways.Select(way => $"'as {way.Word}'"));
 
     /// <summary>The socket <paramref name="parameter"/>, which has a default and offers no choices, declares; null where it declares none, said as an issue.</summary>
     public static PackSocket? Read(Parameter parameter, Issues issues)
@@ -41,6 +57,7 @@ internal static class PackSockets
         var number = Number(fallback, issues);
         var range = parameter.Within as RangeExpr;
         var bounds = (Low: Number(range?.Low, issues), High: Number(range?.High, issues));
+        var from = Number(parameter.From, issues);
 
         // What is wrong with a sum is said where it is worked out.
         if (issues.Count > said) return null;
@@ -68,11 +85,17 @@ internal static class PackSockets
                 $"'{name}' is a length of time in one place and a number in another. Write all three as times: {name} = 100ms in 1ms..3s.");
         }
 
-        if (parameter.Whole && (noted || timed > 0 || written.Any(n => n.Amount != Math.Floor(n.Amount))))
+        if (parameter.Way == RangeWay.Whole && (noted || timed > 0 || written.Any(n => n.Amount != Math.Floor(n.Amount))))
             return Refuse(IssueCode.ModuleNotWhole, fallback, $"'{name}' turns through whole numbers, so it rests on one and its range ends on them: {name} = 4 in 1..16 as whole.");
 
+        if (parameter.Way == RangeWay.Decades && (noted || timed > 0 || !StartsDecades(bounds.Low!.Amount, bounds.High!.Amount, parameter.From is null ? null : from?.Amount ?? double.NaN)))
+        {
+            return Refuse(IssueCode.ModuleBadDecades, range!,
+                $"'{name}' turns in decades from its low end, {name} = 440 in 20..4000 as decades, or from a number inside a range that starts at nought, {name} = 1 in 0..1000 as decades from 10.");
+        }
+
         var style = timed > 0 ? NumberStyle.Duration : noted ? NumberStyle.Note : NumberStyle.Plain;
-        var display = style.Display() ?? (parameter.Whole ? PortDisplay.Integer : PortDisplay.Number);
+        var display = style.Display() ?? (parameter.Way == RangeWay.Whole ? PortDisplay.Integer : PortDisplay.Number);
 
         // A note and a time turn as far as a built-in module's do where no range is written.
         PortSpec? usual = range is not null ? null : display switch
@@ -81,7 +104,18 @@ internal static class PackSockets
             PortDisplay.Duration => Sockets.Seconds(name, 0f),
             _ => null,
         };
-        var socket = new PackSocket(name, (float)value.Amount, (float?)bounds.Low?.Amount ?? usual?.Min, (float?)bounds.High?.Amount ?? usual?.Max, parameter.Help) { Display = display };
+        var socket = new PackSocket(name, (float)value.Amount, (float?)bounds.Low?.Amount ?? usual?.Min, (float?)bounds.High?.Amount ?? usual?.Max, parameter.Help)
+        {
+            Display = display,
+            Knee = parameter.Way switch
+            {
+                RangeWay.Decades => (float)(from ?? bounds.Low!).Amount,
+                RangeWay.Even => 0f,
+                _ => null,
+            },
+            Open = parameter.Way == RangeWay.Open,
+            Any = parameter.Way == RangeWay.Any,
+        };
 
         if (socket is { Min: { } min, Max: { } max } && (socket.Default < min || socket.Default > max))
         {
@@ -103,6 +137,11 @@ internal static class PackSockets
             return null;
         }
     }
+
+    /// <summary>Whether decades have a number above nought to start at: the low end, or <paramref name="from"/> where that is nought.</summary>
+    private static bool StartsDecades(double low, double high, double? from) => from is { } start
+        ? low == 0 && start > 0 && start < high
+        : low > 0;
 
     /// <summary>A number as the text reckons one anywhere, or null: with a complaint for a sum it does not take, without where it is none.</summary>
     internal static Figure? Number(Expr? expr, Issues issues) => expr switch

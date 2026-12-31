@@ -60,6 +60,30 @@ public class PackCardTests
     }
 
     [Fact]
+    public void A_card_may_call_it_something_a_name_in_the_text_cannot()
+    {
+        var def = Packs.Catalog("pack ada.tones 1.0.0\n/// Two sines.\n/// name: FM · category: Oscillators\nmodule fm(freq = 1) = sine(freq: freq)").Require("ada.tones.fm");
+
+        (def.Name, def.Category, def.Description).ShouldBe(("FM", ModuleCategories.Oscillators, "Two sines."));
+    }
+
+    [Theory]
+    [InlineData("", ModuleSinks.Both)]
+    [InlineData("/// only: sound\n", ModuleSinks.Audio)]
+    [InlineData("/// category: Timing · only: picture\n", ModuleSinks.Video)]
+    public void A_card_may_say_it_is_only_for_the_sound_or_the_picture(string line, ModuleSinks sinks) =>
+        Packs.Catalog($"pack ada.tones 1.0.0\n{line}module tone(freq = 1) = sine(freq: freq)").Require("ada.tones.tone").Sinks.ShouldBe(sinks);
+
+    [Fact]
+    public void A_card_that_is_only_for_something_else_is_refused_by_its_module()
+    {
+        var issue = PackModules.Into(NodeCatalog.BuiltIn, "pack ada.tones 1.0.0\n/// only: speakers\nmodule tone(freq = 1) = sine(freq: freq)").Issues.ShouldHaveSingleItem();
+
+        (issue.Code, issue.Line).ShouldBe((IssueCode.ModuleBadSink, 3));
+        issue.Message.ShouldContain("only: sound");
+    }
+
+    [Fact]
     public void Only_a_modules_inputs_carry_help() =>
         PatchLanguage.Build("def tone(freq = 1 \"In hertz.\") = sine(freq: freq)\ntone() |> out.left").Issues
             .ShouldContain(issue => issue.Code == IssueCode.Syntax && issue.Message.Contains("only a module's inputs carry help"));

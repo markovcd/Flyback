@@ -83,15 +83,14 @@ public static class PatchLanguage
             module.Def.Name,
             module.Sockets,
             module.Choices,
-            Outputs(module.Def),
+            module.Outputs.Count > 0 ? module.Outputs : Unnamed(module.Def),
             ModuleCard.Above(lines, module.Def.Line),
             module.Def.Line))];
     }
 
-    private static IReadOnlyList<PackOutput> Outputs(DefStatement module)
+    /// <summary>The outputs of a body that names none.</summary>
+    private static IReadOnlyList<PackOutput> Unnamed(DefStatement module)
     {
-        if (module.Named.Count > 0) return [.. module.Named.Select(o => new PackOutput(o.Name, o.Help))];
-
         var count = module.Results?.Count ?? (module.Result is TupleExpr tuple ? tuple.Items.Count : 1);
 
         return [.. Enumerable.Range(0, count).Select(i => new PackOutput(count == 1 ? "out" : $"out_{i + 1}"))];

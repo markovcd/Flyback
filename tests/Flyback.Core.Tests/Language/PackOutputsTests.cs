@@ -55,7 +55,45 @@ public class PackOutputsTests
     {
         var catalog = Catalog("pack ada.two 1.0.0\nmodule two(rate = 2) = {\n  (sine(freq: rate), saw(freq: rate))\n}\n");
 
-        catalog.Get("ada.two.two").ShouldNotBeNull().Outputs.Select(p => p.Name).ShouldBe(["out_1", "out_2"]);
+        catalog.Get("ada.two.two").ShouldNotBeNull().Outputs.Select(p => p.Name).ShouldBe(["out 1", "out 2"]);
+    }
+
+    [Fact]
+    public void An_output_may_say_the_range_it_stays_in()
+    {
+        var outputs = Catalog("pack ada.one 1.0.0\nmodule one(rate = 2) = {\n  let low = 0.5\n  out low in 0..1 \"Half.\"\n  out tone = sine(freq: rate) in -1..1\n  out free = rate\n}\n")
+            .Require("ada.one.one").Outputs;
+
+        outputs.Select(p => (p.Name, p.Kind, p.Min, p.Max, p.Help)).ShouldBe(
+        [
+            ("low", PortKind.Scalar, 0f, 1f, "Half."),
+            ("tone", PortKind.Scalar, -1f, 1f, ""),
+            ("free", PortKind.Any, new PortSpec("free", PortKind.Any).Min, new PortSpec("free", PortKind.Any).Max, ""),
+        ]);
+    }
+
+    /// <summary>One number is the same brightness in red, green and blue.</summary>
+    [Fact]
+    public void An_output_with_a_range_gives_one_number_where_a_color_was_worked_out()
+    {
+        var catalog = Catalog("pack ada.one 1.0.0\nmodule one(tint = color) = {\n  out level = tint in 0..1\n}\n");
+
+        Picture(Built("rgb(0.2, 0.4, 0.8) |> ada.one.one(tint: _) |> out.color", catalog), catalog)
+            .ShouldNotBe(Picture(Built("rgb(0.2, 0.4, 0.8) |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
+    [Theory]
+    [InlineData("out a = v in 1..0", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v in 1..1", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v in 0..x", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v in [0, 1]", IssueCode.Syntax)]
+    [InlineData("out a = v in 1", IssueCode.Syntax)]
+    public void A_range_an_output_cannot_stay_in_is_refused_on_its_line(string line, string code)
+    {
+        var issue = Issues($"module m(v = 1) = {{\n  {line}\n}}\n").ShouldHaveSingleItem();
+
+        issue.Code.ShouldBe(code);
+        issue.Line.ShouldBe(3);
     }
 
     [Fact]
