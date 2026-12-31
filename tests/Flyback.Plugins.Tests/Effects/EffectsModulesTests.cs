@@ -6,27 +6,12 @@ using Xunit;
 namespace Flyback.Plugins.Tests.Effects;
 
 /// <summary>
-/// The Effects plugin's modules, written in the text: their sockets, settings, sound and picture
+/// The Effects plugin's modules, written in the text: their settings, sound and picture
 /// stay as saved patches hold them.
 /// </summary>
 public class EffectsModulesTests
 {
     private static readonly ModuleCatalog Plugin = ShippedPlugins.Loaded.Modules;
-
-    /// <summary>A saved patch holds a module's inputs by their place and turns them by their ranges.</summary>
-    [Theory]
-    [InlineData("flyback.effects.chorus", "in 0 -1..1", "rate 0.8 0.02..8 from 0.02", "depth 0.5 0..1", "mix 0.5 0..1")]
-    [InlineData("flyback.effects.flanger", "in 0 -1..1", "rate 0.3 0.02..5 from 0.02", "depth 0.8 0..1", "feedback 0.5 -0.95..0.95", "mix 0.5 0..1")]
-    [InlineData("flyback.effects.phaser", "in 0 -1..1", "rate 0.4 0.02..5 from 0.02", "depth 0.7 0..1", "feedback 0.4 0..0.9", "mix 0.5 0..1")]
-    [InlineData("flyback.effects.echo", "in 0 -1..1", "tempo 2 0.25..8", "left 3 0.25..16", "right 2 0.25..16", "feedback 0.45 0..0.95", "mix 0.4 0..1")]
-    public void The_plugins_module_has_these_inputs(string typeId, params string[] expected)
-    {
-        var def = Plugin.Get(typeId).ShouldNotBeNull();
-
-        def.Inputs.ShouldAllBe(p => p.Kind == PortKind.Scalar);
-        def.Inputs.Select(ShippedText.Said).ShouldBe(expected);
-        def.Skin.ShouldBeOfType<ModuleSkin.Palette>().Glyph.ShouldNotBeNullOrEmpty();
-    }
 
     [Fact]
     public void Its_echo_keeps_its_two_settings_under_its_own_name()

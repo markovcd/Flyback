@@ -3,6 +3,7 @@ using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Shouldly;
 using Xunit;
+using static Flyback.Plugins.Tests.Voice.Signals;
 
 namespace Flyback.Plugins.Tests.Voice;
 
@@ -101,54 +102,14 @@ public class CrushTests
     [Fact]
     public void On_the_picture_it_bands_and_does_not_hold()
     {
-        var patch = new Patch();
-
-        var coord = Add(patch, "coord");
-        var crush = Add(patch, CrushType, (Bits, 2f), (RatePort, 50f));
-        var screen = Add(patch, OutputModule.TypeId);
-
-        patch.Connect(coord.Id, 0, crush.Id, 0);
-        patch.Connect(crush.Id, 0, screen.Id, OutputModule.ColorPort);
-
-        var program = patch.CompileForVideo(Catalog).Program;
-        var registers = program.AllocateRegisters();
+        var patch = Placed.Fed(CrushType, 0, [(Bits, 2f), (RatePort, 50f)], into: OutputModule.ColorPort);
 
         foreach (var (x, expected) in new[] { (0.1f, 0f), (0.3f, 0.5f), (0.8f, 1f), (-0.3f, -0.5f) })
-        {
-            program.Evaluate(x, 0f, 0f, registers, default);
-            ((float)registers[program.OutputBase]).ShouldBe(expected, 1e-6f);
-        }
+            ((float)Placed.Read(patch, video: true, x)(0d)).ShouldBe(expected, 1e-6f);
     }
 
-    private static float[] Through(float[] signal, params (int Port, float Value)[] knobs)
-    {
-        var patch = new Patch();
-
-        var coord = Add(patch, "coord");
-        var crush = Add(patch, CrushType, knobs);
-        var sink = Add(patch, OutputModule.TypeId, (OutputModule.VolumePort, 1f));
-
-        patch.Connect(coord.Id, 0, crush.Id, 0);
-        patch.Connect(crush.Id, 0, sink.Id, OutputModule.LeftPort);
-
-        return Interpreted.Heard(patch, signal);
-    }
-
-    private static NodeInstance Add(Patch patch, string typeId, params (int Port, float Value)[] knobs)
-    {
-        var node = NodeInstance.Create(Catalog.Require(typeId), 0, 0);
-
-        foreach (var (port, value) in knobs) node.InputValues[port] = value;
-
-        patch.Nodes.Add(node);
-        return node;
-    }
-
-    private static float[] Tone(float hz, int length) =>
-        [.. Enumerable.Range(0, length).Select(i => MathF.Sin(MathF.Tau * hz * i / Rate))];
-
-    private static float[] Ramp(float from, float to, int length) =>
-        [.. Enumerable.Range(0, length).Select(i => from + (to - from) * i / (length - 1f))];
+    private static float[] Through(float[] signal, params (int Port, float Value)[] knobs) =>
+        Interpreted.Heard(Placed.Fed(CrushType, 0, knobs), signal);
 
     /// <summary>How much of <paramref name="hz"/> is in the signal: one bin of a DFT.</summary>
     private static float Level(float[] signal, float hz)

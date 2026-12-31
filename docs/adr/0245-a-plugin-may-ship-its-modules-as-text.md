@@ -57,6 +57,11 @@ within six ops of the C# one. The Crush, the furthest, takes about 3 ns a sample
 sound of the twenty presets that use Voice takes 1% longer in all. A patch that uses many of
 them takes about a third longer to compile, a millisecond or two on the largest preset.
 
+- An `out` line with no range gives a number or a color, where a C# output is one number unless
+  it says so. Effects shipped that way in 0.15.0; its outputs and Voice's say `in -4..4`, which is
+  a C# output's own range, and `ShippedTextTests` holds every socket to what the C# declared.
+- Crush holds what it takes up to 16 million either way, since a loop is bounded, where the C#
+  held any number.
 - Decay's memory is three loops rather than three cells of its own, and they cost the picture
   nothing.
 - `ModuleCategories.Timing` and `NodeCatalog.Freq` are named by no plugin here any more and stay

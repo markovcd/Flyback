@@ -8,16 +8,16 @@ pack flyback.effects 1.0.0
 module chorus(
   in = 0 in -1..1 "The sound to sweep.",
   rate = 0.8 in 0.02..8 "In hertz: how fast the sweep goes round.",
-  depth = 0.5 in 0..1 "How far the sweep swings.",
-  mix = 0.5 in 0..1 "Dry against wet: at 0 the sound comes through untouched."
+  depth = 0.5 in 0..1 standard,
+  mix = 0.5 in 0..1 standard
 ) = {
   let lfo = sine(freq: rate)
   let offset = lfo * (clamp(depth, 0, 1) * 0.008)
 
   // No feedback on either line: a chorus with feedback in it is a flanger.
-  out out = delay(in: in, time: 0.014 + offset, feedback: 0, mix: mix) "One side, or the whole of it in mono."
-  out wide = delay(in: in, time: 0.014 - offset, feedback: 0, mix: mix) "Swept opposite to 'out', for the other side."
-  out lfo "The sweep itself, -1 to 1. It works on the picture too."
+  out out = delay(in: in, time: 0.014 + offset, feedback: 0, mix: mix) in -4..4 "One side, or the whole of it in mono."
+  out wide = delay(in: in, time: 0.014 - offset, feedback: 0, mix: mix) in -4..4 "Swept opposite to 'out', for the other side."
+  out lfo in -4..4 standard
 }
 
 /// A very short chorus whose copy cancels the original, sweeping a comb of notches through the sound. Audio only but for 'lfo': on the picture it is a wire.
@@ -26,14 +26,14 @@ module chorus(
 module flanger(
   in = 0 in -1..1 "The sound to sweep.",
   rate = 0.3 in 0.02..5 "In hertz: how fast the sweep goes round.",
-  depth = 0.8 in 0..1 "How far the sweep swings.",
+  depth = 0.8 in 0..1 standard,
   feedback = 0.5 in -0.95..0.95 "Sharpens the notches. Negative moves them to where the peaks were.",
-  mix = 0.5 in 0..1 "Dry against wet: at 0 the sound comes through untouched."
+  mix = 0.5 in 0..1 standard
 ) = {
   let lfo = sine(freq: rate)
 
-  out out = delay(in: in, time: 0.0027 + lfo * (clamp(depth, 0, 1) * 0.0024), feedback: feedback, mix: mix) "The swept sound, mixed by 'mix'."
-  out lfo "The sweep itself, -1 to 1. It works on the picture too."
+  out out = delay(in: in, time: 0.0027 + lfo * (clamp(depth, 0, 1) * 0.0024), feedback: feedback, mix: mix) in -4..4 "The swept sound, mixed by 'mix'."
+  out lfo in -4..4 standard
 }
 
 /// Two unrelated notches swept through the sound, from four allpass stages over the dry signal, so it sweeps where a flanger whooshes. Audio only but for 'lfo': on the picture it is a wire.
@@ -42,9 +42,9 @@ module flanger(
 module phaser(
   in = 0 in -1..1 "The sound to sweep.",
   rate = 0.4 in 0.02..5 "In hertz: how fast the sweep goes round.",
-  depth = 0.7 in 0..1 "How far the sweep swings.",
+  depth = 0.7 in 0..1 standard,
   feedback = 0.4 in 0..0.9 "Sharpens the notches.",
-  mix = 0.5 in 0..1 "Dry against wet: at 0 the sound comes through untouched."
+  mix = 0.5 in 0..1 standard
 ) = {
   let lfo = sine(freq: rate)
   let clock = interval()
@@ -96,8 +96,8 @@ module phaser(
   round.a <- s4
 
   // Without memory the stages are a wire, so the picture gets the dry signal.
-  out out = math.mix(in, s4, mix * clock.remembers) "The swept sound, mixed by 'mix'."
-  out lfo "The sweep itself, -1 to 1. It works on the picture too."
+  out out = math.mix(in, s4, mix * clock.remembers) in -4..4 "The swept sound, mixed by 'mix'."
+  out lfo in -4..4 standard
 }
 
 /// A stereo echo that keeps time: with a Tempo in 'tempo', 'left' and 'right' are counted in steps, so 3 and 2 in a row at four steps a beat echo left a dotted eighth after the note and right two sixteenths after that. 'division' is the steps in a beat, and 'taps' whether they are in a 'row', where the repeats cross over, or side by 'side'. Two seconds at most. Audio only.
@@ -123,6 +123,6 @@ module echo(
     delay(in: first, time: right / steps, feedback: 0, mix: mix)
   }
 
-  out left = first "The sound and the left tap's repeats."
-  out right = second "The sound and the right tap's repeats."
+  out left = first in -4..4 "The sound and the left tap's repeats."
+  out right = second in -4..4 "The sound and the right tap's repeats."
 }

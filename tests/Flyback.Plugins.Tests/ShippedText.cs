@@ -28,9 +28,23 @@ internal static class ShippedText
         return catalog;
     }
 
-    /// <summary>A socket's name, where it rests, its range and where its decades start.</summary>
-    public static string Said(PortSpec port) => port.NormalledTo == NodeCatalog.Clock ? $"{port.Name} follows the clock" :
-        FormattableString.Invariant($"{port.Name} {port.Default} {port.Min}..{port.Max}") + (port.Knee > 0f ? FormattableString.Invariant($" from {port.Knee}") : "");
+    /// <summary>
+    /// What a saved patch, a knob and a wire depend on: a socket's name, where it rests, its range,
+    /// where its decades start, and whatever else is not a plain number read as it comes.
+    /// </summary>
+    public static string Said(PortSpec port)
+    {
+        if (port.NormalledTo == NodeCatalog.Clock) return $"{port.Name} follows the clock";
+
+        var said = FormattableString.Invariant($"{port.Name} {port.Default} {port.Min}..{port.Max}");
+
+        if (port.Knee > 0f) said += FormattableString.Invariant($" from {port.Knee}");
+        if (port.Display != PortDisplay.Number) said += $" {port.Display}";
+        if (port.Kind != PortKind.Scalar) said += $" {port.Kind}";
+        if (port.Lenient) said += " open";
+
+        return said;
+    }
 
     /// <summary>Holds <paramref name="heard"/> to a value at each of <see cref="Moments"/>.</summary>
     /// <remarks>

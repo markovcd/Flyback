@@ -99,7 +99,7 @@ the same from a script. The preset site takes, checks and lists packs at `/api/v
 
 **Effects (4) and Voice (12) moved** (ADR-0245), each to one `Modules/*.fbks` in its plugin,
 the same sound and picture in every shipped preset, bit for bit. `EffectsModulesTests` and
-`VoiceModulesTests` hold each module to recorded samples.
+`VoiceModulesTests` hold each module to recorded samples, and `ShippedTextTests` its sockets.
 
 A module moves only if nothing about it is lost. Of the 38 others in Mastering, Easy,
 Figures, Fractals, Picture and Drawings, most now use nothing the text lacks: an input can rest

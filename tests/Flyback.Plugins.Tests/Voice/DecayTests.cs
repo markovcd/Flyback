@@ -130,25 +130,8 @@ public class DecayTests
     private static float[] Through(float[] trigger, params (int Port, float Value)[] knobs) =>
         Interpreted.Heard(Wired(OutputModule.LeftPort, knobs), trigger);
 
-    private static Patch Wired(int into = OutputModule.LeftPort, params (int Port, float Value)[] knobs)
-    {
-        var patch = new Patch();
-
-        var coord = NodeInstance.Create(Catalog.Require("coord"), 0, 0);
-        var decay = NodeInstance.Create(Catalog.Require(DecayType), 0, 0);
-        foreach (var (port, value) in knobs) decay.InputValues[port] = value;
-
-        var sink = NodeInstance.Create(Catalog.Require(OutputModule.TypeId), 0, 0);
-        sink.InputValues[OutputModule.VolumePort] = 1f;
-
-        patch.Nodes.Add(coord);
-        patch.Nodes.Add(decay);
-        patch.Nodes.Add(sink);
-        patch.Connect(coord.Id, 0, decay.Id, 0);
-        patch.Connect(decay.Id, 0, sink.Id, into);
-
-        return patch;
-    }
+    private static Patch Wired(int into = OutputModule.LeftPort, params (int Port, float Value)[] knobs) =>
+        Placed.Fed(DecayType, 0, knobs, into: into);
 
     /// <summary>High for the first <paramref name="high"/> samples, then low.</summary>
     private static float[] Pulse(int high, int length) =>

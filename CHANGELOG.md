@@ -32,6 +32,7 @@
 
 - A minus before a note or a time, `rise: -100ms`, is refused in the text.
 - A module pack with a number too large to hold is refused.
+- Chorus, Flanger, Phaser and Echo give a number again, not a number or a color.
 
 ## 0.15.0 — 2026-12-24
 
