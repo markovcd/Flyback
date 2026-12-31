@@ -8,7 +8,7 @@ internal static unsafe partial class SurfaceReader
 {
     private const string Library = "/System/Library/Frameworks/IOSurface.framework/IOSurface";
 
-    /// <summary>The surface's pixels, top row first, rows packed.</summary>
+    /// <summary>The surface's pixels in the order they are stored, rows packed.</summary>
     public static (int Width, int Height, byte[] Bgra) Read(uint id)
     {
         var found = IOSurfaceLookup(id);

@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 namespace Flyback.Plugins.Syphon;
 
 /// <summary>
-/// An IOSurface of blue, green, red, alpha pixels, top row first, that another program
-/// on the same Mac looks up by its id and draws from as a texture.
+/// An IOSurface of blue, green, red, alpha pixels, bottom row first as OpenGL lays a
+/// texture out, which is how Syphon clients draw it, that another program on the same Mac
+/// looks up by its id.
 /// </summary>
 internal sealed unsafe partial class SharedSurface : IDisposable
 {
@@ -58,7 +59,7 @@ internal sealed unsafe partial class SharedSurface : IDisposable
     /// <summary>What another program looks the surface up by.</summary>
     public uint Id { get; }
 
-    /// <summary>Copies a frame in, row by row, as <paramref name="stride"/> lays its rows out.</summary>
+    /// <summary>Copies a frame in, top row first as <paramref name="stride"/> lays its rows out, turning it bottom row first.</summary>
     public void Write(ReadOnlySpan<byte> bgra, int stride)
     {
         ObjectDisposedException.ThrowIf(surface == IntPtr.Zero, this);
@@ -76,7 +77,7 @@ internal sealed unsafe partial class SharedSurface : IDisposable
             var pitch = (int)IOSurfaceGetBytesPerRow(surface);
 
             for (var y = 0; y < Height; y++)
-                bgra.Slice(y * stride, row).CopyTo(new Span<byte>(into + (long)y * pitch, row));
+                bgra.Slice(y * stride, row).CopyTo(new Span<byte>(into + (long)(Height - 1 - y) * pitch, row));
         }
         finally
         {

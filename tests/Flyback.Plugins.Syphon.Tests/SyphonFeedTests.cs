@@ -42,7 +42,7 @@ public sealed class SyphonFeedTests
     }
 
     [Fact]
-    public void A_client_is_told_the_surface_and_each_frame_and_reads_the_picture_as_it_was_drawn()
+    public void A_client_is_told_the_surface_and_each_frame_and_reads_the_picture_bottom_row_first()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Syphon is macOS's.");
 
@@ -65,7 +65,7 @@ public sealed class SyphonFeedTests
         (w, h).ShouldBe((width, height));
 
         for (var y = 0; y < height; y++)
-            read.AsSpan(y * width * 4, width * 4).ToArray().ShouldBe(drawn.AsSpan(y * stride, width * 4).ToArray(), $"row {y}");
+            read.AsSpan((height - 1 - y) * width * 4, width * 4).ToArray().ShouldBe(drawn.AsSpan(y * stride, width * 4).ToArray(), $"row {y}");
     }
 
     [Fact]
