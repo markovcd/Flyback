@@ -18,4 +18,7 @@ public sealed record Parameter(string Name, Expr? Default, int Line, int Column)
 
     /// <summary>What a module's socket or setting is for, from the text that ends it, or empty.</summary>
     public string Help { get; init; } = "";
+
+    /// <summary>Whether <c>standard</c> stands where the help would, asking for the words every socket of its name has.</summary>
+    public bool Standard { get; init; }
 }

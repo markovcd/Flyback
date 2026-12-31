@@ -12,7 +12,7 @@ window.flybackHighlight = (function () {
     "\\b(?:description|author|tags)\\b(?=[ \\t]*\")",
     "\\brequires\\b(?=[ \\t]+[\"\\w])",
     "\\bpanel\\b(?=[ \\t]+\\w+[ \\t]*=)",
-    "\\b(?:held|switch|button|latching)\\b(?=[ \\t]*(?:,|\/\/|\\n|$))",
+    "\\b(?:held|switch|button|latching|standard)\\b(?=[ \\t]*(?:,|\/\/|\\n|$))",
     "\\bkeyboard[ \\t]+(?:piano|scale)\\b",
     "\\blength\\b(?=[ \\t]+\\d)",
     "\\bpack\\b(?=[ \\t]+\\w+\\.\\w)",

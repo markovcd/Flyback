@@ -242,7 +242,13 @@ public static class IssueCode
     /// <summary>A module's card that says it is for something other than the sound or the picture.</summary>
     public const string ModuleBadSink = "module-bad-sink";
 
-    /// <summary>A module's setting whose choices are not 2 to 32 different numbers or texts.</summary>
+    /// <summary>A module's socket that asks for the standard help of a name that has none.</summary>
+    public const string ModuleNoStandard = "module-no-standard";
+
+    /// <summary>A module's <c>name:</c> is longer than a card has room for.</summary>
+    public const string ModuleNameTooLong = "module-name-too-long";
+
+    /// <summary>A module's setting whose choices are not 2 to 32 different numbers, or texts that say something.</summary>
     public const string ModuleBadChoices = "module-bad-choices";
 
     /// <summary>A module's default outside the range or the choices written for it.</summary>

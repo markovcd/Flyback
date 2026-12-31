@@ -21,11 +21,11 @@ internal static class PackChoices
         // What is wrong with a sum is said where it is worked out.
         if (issues.Count > said) return null;
 
-        if (options.Count != choices.Items.Count || options.Count is < 2 or > Most
+        if (options.Count != choices.Items.Count || options.Count is < 2 or > Most || options.Any(o => string.IsNullOrWhiteSpace(o.Value))
             || options.Distinct().Count() != options.Count || options.DistinctBy(o => o.Text).Count() > 1)
         {
             issues.Complain(IssueCode.ModuleBadChoices, choices.Line, choices.Column,
-                $"'{name}' offers 2 to {Most} different choices, all numbers or all texts: {name} = 16 in [16, 32, 64].");
+                $"'{name}' offers 2 to {Most} different choices, all numbers or all texts with something in them: {name} = 16 in [16, 32, 64].");
             return null;
         }
 

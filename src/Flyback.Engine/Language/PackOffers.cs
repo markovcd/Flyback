@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
+using Flyback.Core.Graph;
 using Flyback.Engine.Language.Ast;
 using Flyback.Engine.Language.Ast.Expressions;
 using Flyback.Engine.Language.Ast.Statements;
+using Flyback.Engine.Language.Values;
 
 namespace Flyback.Engine.Language;
 
@@ -82,19 +84,33 @@ internal sealed partial class PackOffers(Issues issues)
         return sound;
     }
 
-    /// <summary>An output as its <c>out</c> line declares it, its range read.</summary>
+    /// <summary>An output as its <c>out</c> line declares it, its range and its help read.</summary>
     private PackOutput Output(NamedOutput output)
     {
-        var said = issues.Count;
-        var (low, high) = (PackSockets.Number(output.Within?.Low, issues), PackSockets.Number(output.Within?.High, issues));
+        var help = Help(output.Name, output.Help, output.Standard, SocketHelp.Outputs, output.Line, output.Column);
 
-        if (output.Within is { } within && issues.Count == said && (low is null || high is null || !((float)low.Amount < (float)high.Amount) || !float.IsFinite((float)(high.Amount - low.Amount))))
+        if (output.Within is not { } within || PackSockets.Bounds(within, $"'{output.Name}' stays in", $"out {output.Name} = value in 0..1", issues) is not var (low, high))
+            return new PackOutput(output.Name, help);
+
+        if (low.Style != NumberStyle.Plain || high.Style != NumberStyle.Plain)
         {
             issues.Complain(IssueCode.ModuleBadRange, within.Line, within.Column,
-                $"'{output.Name}' stays in a range of two numbers, the lower first: out {output.Name} = value in 0..1.");
+                $"'{output.Name}' gives plain numbers, so its range is of those: out {output.Name} = value in 0..1.");
         }
 
-        return new PackOutput(output.Name, output.Help, (float?)low?.Amount, (float?)high?.Amount);
+        return new PackOutput(output.Name, help, (float)low.Amount, (float)high.Amount);
+    }
+
+    /// <summary>What a socket is for: the text written after it, or the standard words for its name where it asks for them.</summary>
+    private string Help(string name, string written, bool standard, IReadOnlyDictionary<string, string> words, int line, int column)
+    {
+        if (!standard) return written;
+        if (words.TryGetValue(PackSockets.Spaced(name), out var said)) return said;
+
+        issues.Complain(IssueCode.ModuleNoStandard, line, column,
+            $"'{name}' has no standard help, so say what it is for in quotes. These have: {string.Join(", ", words.Keys.Select(word => word.Replace(' ', '_')))}.");
+
+        return "";
     }
 
     /// <summary>The most ways a module's choices may combine, since each is built when the pack loads.</summary>
@@ -110,11 +126,17 @@ internal sealed partial class PackOffers(Issues issues)
         }
         else if (parameter.Within is ListExpr list)
         {
+            if (parameter.Standard)
+            {
+                issues.Complain(IssueCode.ModuleNoStandard, parameter.Line, parameter.Column,
+                    $"'{parameter.Name}' offers choices, which have no standard help: say what it decides in quotes.");
+            }
+
             if (PackChoices.Read(parameter, list, issues) is { } choice) choices[parameter] = choice;
         }
         else if (PackSockets.Read(parameter, issues) is { } socket)
         {
-            sockets[parameter] = socket;
+            sockets[parameter] = socket with { Help = Help(parameter.Name, parameter.Help, parameter.Standard, SocketHelp.Inputs, parameter.Line, parameter.Column) };
         }
     }
 

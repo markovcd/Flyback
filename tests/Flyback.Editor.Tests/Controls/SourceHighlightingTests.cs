@@ -1,4 +1,4 @@
-﻿using Avalonia.Headless.XUnit;
+using Avalonia.Headless.XUnit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Highlighting;
 using Flyback.Editor.Hubs;
@@ -50,6 +50,8 @@ public class SourceHighlightingTests
     [InlineData("language 1", "language", "Keyword")]
     [InlineData("module tape(in = 0) = delay(in: in)", "module", "Keyword")]
     [InlineData("module tape(steps = 4 in 1..16 as whole) = steps", "as whole", "Keyword")]
+    [InlineData("  sweep = 120 in 0..1000 as decades from 10,", "as decades from", "Keyword")]
+    [InlineData("  freq = 440 in 20..4000 standard,", "standard", "Keyword")]
     [InlineData("tags \"slow\"", "tags", "Keyword")]
     [InlineData("sum.b <- sum * 0.94", "<-", "Pipe")]
     [InlineData("t |> sine()", "|>", "Pipe")]

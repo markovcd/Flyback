@@ -144,6 +144,10 @@ one, and each thing they could not say is a word:
 - `only: sound` and `only: picture` are `NodeDef.Sinks`. It is a mark for whoever picks the
   module and changes nothing about how it runs, so it sits on the card with the category rather
   than among the words that build.
+- `standard` in place of an input's or an output's help is `PortSpec.Standard`: the words every
+  socket of that name has. It is asked for rather than filled in, since a stranger's `mix` or
+  `right` may mean something else.
 
-A choice's options are shown with a capital, as a C# one's are. The `language` number stays 1,
-for the reason above.
+A choice's options are shown with a capital, as a C# one's are, unless two would then read the
+same. The `language` number stays 1: an older Flyback refuses the words after an input or an
+output, but reads `name:` and `only:` on a card as help.

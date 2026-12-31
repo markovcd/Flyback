@@ -76,15 +76,28 @@ public class PackOutputsTests
     [Fact]
     public void An_output_with_a_range_gives_one_number_where_a_color_was_worked_out()
     {
-        var catalog = Catalog("pack ada.one 1.0.0\nmodule one(tint = color) = {\n  out level = tint in 0..1\n}\n");
+        var catalog = Catalog("""
+            pack ada.one 1.0.0
+            module out_ranged(tint = color) = {
+              out level = tint in 0..1
+            }
+            module in_ranged(tint = 0 in 0..1) = {
+              out level = tint
+            }
+            """);
 
-        Picture(Built("rgb(0.2, 0.4, 0.8) |> ada.one.one(tint: _) |> out.color", catalog), catalog)
-            .ShouldNotBe(Picture(Built("rgb(0.2, 0.4, 0.8) |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+        string[] Drawn(string module) => [.. Picture(Built($"rgb(0.2, 0.4, 0.8) |> ada.one.{module}(tint: _) |> out.color", catalog), catalog).Select(op => op.ToString()!)];
+
+        Drawn("out_ranged").ShouldBe(Drawn("in_ranged"));
+        Drawn("out_ranged").Length.ShouldBeGreaterThan(Picture(Built("rgb(0.2, 0.4, 0.8) |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn).Count());
     }
 
     [Theory]
     [InlineData("out a = v in 1..0", IssueCode.ModuleBadRange)]
     [InlineData("out a = v in 1..1", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v in 1ms..1s", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v in 16777216..16777217", IssueCode.ModuleBadRange)]
+    [InlineData("out a = v standard", IssueCode.ModuleNoStandard)]
     [InlineData("out a = v in 0..x", IssueCode.ModuleBadRange)]
     [InlineData("out a = v in [0, 1]", IssueCode.Syntax)]
     [InlineData("out a = v in 1", IssueCode.Syntax)]
@@ -95,6 +108,11 @@ public class PackOutputsTests
         issue.Code.ShouldBe(code);
         issue.Line.ShouldBe(3);
     }
+
+    [Fact]
+    public void An_output_may_take_the_words_its_name_has_everywhere() =>
+        Catalog("pack ada.one 1.0.0\nmodule one(rate = 2) = {\n  out lfo = sine(freq: rate) in -1..1 standard\n}\n")
+            .Require("ada.one.one").Outputs[0].Help.ShouldBe(SocketHelp.Outputs["lfo"]);
 
     [Fact]
     public void Two_outputs_by_one_name_are_refused()

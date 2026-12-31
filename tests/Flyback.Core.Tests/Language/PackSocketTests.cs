@@ -104,6 +104,14 @@ public class PackSocketTests
     }
 
     [Fact]
+    public void An_input_may_take_the_words_its_name_has_everywhere()
+    {
+        var def = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(freq = 1 in 0..20 as even standard, gate_length = 0.5 standard, mix = 0.5) = freq * gate_length * mix").Require("ada.kit.m");
+
+        def.Inputs.Select(p => p.Help).ShouldBe([SocketHelp.Inputs["freq"], SocketHelp.Inputs["gate length"], ""]);
+    }
+
+    [Fact]
     public void An_underscore_in_an_inputs_name_is_a_space_where_a_person_reads_it()
     {
         var catalog = Packs.Catalog("pack ada.kit 1.0.0\nmodule m(gate_length = 0.5 in 0..1) = gate_length");
@@ -273,6 +281,12 @@ public class PackSocketTests
     [InlineData("module m(v = 1 in 0..4 as) = v", IssueCode.Syntax)]
     [InlineData("module m(v = 1 in 0..4 as notes) = v", IssueCode.Syntax)]
     [InlineData("module m(v = 1 in [1, 2] as whole) = v", IssueCode.Syntax)]
+    [InlineData("module m(v = 16777216 in 16777216..16777217) = v", IssueCode.ModuleBadRange)]
+    [InlineData("module m(v = 0 in -300000000000000000000000000000000000000..300000000000000000000000000000000000000) = v", IssueCode.NumberTooLarge)]
+    [InlineData("module m(v = 1 standard) = v", IssueCode.ModuleNoStandard)]
+    [InlineData("module m(mix = 1 in [1, 2] standard) = mix", IssueCode.ModuleNoStandard)]
+    [InlineData("module m(mix = \"\" in [\"\", \"b\"]) = 1", IssueCode.ModuleBadChoices)]
+    [InlineData("module m(mix = \" \" in [\" \", \"b\"]) = 1", IssueCode.ModuleBadChoices)]
     [InlineData("module m(v = 1 in 0..4 as decades) = v", IssueCode.ModuleBadDecades)]
     [InlineData("module m(v = 1 in -4..4 as decades from 1) = v", IssueCode.ModuleBadDecades)]
     [InlineData("module m(v = 1 in 0..4 as decades from 4) = v", IssueCode.ModuleBadDecades)]

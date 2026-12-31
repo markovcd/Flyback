@@ -1002,17 +1002,21 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   one, `as decades from 10` of one that starts at nought, and `as even` for the opposite.
 - **Every way the choices combine is built when Flyback starts**, so a module's combine at
   most 64 ways and a pack's modules 256 between them, made of 10,000 modules in all.
-- **A text after an input** says what it is for, where a person rests on its socket.
+- **A text after an input** says what it is for, where a person rests on its socket. The bare
+  word `standard` there takes the words every module uses for a socket of that name, `freq`,
+  `mix`, `depth` or `seed` among them, and one with no such words is refused.
 - **`///` lines above a module are its card**: `name:`, `category:`, `words:`, `glyph:` and
   `only:` on a line of their own, apart by `·`, and everything else its help. `name: FM` is for
-  a name the text cannot spell, which is otherwise the module's own with a capital. A glyph is
+  a name the text cannot spell, 60 characters at most, and is otherwise the module's own with a
+  capital. A glyph is
   SVG path data on a 24 by 24 square, 2000 characters at most, drawn in the category's color.
 - **`only: sound` or `only: picture`** says a module means something to one of the two, and the
   module list, the assistant and the command line say so. It changes nothing about how the
   module runs.
 - **`out` lines end a body with several outputs**, each with a name and its help. A range
   after the value, `out level = held in 0..1`, says where it stays, and the output is then one
-  number. A body with no `out` line has the one output `out`.
+  number, not a color. `in -4..4` says only that: it is the range a knob has where none is
+  written. A body with no `out` line has the one output `out`.
 - **An underscore in a name is a space on the canvas**: `gate_length` is the socket
   "gate length".
 - **A body with memory** is a cycle, as in section 12, delayed at the socket its `<-` closes
@@ -1224,11 +1228,11 @@ statement  = comment
            | "length" ( number [ ":" number ] | duration ) ;
 
 param      = ident [ "=" expr ] ;
-offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" way ] | list ) ] [ string ] ;
+offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" way ] | list ) ] [ string | "standard" ] ;
 way        = "whole" | "decades" [ "from" expr ] | "even" | "open" | "any" ;
 body       = pipeline | "{" { statement } result "}" ;
 result     = pipeline | "(" pipeline { "," pipeline } ")" | { output } ;
-output     = "out" ident [ "=" pipeline ] [ "in" expr ] [ string ] ;   (* in a module *)
+output     = "out" ident [ "=" pipeline ] [ "in" expr ] [ string | "standard" ] ;   (* in a module *)
 
 pipeline   = expr { "|>" stage } ;
 stage      = call outputs | selector ;

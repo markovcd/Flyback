@@ -27,6 +27,12 @@ internal static class PackSockets
         ("any", RangeWay.Any, "takes a number or a color"),
     ];
 
+    /// <summary>What stands for a socket's help where its name means what it means on every module.</summary>
+    public const string StandardWord = "standard";
+
+    /// <summary>How many times over a range reaches from its low end before a knob sweeps it in decades unasked.</summary>
+    private const float Decades = 100f;
+
     /// <summary>The default of a socket that takes a color and rests on none.</summary>
     public const string ColorWord = "color";
 
@@ -56,7 +62,6 @@ internal static class PackSockets
         var said = issues.Count;
         var number = Number(fallback, issues);
         var range = parameter.Within as RangeExpr;
-        var bounds = (Low: Number(range?.Low, issues), High: Number(range?.High, issues));
         var from = Number(parameter.From, issues);
 
         // What is wrong with a sum is said where it is worked out.
@@ -69,13 +74,14 @@ internal static class PackSockets
                 + $"A text is one of a setting's choices: {name} = \"a\" in [\"a\", \"b\"].");
         }
 
-        if (range is not null && (bounds.Low is null || bounds.High is null || bounds.Low.Amount >= bounds.High.Amount))
-            return Refuse(IssueCode.ModuleBadRange, range, $"'{name}' turns through a range of two numbers, the lower first: {name} = 0 in 0..1.");
+        if (!float.IsFinite((float)value.Amount)) return Refuse(IssueCode.NumberTooLarge, fallback, Formulas.TooLarge);
 
-        var written = new[] { value, bounds.Low, bounds.High }.OfType<Figure>().ToList();
+        var bounds = range is null ? null : Bounds(range, $"'{name}' turns through", $"{name} = 0 in 0..1", issues);
 
-        if (written.Any(n => !float.IsFinite((float)n.Amount))) return Refuse(IssueCode.NumberTooLarge, fallback, Formulas.TooLarge);
+        if (range is not null && bounds is null) return null;
 
+        var (low, high) = (bounds?.Low, bounds?.High);
+        var written = new[] { value, low, high }.OfType<Figure>().ToList();
         var timed = written.Count(n => n.Style == NumberStyle.Duration);
         var noted = written.Any(n => n.Style == NumberStyle.Note);
 
@@ -88,7 +94,7 @@ internal static class PackSockets
         if (parameter.Way == RangeWay.Whole && (noted || timed > 0 || written.Any(n => n.Amount != Math.Floor(n.Amount))))
             return Refuse(IssueCode.ModuleNotWhole, fallback, $"'{name}' turns through whole numbers, so it rests on one and its range ends on them: {name} = 4 in 1..16 as whole.");
 
-        if (parameter.Way == RangeWay.Decades && (noted || timed > 0 || !StartsDecades(bounds.Low!.Amount, bounds.High!.Amount, parameter.From is null ? null : from?.Amount ?? double.NaN)))
+        if (parameter.Way == RangeWay.Decades && (noted || timed > 0 || !StartsDecades(low!.Amount, high!.Amount, parameter.From is null ? null : from?.Amount ?? double.NaN)))
         {
             return Refuse(IssueCode.ModuleBadDecades, range!,
                 $"'{name}' turns in decades from its low end, {name} = 440 in 20..4000 as decades, or from a number inside a range that starts at nought, {name} = 1 in 0..1000 as decades from 10.");
@@ -104,14 +110,16 @@ internal static class PackSockets
             PortDisplay.Duration => Sockets.Seconds(name, 0f),
             _ => null,
         };
-        var socket = new PackSocket(name, (float)value.Amount, (float?)bounds.Low?.Amount ?? usual?.Min, (float?)bounds.High?.Amount ?? usual?.Max, parameter.Help)
+        var socket = new PackSocket(name, (float)value.Amount, (float?)low?.Amount ?? usual?.Min, (float?)high?.Amount ?? usual?.Max, parameter.Help)
         {
             Display = display,
             Knee = parameter.Way switch
             {
-                RangeWay.Decades => (float)(from ?? bounds.Low!).Amount,
+                RangeWay.Decades => (float)(from ?? low!).Amount,
                 RangeWay.Even => 0f,
-                _ => null,
+
+                // A range that wide is a frequency or a rate. A note and a length of time are held in steps of a pitch and a size already.
+                _ => style == NumberStyle.Plain && low is { Amount: > 0 } && (float)high!.Amount / (float)low.Amount >= Decades ? (float)low.Amount : 0f,
             },
             Open = parameter.Way == RangeWay.Open,
             Any = parameter.Way == RangeWay.Any,
@@ -142,6 +150,30 @@ internal static class PackSockets
     private static bool StartsDecades(double low, double high, double? from) => from is { } start
         ? low == 0 && start > 0 && start < high
         : low > 0;
+
+    /// <summary>
+    /// The two ends of the range an input or an output is written with, or null, said as an issue
+    /// that opens with <paramref name="subject"/> and ends with <paramref name="example"/>.
+    /// </summary>
+    internal static (Figure Low, Figure High)? Bounds(RangeExpr range, string subject, string example, Issues issues)
+    {
+        var said = issues.Count;
+        var (low, high) = (Number(range.Low, issues), Number(range.High, issues));
+
+        if (issues.Count > said) return null;
+
+        // Held as floats, which two ends a hair apart may round to one of.
+        var (from, to) = ((float?)low?.Amount, (float?)high?.Amount);
+
+        if (from is { } a && to is { } b && !float.IsFinite(b - a)) issues.Complain(IssueCode.NumberTooLarge, range.Line, range.Column, Formulas.TooLarge);
+        else if (!(from < to)) issues.Complain(IssueCode.ModuleBadRange, range.Line, range.Column, $"{subject} a range of two numbers, the lower first: {example}.");
+        else return (low!, high!);
+
+        return null;
+    }
+
+    /// <summary>A socket's name as a person reads it: the text writes <c>gate_length</c> for the socket 'gate length' of any module.</summary>
+    internal static string Spaced(string name) => name.Replace('_', ' ');
 
     /// <summary>A number as the text reckons one anywhere, or null: with a complaint for a sum it does not take, without where it is none.</summary>
     internal static Figure? Number(Expr? expr, Issues issues) => expr switch

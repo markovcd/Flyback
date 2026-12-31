@@ -12,8 +12,8 @@ public sealed record PackSocket(string Name, float Default, float? Min = null, f
     /// <summary>How its number is shown and typed: a note or a time where its default is written as one.</summary>
     public PortDisplay Display { get; init; }
 
-    /// <summary>How far above its low end it starts to turn in decades, 0 where it turns evenly, and null where the text leaves that to how wide its range is.</summary>
-    public float? Knee { get; init; }
+    /// <summary>How far above its low end it starts to turn in decades, or 0 where it turns evenly.</summary>
+    public float Knee { get; init; }
 
     /// <summary>Whether a number past either end of its range still means something.</summary>
     public bool Open { get; init; }

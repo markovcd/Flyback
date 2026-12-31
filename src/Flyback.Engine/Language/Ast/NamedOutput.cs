@@ -8,4 +8,7 @@ public sealed record NamedOutput(string Name, string Help, int Line, int Column)
 {
     /// <summary>The range written after <c>in</c>, or null.</summary>
     public RangeExpr? Within { get; init; }
+
+    /// <summary>Whether <c>standard</c> stands where the help would, asking for the words every output of its name has.</summary>
+    public bool Standard { get; init; }
 }

@@ -180,6 +180,8 @@ public sealed class Parser
     private bool AtWord(string word) =>
         Current.Kind == TokenKind.Identifier && Current.Text == word;
 
+    private bool TakeWord(string word) => AtWord(word) && Take(TokenKind.Identifier);
+
     // --- statements ---------------------------------------------------------
 
     private Statement? Statement()
@@ -409,7 +411,9 @@ public sealed class Parser
                     at++;
                 }
 
-                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Way = way, From = from, Help = help });
+                var standard = module && fallback is not null && help.Length == 0 && TakeWord(PackSockets.StandardWord);
+
+                parameters.Add(new Parameter(parameter.Text, fallback, parameter.Line, parameter.Column) { Within = within, Way = way, From = from, Help = help, Standard = standard });
             }
             while (Take(TokenKind.Comma) && Current.Kind != TokenKind.CloseParen);
 
@@ -547,7 +551,7 @@ public sealed class Parser
                 at++;
             }
 
-            named.Add(new NamedOutput(name.Text, help, line, column) { Within = within });
+            named.Add(new NamedOutput(name.Text, help, line, column) { Within = within, Standard = help.Length == 0 && TakeWord(PackSockets.StandardWord) });
             values.Add(value);
 
             Finished(inBraces: true);
