@@ -82,6 +82,7 @@ public sealed class EditorTargetTests : IAsyncDisposable
     public async Task A_program_that_gives_up_on_a_long_call_ends_it_and_frees_the_editor()
     {
         var ended = new TaskCompletionSource();
+        using var giveUp = new CancellationTokenSource();
 
         await using var server = new ChannelServer(Name, async (request, cancel) =>
         {
@@ -89,6 +90,8 @@ public sealed class EditorTargetTests : IAsyncDisposable
 
             try
             {
+                // Once the call has reached the editor, however long connecting took.
+                await giveUp.CancelAsync();
                 await Task.Delay(Timeout.Infinite, cancel);
             }
             finally
@@ -106,8 +109,6 @@ public sealed class EditorTargetTests : IAsyncDisposable
 
         await using (var impatient = new EditorTarget(Name))
         {
-            using var giveUp = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-
             await Should.ThrowAsync<OperationCanceledException>(() => impatient.Call("measure", arguments.RootElement, giveUp.Token));
         }
 
@@ -118,6 +119,30 @@ public sealed class EditorTargetTests : IAsyncDisposable
         var answered = await next.Say("back again", CancellationToken.None);
 
         answered.Ok.ShouldBeTrue(answered.Text);
+    }
+
+    [Fact]
+    public async Task A_program_that_gives_up_before_it_is_greeted_frees_the_editor()
+    {
+        var freed = new TaskCompletionSource();
+        using var giveUp = new CancellationTokenSource();
+        using var gone = new ManualResetEventSlim();
+
+        await using var server = Serve();
+        server.Disconnected += () => freed.TrySetResult();
+        server.Connected += _ =>
+        {
+            giveUp.Cancel();
+            gone.Wait(TimeSpan.FromSeconds(10));
+        };
+        server.Start();
+
+        await using var impatient = new EditorTarget(Name);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => impatient.Say("hello", giveUp.Token));
+        gone.Set();
+
+        await freed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
     [Fact]

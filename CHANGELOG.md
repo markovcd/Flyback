@@ -10,6 +10,8 @@
 
 ### Assistant
 
+- A program that gives up while it is still connecting to the editor no longer keeps other programs from driving it.
+
 ### Editor
 
 - On a Mac, the Syphon plugin from the preset site shares the picture with VJ software on the same Mac as a Syphon source, with nothing else to install: pick Syphon under Settings → Send.
