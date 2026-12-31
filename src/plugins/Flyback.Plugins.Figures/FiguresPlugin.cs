@@ -3,8 +3,8 @@ using Flyback.Plugins;
 using Flyback.Plugins.Figures;
 
 // Every module Register adds, so it can be listed before the plugin runs.
-[assembly: FlybackModule(PlateModule.TypeId, "Plate")]
-[assembly: FlybackModule(HarmonographModule.TypeId, "Harmonograph")]
+[assembly: FlybackModule("flyback.figures.plate", "Plate")]
+[assembly: FlybackModule("flyback.figures.harmonograph", "Harmonograph")]
 [assembly: FlybackModule(OvertonesModule.TypeId, "Overtones")]
 
 namespace Flyback.Plugins.Figures;
@@ -18,7 +18,8 @@ namespace Flyback.Plugins.Figures;
 /// None keeps a cell. What has to be remembered — when a thing was struck, how
 /// hard, where a pen was — is kept in planes, which the screen keeps per pixel
 /// and the speakers keep as a cell, so one lowering serves both sinks with the
-/// same age in it (ADR-0074).
+/// same age in it (ADR-0074). Two are written in the text language; Overtones reads its
+/// input at a place of its own for each partial, which the text cannot say at the same cost.
 /// </remarks>
 public sealed class FiguresPlugin : IFlybackPlugin
 {
@@ -38,11 +39,7 @@ public sealed class FiguresPlugin : IFlybackPlugin
     {
         registry.AddModules(
             Provider,
-            [
-                PlateModule.Definition,
-                HarmonographModule.Definition,
-                OvertonesModule.Definition,
-            ]);
+            [.. Art.On(ModuleText.Modules(typeof(FiguresPlugin).Assembly, "flyback.figures.fbks")), OvertonesModule.Definition]);
 
         registry.AddPresets(
         [

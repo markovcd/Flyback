@@ -80,8 +80,9 @@
 
         major   something a plugin could have used was removed or changed; every
                 plugin built against the last one is refused until it is rebuilt
-        minor   something was added; a plugin built against the new one is
-                refused by a host that only has the old
+        minor   something was added, a member or a word the text of ModuleText
+                may use; a plugin built against the new one is refused by a host
+                that only has the old
         patch   never moves, since a fix that changes no signature changes
                 nothing a plugin was compiled against
 
@@ -95,7 +96,7 @@
       Unshipped.txt that already has lines means the move has been made.
       A release moves what is unshipped into what is shipped.
     -->
-    <PluginContractVersion>1.1.0</PluginContractVersion>
+    <PluginContractVersion>1.2.0</PluginContractVersion>
 
     <!--
       Verify.XunitV3 is MIT, but the Verify package under it ships an Open

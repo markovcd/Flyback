@@ -110,6 +110,37 @@ public class PackSettingsTests
     public void Choices_combining_more_ways_than_a_module_is_built_are_refused() =>
         Refused("module m(v = 1, a = 1 in [1, 2, 3, 4, 5, 6, 7, 8], b = 1 in [1, 2, 3, 4, 5, 6, 7, 8, 9]) = v").Code.ShouldBe(IssueCode.ModuleTooManyChoices);
 
+    /// <summary>Thirty lists of ten combine more ways than a number holds, so they are never listed out.</summary>
+    [Fact]
+    public void Choices_combining_more_ways_than_can_be_counted_are_refused() =>
+        Refused($"module m(v = 1, {string.Join(", ", Enumerable.Range(1, 30).Select(i => $"a{i} = 1 in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]"))}) = v").Code
+            .ShouldBe(IssueCode.ModuleTooManyChoices);
+
+    /// <summary>A plugin's module is built at the settings a patch gives it, so there is no limit on how many it has.</summary>
+    [Fact]
+    public void A_plugins_own_text_may_combine_any_number_of_ways()
+    {
+        var choices = string.Join(", ", Enumerable.Range(1, 12).Select(i => $"a{i} = 1 in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]"));
+        var catalog = Offered($"pack ada.own 1.0.0\nmodule m(v = 1, {choices}) = v * a1 * a12");
+
+        Sound(Built("ada.own.m(v: t, a1: 3, a12: 7) |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built("t * 3 * 7 |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
+    /// <summary>A plugin adds what the text cannot say, a picture among it, to a module it wrote there.</summary>
+    [Fact]
+    public void A_plugins_module_dressed_with_something_more_still_plays_its_body()
+    {
+        var catalog = Offered("pack ada.own 1.0.0\nmodule m(v = 1) = v * 2", m => m with { Name = "Dressed" });
+
+        Sound(Built("ada.own.m(v: t) |> out.left", catalog), catalog)
+            .ShouldBe(Sound(Built("t * 2 |> out.left", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
+    /// <summary>The built-in modules and those a plugin writes in <paramref name="source"/>, each as <paramref name="dressed"/> leaves it.</summary>
+    private static ModuleCatalog Offered(string source, Func<NodeDef, NodeDef>? dressed = null) =>
+        NodeCatalog.BuiltIn.With(new ModuleProvider("ada.own", "Own"), [.. PackModules.Shipped(source, "own.fbks").Select(dressed ?? (m => m))]).Catalog;
+
     [Fact]
     public void A_text_default_without_choices_is_refused() =>
         Refused("module m(v = \"a\") = v").Code.ShouldBe(IssueCode.ModuleDefaultNotANumber);

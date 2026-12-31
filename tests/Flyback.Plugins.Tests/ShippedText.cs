@@ -18,6 +18,9 @@ internal static class ShippedText
     /// <summary>Moments through half a second, in samples.</summary>
     private static readonly int[] Moments = [1000, 5000, 9000, 14000, 20000, 23999];
 
+    /// <summary>Places along the middle row, of the 64 <see cref="Drawn"/> reads.</summary>
+    private static readonly int[] Places = [3, 14, 25, 38, 47, 61];
+
     /// <summary>The engine's modules and those <paramref name="plugin"/> writes in <paramref name="file"/>, read as an installed pack's are.</summary>
     public static ModuleCatalog Pack(string plugin, string file)
     {
@@ -68,6 +71,14 @@ internal static class ShippedText
             program.Evaluate(i / 32f - 1f, 0f, i * 0.37, registers, default);
             return (float)registers[program.OutputBase];
         })];
+    }
+
+    /// <summary>Holds what <paramref name="text"/> draws to a value at each of <see cref="Places"/>.</summary>
+    public static void ShouldDraw(string text, float[] expected)
+    {
+        var drawn = Drawn(text);
+
+        for (var i = 0; i < Places.Length; i++) drawn[Places[i]].ShouldBe(expected[i], 1e-5f, $"place {Places[i]}");
     }
 
     private static Patch Built(string text)

@@ -1,0 +1,303 @@
+pack flyback.easy 1.0.0
+
+// The Easy plugin's modules. Every input is held to its range and each side ends in a clamp, so no
+// setting and no wire takes either past full scale.
+
+def unit(v) = clamp(v, 0, 1)
+
+// Drive's curve, divided back out to full scale and faded in, so 0 is clean and 1 is never louder.
+def driven(dry, drive) = {
+  let push = drive * 9 + 1
+  let pushed = dry * push
+  math.mix(dry, pushed / (abs(pushed) + 1) / (push / (push + 1)), drive)
+}
+
+// A side at its share of the pan, -1 to 1, held to full scale.
+def panned(signal, share) = clamp(signal * min(share, 1), -1, 1)
+
+// A slow wave, -1 to 1. 'row' keeps one LFO's random run apart from the other's.
+def lfo(across, rate, shape, row) = if shape == "triangle" { triangle(in: across, freq: rate) }
+  else if shape == "square" { square(in: across, freq: rate) }
+  else if shape == "ramp" { saw(in: across, freq: rate) }
+  // A new value each cycle, held until the next.
+  else if shape == "random" { clouds(x: floor(across * rate), y: value(row), z: 0, scale: 1) * 2 - 1 }
+  else { sine(in: across, freq: rate) }
+
+// What an LFO moves its target by. The pitch's depth is squared, so the bottom of the knob is a vibrato
+// and the top a siren, and the volume only ever dips from full.
+def moved(wave, depth, target) = if target == "pitch" { wave * (depth * depth) }
+  else if target == "volume" { (1 - wave) * depth * 0.5 }
+  else { wave * depth }
+
+// What a target is moved by between the two LFOs.
+def sent(target, first, first_to, second, second_to) =
+  if first_to == target and second_to == target { first + second }
+  else if first_to == target { first }
+  else if second_to == target { second }
+  else { 0 }
+
+/// A synth that sounds good with nothing wired: pick a wave, then wire a MIDI In's pitch, gate and velocity, or a Note Sequencer, and 'left' and 'right' to the Output. It has an envelope, a filter that follows the note, two LFOs, a sub, noise, glide, drive and pan, and can never leave -1..1.
+/// name: Easy Synth · category: Oscillators · words: synth that plays as is
+module synth(
+  in = t,
+  pitch = A3 in C-1..G9 "The note to play: 60 is middle C. A MIDI In's or a Note Sequencer's note wires straight in.",
+  gate = 1 in 0..1 as open "Up, the note sounds; down, it fades over 'release'. Unwired it stays up and drones.",
+  velocity = 1 in 0..1 "How hard the note is played: louder, and brighter when 'sweep' is up.",
+  octave = 0 in -3..3 as whole "Moves the note up or down by whole octaves.",
+  glide = 0 in 0..2 "Seconds to slide from one note to the next. 0 jumps.",
+  sub = 0 in 0..1 "A square an octave down, for weight.",
+  noise = 0 in 0..1 "Hiss mixed in, for breath or grit.",
+  attack = 3.1622777ms standard,
+  decay = 251.18864ms "How long the fall from the peak to 'sustain' takes.",
+  sustain = 0.6 in 0..1 "The level held while the gate stays up.",
+  release = 251.18864ms "How long the fade to silence takes once the gate drops.",
+  bright = 0.5 in 0..1 "How much the filter lets through: 0 is muffled, 1 wide open. It follows the note, so every key is as bright.",
+  resonance = 0.2 in 0..1 standard,
+  sweep = 0.4 in 0..1 "How far each note's envelope opens the filter: the pluck, the wow.",
+  lfo1_rate = 5 in 0..20 as decades from 0.05 "LFO 1's speed, in wobbles a second.",
+  lfo1_depth = 0 in 0..1 "How much LFO 1 moves what it is set to.",
+  lfo2_rate = 0.3 in 0..20 as decades from 0.05 "LFO 2's speed, in wobbles a second.",
+  lfo2_depth = 0 in 0..1 "How much LFO 2 moves what it is set to.",
+  drive = 0 in 0..1 "Warmth: rounds the peaks off. It never makes it louder.",
+  pan = 0 in -1..1 "Left at -1, right at 1, the middle at 0.",
+  wave = "saw" in ["sine", "triangle", "saw", "square", "pulse", "supersaw", "organ"] "The oscillator's shape: sine is pure, saw is bright, supersaw is huge.",
+  filter = "low" in ["low", "band", "high", "off"] "What the filter keeps: the lows, a band, the highs, or everything.",
+  lfo1_shape = "sine" in ["sine", "triangle", "square", "ramp", "random"] "How the LFO moves: smoothly, in steps, or to a new random place each cycle.",
+  lfo1_to = "pitch" in ["pitch", "filter", "volume", "pan"] "What the LFO wobbles: the pitch is a vibrato, the filter a wah, the volume a tremolo.",
+  lfo2_shape = "triangle" in ["sine", "triangle", "square", "ramp", "random"] "How the LFO moves: smoothly, in steps, or to a new random place each cycle.",
+  lfo2_to = "filter" in ["pitch", "filter", "volume", "pan"] "What the LFO wobbles: the pitch is a vibrato, the filter a wah, the volume a tremolo."
+) = {
+  let clock = interval()
+  let hit = unit(velocity)
+
+  let lfo1 = lfo(in, clamp(lfo1_rate, 0, 50), lfo1_shape, 1)
+  let lfo2 = lfo(in, clamp(lfo2_rate, 0, 50), lfo2_shape, 2)
+  let by1 = moved(lfo1, unit(lfo1_depth), lfo1_to)
+  let by2 = moved(lfo2, unit(lfo2_depth), lfo2_to)
+
+  // The note in semitones, catching up with where it is sent: within a hundredth of the way after 'glide'
+  // seconds, whatever the interval. A loop holds up to 16 either way, so it goes round a sixteenth the size.
+  let wanted = clamp(pitch, 0, 127) + floor(clamp(octave, -4, 4) + 0.5) * 12
+  let held = mul(b: 16)
+  let closed = 1 - exp(-(clock.seconds / (max(clamp(glide, 0, 2), 0.0001) * 0.21739131)))
+  let glided = math.mix(wanted, math.mix(held, wanted, closed), clock.remembers)
+  held.a <- glided / 16
+
+  // Kept on the keyboard, so no octave or vibrato reaches past hearing.
+  let note = clamp(glided + sent("pitch", by1, lfo1_to, by2, lfo2_to) * 12, 0, 127)
+  let hz = pow(2, (note - 69) * 0.083333336) * 440
+
+  // The supersaw is five saws a little apart, loud in one ear and quiet in the other; every other wave is one.
+  let (left_wave, right_wave) = if wave == "supersaw" {
+    let v1 = saw(in: in, freq: hz * 0.982, phase: 0.13)
+    let v2 = saw(in: in, freq: hz * 0.993, phase: 0.61)
+    let v3 = saw(in: in, freq: hz)
+    let v4 = saw(in: in, freq: hz * 1.008, phase: 0.37)
+    let v5 = saw(in: in, freq: hz * 1.017, phase: 0.84)
+    ((v1 + v2 * 0.5 + v3 + v4 + v5 * 0.5) * 0.25, (v1 * 0.5 + v2 + v3 + v4 * 0.5 + v5) * 0.25)
+  } else {
+    let one = if wave == "sine" { sine(in: in, freq: hz) }
+      else if wave == "triangle" { triangle(in: in, freq: hz) }
+      else if wave == "square" { square(in: in, freq: hz) }
+      // High for a quarter of each cycle, shifted so it averages nought and scaled so it peaks at 1.
+      else if wave == "pulse" { (pulse(in: in, freq: hz, width: 0.75, amp: 0.5, bias: 0.5) - 0.25) * 1.3333334 }
+      else if wave == "organ" {
+        let cycle = saw(in: in, freq: hz, amp: 0.5, bias: 0.5)
+        (sin(cycle * 6.2831855) + sin(cycle * 12.566371) * 0.5 + sin(cycle * 18.849556) * 0.33 + sin(cycle * 25.132742) * 0.25) * 0.48076925
+      }
+      else { saw(in: in, freq: hz) }
+    (one, one)
+  }
+
+  // Sub and noise are shared out with the wave rather than added to it, so they thicken it and never make it louder.
+  let weight = unit(sub)
+  let hiss = unit(noise)
+  let under = square(in: in, freq: hz * 0.5) * weight + audio.noise(in: in).white * hiss
+  let share = 1 / (weight + hiss + 1)
+
+  let env = adsr(gate: gate, attack: min(attack, 2), decay: min(decay, 2), sustain: sustain, release: min(release, 2))
+
+  // How open the filter is, in octaves: a low pass opens upward from the note, a high pass downward onto it, and
+  // a band climbs from it.
+  let open = unit(bright) * 8 + (env * hit * unit(sweep) * 5 + sent("filter", by1, lfo1_to, by2, lfo2_to) * 3)
+  let octaves = if filter == "high" { 4.5 - open } else if filter == "band" { open * 0.5 } else { open + 0.5 }
+  let cutoff = clamp(hz * pow(2, octaves), 20, 16000)
+  let ringing = unit(resonance)
+
+  // The band is scaled to peak at full whatever the resonance; the others are turned down as it rises.
+  let level = if filter == "band" { ringing * 0.9 * -1.95 + 2 } else { 1 / (ringing * 1.5 + 1) }
+  let gain = env * hit * max(1 - sent("volume", by1, lfo1_to, by2, lfo2_to), 0)
+  let push = unit(drive)
+
+  def finished(wave) = {
+    let dry = (wave + under) * share
+    let kept = if filter == "off" { dry } else {
+      let heard = audio.filter(in: dry, cutoff: cutoff, resonance: ringing * 0.9)
+      (if filter == "band" { heard.band } else if filter == "high" { heard.high } else { heard.low }) * level
+    }
+    driven(kept * gain, push)
+  }
+
+  let first = finished(left_wave)
+  let second = if wave == "supersaw" { finished(right_wave) } else { first }
+  let side = clamp(pan + sent("pan", by1, lfo1_to, by2, lfo2_to), -1, 1)
+
+  out left = panned(first, 1 - side) in -1..1 "The sound, for the Output's 'left'. Wired alone it is heard in both ears."
+  out right = panned(second, side + 1) in -1..1 "The sound for the Output's 'right'. It differs from 'left' when panned or on Supersaw."
+  out env in 0..1 "The envelope, 0 to 1: wire it into the picture to flash with each note."
+  out lfo = lfo1 in -4..4 standard
+}
+
+// Which of a bar's sixteen sixteenths each rhythm plays on.
+def hits_of(rhythm) = if rhythm == "backbeat" { [4, 12] }
+  else if rhythm == "eighths" { [0, 2, 4, 6, 8, 10, 12, 14] }
+  else if rhythm == "sixteenths" { [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+  else if rhythm == "offbeats" { [2, 6, 10, 14] }
+  else if rhythm == "tresillo" { [0, 3, 6, 8, 11, 14] }
+  else if rhythm == "clave" { [0, 3, 6, 10, 12] }
+  else if rhythm == "bar" { [0] }
+  else { [0, 4, 8, 12] }
+
+// Steps from the last hit at or before 'step', round the bar if need be.
+def since(hits, step) = step - fold hit in hits from (hits[len(hits)] - 16) with last { if hit <= step { hit } else { last } }
+
+// Seconds since the rhythm last played, and 1 once it has. It is arithmetic on the clock, so every drum at one
+// tempo is on one grid and the picture sees the hits the speakers play.
+def played(across, bpm, swing, rhythm) = {
+  // Every second sixteenth played later by the swing, the pair's first stretched to make room.
+  let pairs = across * bpm * 0.06666667 * 0.5
+  let within = fract(pairs)
+  let split = swing * 0.25 + 0.5
+  let early = within * 0.5 / split
+  let late = (within - split) * 0.5 / (1 - split) + 0.5
+  let position = (floor(pairs) + math.mix(early, late, step(split, within))) * 2
+
+  let whole = floor(position)
+  let index = whole % 16
+  let hits = hits_of(rhythm)
+  let gone = fold k in 1..15 from since(hits, 0) with gone {
+    if since(hits, k) == since(hits, k - 1) { gone } else { math.mix(gone, since(hits, k), step(k - 0.5, index)) }
+  }
+
+  ((gone + fract(position)) * 15 / bpm, step(0, whole - gone))
+}
+
+// Seconds since 'trigger' last rose, and 1 once it has. The picture remembers nothing and gets the trigger
+// itself: a hit while it is up and silence while it is down.
+def struck(trigger) = {
+  let clock = interval()
+  let open = step(0.5, trigger)
+
+  let up = mul(b: 1)
+  up.a <- open + up * 0
+  let rise = open * (1 - up)
+
+  let ever = max(b: rise)
+  ever.a <- ever
+
+  // Counted up to a minute, past every fall, and handed round a quarter the size: a loop holds up to 16.
+  let last = mul(b: 4)
+  let age = (1 - rise) * min(last + clock.seconds, 60)
+  last.a <- age / 4
+
+  (math.mix((1 - open) * 60, age, clock.remembers), math.mix(1, ever, clock.remembers))
+}
+
+def faded(since, seconds) = exp(-(since / seconds))
+
+/// A drum that plays in time with nothing wired: pick a sound and it plays the rhythm that suits it, a kick on every beat, a snare on two and four, hats on the eighths. Drums at one tempo play together. Set the rhythm to Trigger to play it from a MIDI In or a sequencer. It can never leave -1..1.
+/// name: Easy Drum · category: Oscillators · words: drum machine, beat
+module drummer(
+  in = t,
+  bpm = 120 in 40..240 "The tempo, in beats a minute. Drums at the same tempo play together, and a psy kick ends before the next sixteenth.",
+  swing = 0 in 0..1 "Plays every second sixteenth late, for a shuffle.",
+  trigger = 0 in 0..1 as open "With the rhythm on Trigger, each rise is a hit: a MIDI In's trigger, a sequencer's or a Euclid's gate.",
+  velocity = 1 in 0..1 "How hard it is hit.",
+  tune = 0 in -12..12 as whole "Up or down in semitones.",
+  decay = 0.5 in 0..1 "How long it rings: 0 is a tight click, 1 a long boom.",
+  tone = 0.5 in 0..1 "Dark at 0, bright and snappy at 1.",
+  drive = 0 in 0..1 "Grit: rounds the peaks off. It never makes it louder.",
+  pan = 0 in -1..1 "Left at -1, right at 1, the middle at 0.",
+  sound = "kick" in ["kick", "psy kick", "snare", "clap", "closed hat", "open hat", "tom", "rim", "cowbell"] "Which drum it is.",
+  rhythm = "auto" in ["auto", "beats", "backbeat", "eighths", "sixteenths", "offbeats", "tresillo", "clave", "bar", "trigger"] "When it plays: a pattern at 'bpm', the one that suits the sound on auto, or each rise of 'trigger'."
+) = {
+  let tempo = clamp(bpm, 20, 300)
+  let plays = if rhythm != "auto" { rhythm }
+    else if sound == "snare" or sound == "clap" { "backbeat" }
+    else if sound == "closed hat" { "eighths" }
+    else if sound == "open hat" or sound == "cowbell" { "offbeats" }
+    else if sound == "tom" { "tresillo" }
+    else if sound == "rim" { "clave" }
+    else { "beats" }
+  let (age, started) = if plays == "trigger" { struck(trigger) } else { played(in, tempo, unit(swing), plays) }
+
+  let up = pow(2, clamp(tune, -24, 24) * 0.083333336)
+  let length = pow(2, (unit(decay) - 0.5) * 4)
+  let bright = unit(tone)
+
+  // A fall over 'seconds', stretched by the 'decay'.
+  def fall(seconds) = faded(age, length * seconds)
+
+  // A sine that starts 'drop' hertz above 'rest' and falls back over 'seconds'. Its phase is the integral of that
+  // pitch, so it starts at nought on every hit.
+  def dropping(rest, drop, seconds) = sin((age * (up * rest) + up * drop * ((1 - faded(age, seconds)) * seconds)) * 6.2831855)
+  def ringing(hertz) = sin(age * (up * hertz) * 6.2831855)
+
+  // A noise of each sound's own, so two parts of one kit do not hiss in step.
+  def white(seed) = audio.noise(in: in, seed: seed).white
+  def shaped(dry, dark, more, resonance) = audio.filter(in: dry, cutoff: bright * more + dark, resonance: resonance)
+
+  let (drum, envelope) = if sound == "snare" {
+    let wires = fall(0.16)
+    (ringing(190) * fall(0.07) * 0.55 + ringing(330) * fall(0.04) * 0.2
+      + shaped(white(1), 1500, 4500, 0.15).high * wires * 0.7, wires)
+  }
+  else if sound == "clap" {
+    // Three quick claps and the room after them.
+    def burst(at) = step(at, age) * faded(age - at, 0.005)
+    let hands = max(max(burst(0), burst(0.012)), burst(0.024))
+    let room = step(0.024, age) * faded(age - 0.024, length * 0.14) * 0.7
+    let clapped = max(hands, room)
+    (shaped(white(2), 1000, 1200, 0.35).band * 1.3175 * clapped * 2.5, clapped)
+  }
+  else if sound == "closed hat" or sound == "open hat" {
+    // The six detuned squares a drum machine's hats are made of.
+    let metal = sum(for hertz in [205.3, 304.4, 369.6, 522.7, 540, 800] { square(in: in, freq: up * hertz) })
+    let hiss = white(if sound == "open hat" { 4 } else { 3 })
+    let ring = if sound == "open hat" { fall(0.4) } else { fall(0.05) }
+    (shaped(metal * 0.13333334 + hiss * 0.3, 6500, 3500, 0.3).high * ring * 2.6, ring)
+  }
+  else if sound == "psy kick" {
+    // Gone before the next sixteenth at any tempo, so a bass rolling on the three after it never lands on its tail.
+    let end = 15 / tempo * min(length, 1) * 0.9
+    let cut = 1 - smoothstep(end * 0.7, end, age)
+    let body = fall(0.14) * cut
+    (white(8) * faded(age, 0.002) * (bright * 0.3 + 0.1) * cut + driven(dropping(52, 330, 0.014) * (body * 0.95), value(0.3)), body)
+  }
+  else if sound == "tom" {
+    let ring = fall(0.4)
+    (white(5) * faded(age, 0.003) * 0.1 + dropping(95, 80, 0.08) * (ring * 0.85), ring)
+  }
+  else if sound == "rim" {
+    let ring = fall(0.015)
+    (shaped(white(6), 2000, 1500, 0.4).band * 1.22 * faded(age, 0.006) * 0.5 + ringing(1650) * ring * 0.7, ring)
+  }
+  else if sound == "cowbell" {
+    // A sharp strike over a longer ring.
+    let ring = faded(age, 0.012) * 0.6 + fall(0.28) * 0.4
+    let pair = (square(in: in, freq: up * 587) + square(in: in, freq: up * 845)) * 0.5
+    (shaped(pair, 2640, 1500, 0.5).band * 1.025 * ring * 0.9, ring)
+  }
+  else {
+    let ring = fall(0.32)
+    (white(0) * faded(age, 0.004) * (bright * 0.4 + 0.1) + dropping(48, 150, 0.04) * (ring * 0.85), ring)
+  }
+
+  let hit = started * unit(velocity)
+  let heard = driven(hit * drum, unit(drive))
+  let side = clamp(pan, -1, 1)
+
+  out left = panned(heard, 1 - side) in -1..1 "The drum, for the Output's 'left' or a Desk. Wired alone it is heard in both ears."
+  out right = panned(heard, side + 1) in -1..1 "The drum for the Output's 'right'. It differs from 'left' only when panned."
+  out env = clamp(envelope * hit, 0, 1) in 0..1 "Jumps to 1 on each hit and falls with it: wire it into the picture to flash on the beat."
+}

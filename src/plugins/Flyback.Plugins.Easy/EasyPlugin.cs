@@ -1,17 +1,19 @@
 using Flyback.Core.Graph;
+using Flyback.Core.Graph.Extras;
 using Flyback.Plugins;
 using Flyback.Plugins.Easy;
 
 // Every module Register adds, so it can be listed before the plugin runs.
-[assembly: FlybackModule(SynthModule.TypeId, "Easy Synth")]
-[assembly: FlybackModule(DrumModule.TypeId, "Easy Drum")]
+[assembly: FlybackModule("flyback.easy.synth", "Easy Synth")]
+[assembly: FlybackModule("flyback.easy.drummer", "Easy Drum")]
 
 namespace Flyback.Plugins.Easy;
 
 /// <summary>
 /// Modules that sound right before anything is wired and cannot be set to
 /// anything that hurts: Easy Synth, a whole synth voice in one block, and Easy
-/// Drum, a drum machine's voice that plays in time on its own.
+/// Drum, a drum machine's voice that plays in time on its own. Both are written in the text
+/// language.
 /// </summary>
 public sealed class EasyPlugin : IFlybackPlugin
 {
@@ -25,7 +27,7 @@ public sealed class EasyPlugin : IFlybackPlugin
 
     public void Register(IPluginRegistry registry)
     {
-        registry.AddModules(Provider, [SynthModule.Definition, DrumModule.Definition]);
+        registry.AddModules(Provider, [.. Art.On(ModuleText.Modules(typeof(EasyPlugin).Assembly, "flyback.easy.fbks")).Select(Saved)]);
 
         registry.AddPresets(
         [
@@ -34,4 +36,9 @@ public sealed class EasyPlugin : IFlybackPlugin
             PresetText.Preset(typeof(EasyPlugin).Assembly, "Warehouse", "Warehouse.fbks", PresetKind.Showcase),
         ]);
     }
+
+    /// <summary>The Easy Drum, <c>drummer</c> in the text, keeps its settings in a saved patch as <c>drum</c>.</summary>
+    private static NodeDef Saved(NodeDef module) => module.TypeId == "flyback.easy.drummer"
+        ? module with { Extras = [new SettingsExtra("drum", module.Extra<SettingsExtra>()!.Fields)] }
+        : module;
 }

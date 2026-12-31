@@ -1,0 +1,152 @@
+pack flyback.figures 1.0.0
+
+// The Figures plugin's modules, all but Overtones: each one formula, heard and seen.
+//
+// What has to be remembered goes round a loop, which the speakers keep as a number and the picture
+// keeps at each pixel, so both have the same strike at the same age.
+
+// How long ago 'trigger' last rose, in seconds, and the velocity it rose with, nought before there was one.
+def strike(trigger, velocity) = {
+  // A loop holds up to 16 either way, so the clock is kept as it stands within sixteen seconds, and the
+  // time since is the difference, whichever side of the turn the two fell.
+  let now = t % 16
+  let high = step(0.5, trigger)
+  let previous = mul(b: 1)
+  previous.a <- high + previous * 0
+  let rose = high * (1 - step(0.5, previous))
+
+  let was = mul(b: 1)
+  let age = (now - was) % 16
+  was.a <- math.mix(was, now, rose)
+
+  // Let go a second before the clock turns, so an age come round again is silence and not a second strike.
+  let level = mul(b: 1)
+  let landed = math.mix(level * step(age, 15), velocity, rose)
+  level.a <- landed
+
+  (math.mix(age, 0, rose), landed)
+}
+
+/// A struck plate: its ring to the ear, and to the eye the sand figure its modes settle into. The mode count is set on the node, and each mode costs a few ops.
+/// category: Figures · words: struck plate, sand figure
+module plate(
+  trigger = 0 in 0..1 as open "Each rise strikes it.",
+  velocity = 1 in 0..1 "How hard it is struck: how loud it rings and how much sand it throws.",
+  freq = 110 in 20..4000 "In hertz, the lowest mode.",
+  aspect = 1.3 in 1..2 "The plate's shape: at 1 it is square, and modes pair up.",
+  decay = 3 in 0.1..8 "Seconds: how long the lowest mode rings. The higher modes fall sooner.",
+  brightness = 0.5 in 0..1 "How much the high modes get and keep.",
+  strike_x = 0.3 in 0..1 "Where across it is hit, from the left. Halfway only wakes the odd modes.",
+  strike_y = 0.4 in 0..1 "Where down it is hit, from the top. Halfway only wakes the odd modes.",
+  x = x,
+  y = y,
+  modes = 3 in [2, 3, 4] "How many of the plate's modes ring at once, each way. Each costs a few ops."
+) = {
+  let (age, level) = strike(trigger, velocity)
+
+  // The plate's own shape at the strike point and at this pixel, a sine for each mode number each way.
+  // The level rides on one of them, and so on every mode.
+  let across = x / (coord().aspect * 2) + 0.5
+  let down = 0.5 - y * 0.5
+  let (struck_x, struck_y, here_x, here_y) = for i in 1..modes {
+    let waves = i * 3.1415927
+    (sin(strike_x * waves) * level, sin(strike_y * waves), sin(across * waves), sin(down * waves))
+  }
+
+  // A mode's pitch goes as the squares of its numbers, freq * (m² + n² / aspect²) / (1 + 1 / aspect²), so
+  // the lowest is 'freq'. The squares are what make it metal.
+  let shape = clamp(aspect, 1, 4)
+  let squeeze = 1 / (shape * shape)
+  let both = squeeze + 1
+  let spin = freq / both * 6.2831855
+
+  let bright = clamp(brightness, 0, 1)
+  let dull = 1 - bright
+  let quicker = 1 - bright * 0.5
+  let fall = max(decay, 0.01) * -1
+
+  let (sound, weight, swing, shaking) = fold m in 1..modes from (0, 0, 0, 0) with (a, b, c, d) {
+    fold n in 1..modes from (a, b, c, d) with (ring, most, moves, shakes) {
+      // How far up the ladder this mode is, nought for the lowest: a dull plate gives the high ones less.
+      let order = m * m + n * n - 2
+      let hit = struck_x[m] * struck_y[n]
+      let amplitude = if order > 0 { hit / (dull * order + 1) } else { hit }
+      let envelope = amplitude * exp(age * ((quicker * order + 1) / fall))
+
+      let rung = squeeze * (n * n) + m * m
+      let motion = envelope * (here_x[m] * here_y[n])
+
+      // How hard it shakes the plate for its swing goes as its pitch squared.
+      let above = rung / both
+      let shake = motion * (above * above)
+
+      (ring + envelope * cos(spin * rung * age), most + abs(amplitude), moves + motion * motion, shakes + shake * shake)
+    }
+  }
+
+  // The level is on every mode and on the weight alike, so the division takes it out and it is put back once.
+  // Sand stays where the plate shakes little and is thrown off where it shakes hard, so a strike clears it.
+  let thrown = level * (sqrt(shaking) / weight)
+
+  out out = level * (sound / weight) in -1..1 "The ring."
+  out figure = 1 - smoothstep(0.15, 0.5, thrown) in 0..1 "The sand: a strike throws it off, it settles back along the lines of whichever modes are still ringing, and a plate left alone is covered."
+  out motion = level * (sqrt(swing) / weight) in 0..1 "How much each point swings."
+}
+
+// Where a pen on two damped pendulums each way is, 'when' seconds after it was let go at 'rate' turns a second.
+def pen(when, rate, ratio, lag, damping) = {
+  let swing = exp(when / damping * -1)
+  let first = rate * when * 6.2831855
+  let second = first * ratio
+  ((sin(first) + sin(second)) * 0.5 * swing, (cos(first) + cos(second + lag)) * 0.5 * swing)
+}
+
+/// A pen on two pendulums each way, set swinging by 'trigger'. The drawing and the chord are the same pendulums, so the chord dies as the drawing does.
+/// category: Figures · words: pendulum drawing
+module harmonograph(
+  trigger = 0 in 0..1 as open "Each rise sets the pendulums swinging afresh.",
+  velocity = 1 in 0..1 "How hard a strike swings them: the chord's loudness and the line's darkness.",
+  speed = 0.4 in 0.05..4 "The pen's turns a second.",
+  pitch = 220 in 20..4000 "In hertz: the pendulums' rate for the chord.",
+  ratio = 1.5 in 0.5..4 "The second pendulum against the first: a fifth at 1.5, an octave at 2.",
+  twist = 0 in 0..1 "The lag between the axes.",
+  damping = 8 in 0.5..30 "How long the drawing and the chord last.",
+  persist = 0.6 in 0..1 "How much of the line is left after a second.",
+  size = 0.8 in 0..2 "How much of the screen the pen reaches.",
+  x = x,
+  y = y
+) = {
+  let (age, level) = strike(trigger, velocity)
+  let lag = twist * 6.2831855
+  let damped = max(damping, 0.01)
+
+  // The chord is the pen's own motion, at pitch.
+  let (chord_x, chord_y) = pen(age, pitch, ratio, lag, damped)
+
+  // The time since the last frame, a tenth of a second at most, so a stall does not draw across the figure.
+  let now = t % 16
+  let last = mul(b: 1)
+  last.a <- now + last * 0
+  let passed = min((now - last) % 16, 0.1)
+
+  // The stroke the pen made in it, and how far this pixel is from the nearest place along it.
+  let (was_x, was_y) = pen(max(age - passed, 0), speed, ratio, lag, damped)
+  let (is_x, is_y) = pen(age, speed, ratio, lag, damped)
+  let from_x = was_x * size
+  let from_y = was_y * size
+  let run_x = is_x * size - from_x
+  let run_y = is_y * size - from_y
+  let away_x = x - from_x
+  let away_y = y - from_y
+  let along = clamp((away_x * run_x + away_y * run_y) / (run_x * run_x + run_y * run_y), 0, 1)
+  let stroke = 1 - smoothstep(0.005, 0.013, hypot(away_x - along * run_x, away_y - along * run_y))
+
+  // The ink there fades by 'persist' a second, and the new stroke lies over it, as dark as the strike was hard.
+  let ink = mul(b: 1)
+  let drawn = max(ink * pow(clamp(persist, 0, 1), passed), stroke * min(level, 1))
+  ink.a <- drawn
+
+  out left = chord_x * level in -1..1 "The pendulums one way, at 'pitch'."
+  out right = chord_y * level in -1..1 "The pendulums the other way, at 'pitch'."
+  out figure = drawn in 0..1 "The line the pen draws, fading by 'persist'."
+}

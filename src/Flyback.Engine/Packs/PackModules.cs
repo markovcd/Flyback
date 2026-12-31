@@ -12,7 +12,8 @@ namespace Flyback.Engine.Packs;
 /// </summary>
 internal static class PackModules
 {
-    private static readonly ConditionalWeakTable<NodeDef, PackStencils> Stencils = new();
+    /// <remarks>By what a module is emitted with, which is its own and stays through a <c>with</c>: a plugin dresses its written modules in art.</remarks>
+    private static readonly ConditionalWeakTable<EmitFn, PackStencils> Stencils = new();
     private static readonly ConditionalWeakTable<NodeDef, PackSource> Sources = new();
 
     /// <summary>What the settings an installed pack's module keeps are filed under on each placed instance.</summary>
@@ -21,6 +22,9 @@ internal static class PackModules
     /// <summary>The longest pack read, in bytes of UTF-8; a pack is a page or two of text.</summary>
     public const int MostBytes = 1 << 20;
 
+    /// <summary>The most ways an installed pack's module can be set, since each is built when the pack loads.</summary>
+    public const int MostSettings = 64;
+
     /// <summary>The most bodies a pack is built into, one for each way each module's choices combine: every start builds them all.</summary>
     public const int MostBuilds = 256;
 
@@ -28,12 +32,12 @@ internal static class PackModules
     public const int MostPlaced = 10_000;
 
     /// <summary>Whether <paramref name="def"/> is a pack's module, placed by copying what its body is made of.</summary>
-    public static bool Offers(NodeDef def) => Stencils.TryGetValue(def, out _);
+    public static bool Offers(NodeDef def) => Stencils.TryGetValue(def.Emit, out _);
 
     /// <summary>What placing <paramref name="node"/>, a <paramref name="def"/>, copies at the settings it holds; null for a module no pack offers.</summary>
     public static PackStencil? StencilOf(NodeDef def, NodeInstance node)
     {
-        if (!Stencils.TryGetValue(def, out var stencils)) return null;
+        if (!Stencils.TryGetValue(def.Emit, out var stencils)) return null;
 
         var held = def.Extra<SettingsExtra>() is { } settings
             ? new ExtraState(settings.Fields, node.StateOf(settings.Key))
@@ -79,6 +83,14 @@ internal static class PackModules
                 continue;
             }
 
+            // Counted no further than is needed to refuse it: a page of choices combines more ways than a number holds.
+            if (module.Choices.Aggregate(1L, (settings, choice) => settings > MostSettings ? settings : settings * choice.Options.Count) > MostSettings)
+            {
+                issues.Add(new LanguageIssue(module.Line, 1, IssueCode.ModuleTooManyChoices,
+                    $"'{module.Name}' can be set more than {MostSettings} ways, and each is built whenever Flyback starts. Offer fewer choices."));
+                continue;
+            }
+
             var ways = Settings(module.Choices).ToList();
 
             if ((builds += ways.Count) > MostBuilds)
@@ -88,7 +100,7 @@ internal static class PackModules
                 break;
             }
 
-            var built = new Dictionary<string, Lazy<PackStencil>>(StringComparer.Ordinal);
+            var built = new Dictionary<string, PackStencil>(StringComparer.Ordinal);
             var said = new List<LanguageIssue>();
 
             foreach (var chosen in ways)
@@ -102,11 +114,11 @@ internal static class PackModules
                 }
 
                 if (stencil is null) said.AddRange(wrong);
-                else built[PackStencils.Key(chosen)] = new Lazy<PackStencil>(stencil);
+                else built[PackStencils.Key(chosen)] = stencil;
             }
 
             if (said.Count > 0) issues.AddRange(said.DistinctBy(issue => (issue.Line, issue.Column, issue.Code)));
-            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], built)));
+            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], chosen => built[PackStencils.Key(chosen)])));
         }
 
         if (issues.Count > 0) return (catalog, issues);
@@ -130,7 +142,8 @@ internal static class PackModules
     /// </summary>
     /// <remarks>
     /// Each body is built when a patch first places it, since a start pays for every module of
-    /// every plugin. Its settings are filed under the module's own name, as a C# module's are.
+    /// every plugin, so a module's choices may combine any number of ways. Its settings are
+    /// filed under the module's own name, as a C# module's are.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The text is not a pack, or a module in it does not build.</exception>
     public static IReadOnlyList<NodeDef> Shipped(string source, string name)
@@ -144,8 +157,7 @@ internal static class PackModules
             throw new InvalidOperationException($"{name} does not build: {Said(mistakes)}");
 
         return [.. load.Modules.Select(module => Placed(module, module.Name, new PackStencils(
-            [.. module.Choices.Select(c => c.Name)],
-            Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(load, name, module, chosen))))))];
+            [.. module.Choices.Select(c => c.Name)], chosen => Built(load, name, module, chosen))))];
     }
 
     private static PackStencil Built(LanguageLoad pack, string name, PackModule module, IReadOnlyList<string> chosen)
@@ -161,7 +173,7 @@ internal static class PackModules
     private static NodeDef Placed(PackModule module, string settings, PackStencils stencils)
     {
         var def = Def(module, settings);
-        Stencils.AddOrUpdate(def, stencils);
+        Stencils.AddOrUpdate(def.Emit, stencils);
         return def;
     }
 
@@ -177,7 +189,7 @@ internal static class PackModules
         module.Card.Category ?? "Packs",
         [.. module.Sockets.Select(Port)],
         [.. module.Outputs.Select(Out)],
-        Never,
+        (_, _) => throw new InvalidOperationException($"'{module.TypeId}' is expanded before the patch is compiled."),
         module.Card.Help)
     {
         Words = module.Card.Words,
@@ -234,7 +246,4 @@ internal static class PackModules
 
     /// <summary><c>tape_echo</c> as a card says it: "Tape echo".</summary>
     private static string Title(string name) => name.Length == 0 ? "" : PackSockets.Spaced(char.ToUpperInvariant(name[0]) + name[1..]);
-
-    private static Slot[] Never(Emitter emitter, EmitContext node) =>
-        throw new InvalidOperationException("A pack's module is expanded before the patch is compiled.");
 }

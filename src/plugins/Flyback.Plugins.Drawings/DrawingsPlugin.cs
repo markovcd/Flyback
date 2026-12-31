@@ -4,16 +4,16 @@ using Flyback.Plugins.Drawings;
 
 // Every module Register adds, so it can be listed before the plugin runs.
 [assembly: FlybackModule(PathModule.TypeId, "Path")]
-[assembly: FlybackModule(RotateModule.TypeId, "Rotate 3D")]
-[assembly: FlybackModule(TranslateModule.TypeId, "Translate 3D")]
-[assembly: FlybackModule(ScaleModule.TypeId, "Scale 3D")]
-[assembly: FlybackModule(PerspectiveModule.TypeId, "Perspective")]
+[assembly: FlybackModule("flyback.drawings.rotate3d", "Rotate 3D")]
+[assembly: FlybackModule("flyback.drawings.translate3d", "Translate 3D")]
+[assembly: FlybackModule("flyback.drawings.scale3d", "Scale 3D")]
+[assembly: FlybackModule("flyback.drawings.perspective", "Perspective")]
 
 namespace Flyback.Plugins.Drawings;
 
 /// <summary>
 /// A drawing played as sound that draws it on a Beam, and the modules that turn a
-/// model in 3D on its way there (ADR-0185).
+/// model in 3D on its way there, which are written in the text language (ADR-0185).
 /// </summary>
 public sealed class DrawingsPlugin : IFlybackPlugin
 {
@@ -32,13 +32,7 @@ public sealed class DrawingsPlugin : IFlybackPlugin
     {
         registry.AddModules(
             Provider,
-            [
-                PathModule.Definition,
-                RotateModule.Definition,
-                TranslateModule.Definition,
-                ScaleModule.Definition,
-                PerspectiveModule.Definition,
-            ]);
+            [PathModule.Definition, .. Art.On(ModuleText.Modules(typeof(DrawingsPlugin).Assembly, "flyback.drawings.fbks"))]);
 
         registry.AddPresets(
         [

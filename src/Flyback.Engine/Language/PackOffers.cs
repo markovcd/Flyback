@@ -54,15 +54,6 @@ internal sealed partial class PackOffers(Issues issues)
 
         if (!Named(module) || takes.Count + decides.Count < module.Parameters.Count) return;
 
-        var settings = decides.Aggregate(1L, (ways, choice) => ways * choice.Options.Count);
-
-        if (settings > MostSettings)
-        {
-            issues.Complain(IssueCode.ModuleTooManyChoices, module.Line, module.Column,
-                $"'{module.Name}' can be set {settings} ways, and a module is built once for each: at most {MostSettings}. Offer fewer choices.");
-            return;
-        }
-
         offered.Add(new OfferedModule(module, takes, decides, [.. module.Named.Select(Output)]));
     }
 
@@ -112,9 +103,6 @@ internal sealed partial class PackOffers(Issues issues)
 
         return "";
     }
-
-    /// <summary>The most ways a module's choices may combine, since each is built when the pack loads.</summary>
-    public const int MostSettings = 64;
 
     /// <summary>Reads what a parameter declares, a setting or a socket, or says what is wrong with it.</summary>
     private void Read(Parameter parameter)

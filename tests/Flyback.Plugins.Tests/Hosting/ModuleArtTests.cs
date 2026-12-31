@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text;
 using Flyback.Core.Graph;
 using Shouldly;
@@ -47,7 +48,7 @@ public class ModuleArtTests
         var shown = Pictured().SelectMany(p => new[] { p.Art.Bytes.ToArray(), p.Art.Panel!.Value.ToArray() }).Select(Convert.ToHexString).ToHashSet();
         var checkedPictures = 0;
 
-        foreach (var assembly in Pictured().Select(p => AssemblyOf(p.Def)).Distinct())
+        foreach (var assembly in Illustrated())
         {
             foreach (var resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith("art.", StringComparison.Ordinal)))
             {
@@ -63,6 +64,10 @@ public class ModuleArtTests
         checkedPictures.ShouldBe(shown.Count);
     }
 
-    /// <summary>The plugin a module came from, by way of what it emits with.</summary>
-    private static Assembly AssemblyOf(NodeDef def) => def.Emit.Method.Module.Assembly;
+    /// <summary>The plugins with a picture, by their providers: a module written in the text emits with nothing of its plugin's.</summary>
+    /// <remarks>Another test may have loaded the same file apart, and either copy holds the same pictures.</remarks>
+    private static IEnumerable<Assembly> Illustrated() =>
+        from id in Pictured().Select(p => ShippedPlugins.Loaded.Modules.ProviderOf(p.Def.TypeId)!.Id).Distinct()
+        let path = ShippedPlugins.Loaded.Plugins.Single(p => p.Info.Id == id).AssemblyPath
+        select AssemblyLoadContext.All.SelectMany(c => c.Assemblies).First(a => !a.IsDynamic && a.Location == path);
 }

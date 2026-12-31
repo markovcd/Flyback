@@ -76,9 +76,30 @@ and the sixty-five presets still play and draw the same. Three stay in C#:
   at 64 steps. Preparing the patch after an edit then takes 6 to 26 ms where
   the C# takes 1 to 2.5, and the first time a third of a second where the C# takes 20 ms.
 
-What a person may notice of the fifteen:
+**So are eight of Easy's, Figures', Fractals' and Drawings' thirteen**: Easy Synth, Easy Drum, Plate,
+Harmonograph, Rotate 3D, Translate 3D, Scale 3D and Perspective. All sixty-five presets sound the same,
+bit for bit, and each module costs what the C# one did, sound and picture. Sixty-four presets draw the
+same bytes; in First notes one color value in five thousand is one step of 255 away, since the Easy
+Synth's sine is the Sine module's and is rounded elsewhere on the picture. Five stay in C#:
 
-- A setting's choices read "4" and not "4 octaves", under the setting's own name.
+- **Overtones** needs a Scan for each partial and takes three times as long.
+- **Mandelbrot** and **Julia** draw the same at the same speed, but preparing a patch with one after an
+  edit takes 2.6 ms at 64 iterations where the C# takes 0.2, and the first time 77 ms or more where the
+  C# takes 1 to 3. **Orbit** takes 2.2 ms where the C# takes 0.3, and shares its coloring with them.
+- **Path** reads a drawing from a file.
+
+An Easy Synth can be set 11,200 ways, so the limit of 64 is on an installed pack's module alone: a
+plugin's body is built when it is placed. The text says nothing of a picture, so a plugin adds a skin to
+a module with `with`. The Easy Drum's settings stay filed as `drum`, where saved patches have them.
+
+Easy, Figures and Drawings are installed from the site, and 0.15.0 cannot read what their text says. The
+plugin contract moves to 1.2.0, though it gains no member, so an older Flyback asks for a newer one rather
+than installing a plugin that does not load.
+
+What a person may notice of the modules moved:
+
+- A setting's choices read "4" and not "4 octaves", "Low" and not "Low pass", under the setting's own name.
+  What the longer names said is in the setting's help.
 - A plain number wired into the color of a Grade or a Layer stays one number where the C# made it
   three equal ones. The picture is the same; the sound, which hears a color's brightness, differs by
   a rounding in the sixteenth decimal place at most.

@@ -605,6 +605,8 @@ public void Register(IPluginRegistry registry) =>
 
 The id on the `pack` line is your provider's id, two words or more joined by a point, so this plugin's provider is `yours.tones` and its module `yours.tones.pair`. The text places only Flyback's built-in modules, not yours or another plugin's. A mistake in a module's body throws when a patch first places it, so place each one, at every setting, in a test.
 
+What the text cannot say is added in C# with `with`: a picture for the module's block is `module with { Skin = ... }`.
+
 ## 8. Sound and MIDI backends
 
 The application has no platform-specific code in it at all; every sound device is a plugin. A backend is two classes: one that offers itself, one that opens the device.

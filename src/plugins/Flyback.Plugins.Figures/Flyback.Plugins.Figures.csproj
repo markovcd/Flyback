@@ -18,6 +18,8 @@
     <Compile Include="..\Shared\Art\*.cs" LinkBase="Art" />
     <EmbeddedResource Include="Art\*.svg" LogicalName="art.%(Filename)%(Extension)" />
     <EmbeddedResource Include="*.fbks" LogicalName="%(Filename)%(Extension)" />
+    <!-- The modules written in the text, in one. -->
+    <EmbeddedResource Include="Modules\*.fbks" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

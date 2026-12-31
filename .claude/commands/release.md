@@ -161,6 +161,8 @@ grep -F "*REMOVED*" src/Flyback.Core/PublicAPI.Unshipped.txt src/Flyback.Plugins
 
 - A `*REMOVED*` line in either file → **major**, minor to 0.
 - Otherwise a line beyond `#nullable enable` in either → **minor**.
+- Otherwise, a word or a limit of the text `ModuleText` reads that the last tag refuses
+  (`git diff <tag> -- src/Flyback.Engine/Packs 'src/Flyback.Engine/Language/Pack*'`) → **minor**.
 - Otherwise it does not move. The patch number never moves.
 
 This is independent of the release number. A `/release patch` that removed a

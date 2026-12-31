@@ -1,0 +1,70 @@
+pack flyback.drawings 1.0.0
+
+// The Drawings plugin's modules that turn, move and project a point in 3D, all but Path.
+
+/// Turns a point in 3D, such as a Path's x, y and z, by yaw, pitch and roll in that order. A clock or an oscillator on an angle makes it spin.
+/// name: Rotate 3D · category: Drawings · words: turn in 3D
+module rotate3d(
+  x = 0 in -1..1 "Across.",
+  y = 0 in -1..1 "Up.",
+  z = 0 in -1..1 "Toward the viewer.",
+  yaw = 0 in -6.2831855..6.2831855 "About the vertical, in radians: turns it like a turntable.",
+  pitch = 0 in -6.2831855..6.2831855 "About the horizontal, in radians: tips the top toward the viewer.",
+  roll = 0 in -6.2831855..6.2831855 "In the plane of the screen, in radians: turns it like a wheel."
+) = {
+  // Yaw mixes across with depth, pitch up with depth, roll across with up.
+  let side = x * cos(yaw) + z * sin(yaw)
+  let near = z * cos(yaw) - x * sin(yaw)
+  let up = y * cos(pitch) - near * sin(pitch)
+
+  out x = side * cos(roll) - up * sin(roll) in -1..1 "Across, turned."
+  out y = side * sin(roll) + up * cos(roll) in -1..1 "Up, turned."
+  out z = y * sin(pitch) + near * cos(pitch) in -1..1 "Toward the viewer, turned."
+}
+
+/// Moves a point in 3D. Before a Perspective, a positive 'dz' brings a model closer and a negative one sends it away.
+/// name: Translate 3D · category: Drawings · words: move in 3D
+module translate3d(
+  x = 0 in -1..1 "Across.",
+  y = 0 in -1..1 "Up.",
+  z = 0 in -1..1 "Toward the viewer.",
+  dx = 0 in -2..2 "How far it moves across.",
+  dy = 0 in -2..2 "How far it moves up.",
+  dz = 0 in -2..2 "How far it moves toward the viewer."
+) = {
+  out x = x + dx in -1..1 "Across, moved."
+  out y = y + dy in -1..1 "Up, moved."
+  out z = z + dz in -1..1 "Toward the viewer, moved."
+}
+
+/// Grows or shrinks a point in 3D about the center, all at once with 'scale' or along one axis. An envelope on 'scale' makes a model pulse.
+/// name: Scale 3D · category: Drawings · words: grow or shrink in 3D
+module scale3d(
+  x = 0 in -1..1 "Across.",
+  y = 0 in -1..1 "Up.",
+  z = 0 in -1..1 "Toward the viewer.",
+  scale = 1 in -4..4 "Every axis at once.",
+  sx = 1 in -4..4 "Across alone. Negative mirrors it.",
+  sy = 1 in -4..4 "Up alone. Negative mirrors it.",
+  sz = 1 in -4..4 "Depth alone. Negative mirrors it."
+) = {
+  out x = x * (scale * sx) in -1..1 "Across, scaled."
+  out y = y * (scale * sy) in -1..1 "Up, scaled."
+  out z = z * (scale * sz) in -1..1 "Toward the viewer, scaled."
+}
+
+/// Projects a point in 3D onto the screen, so what is nearer is larger. Put it last, after any Rotate 3D, Translate 3D or Scale 3D, and wire its x and y to the speakers and a Beam.
+/// category: Drawings · words: 3D onto the screen
+module perspective(
+  x = 0 in -1..1 "Across.",
+  y = 0 in -1..1 "Up.",
+  z = 0 in -1..1 "Toward the viewer.",
+  distance = 3 in 1.1..20 "How far the camera stands from the center. Near is dramatic, far is nearly flat."
+) = {
+  // A point at depth nought keeps its size. One at or behind the camera is held just in front of it.
+  let nearer = distance / max(distance - z, distance * 0.05)
+
+  out x = x * nearer in -1..1 "Across, as the camera sees it: to the left speaker or a Beam's 'x'."
+  out y = y * nearer in -1..1 "Up, as the camera sees it: to the right speaker or a Beam's 'y'."
+  out depth = z in -1..1 "The point's z, unchanged, to dim or color what is far."
+}

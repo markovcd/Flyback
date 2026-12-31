@@ -12,6 +12,10 @@ internal static class Art
         Panel = Bytes($"art.{name}-panel.{format}"),
     };
 
+    /// <summary><paramref name="modules"/>, each with the pictures filed under the last part of its type id.</summary>
+    public static IEnumerable<NodeDef> On(IEnumerable<NodeDef> modules) =>
+        modules.Select(module => module with { Skin = Skin(module.TypeId[(module.TypeId.LastIndexOf('.') + 1)..]) });
+
     private static byte[] Bytes(string resource)
     {
         using var stream = typeof(Art).Assembly.GetManifestResourceStream(resource)

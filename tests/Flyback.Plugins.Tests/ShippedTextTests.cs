@@ -6,6 +6,7 @@ using Xunit;
 namespace Flyback.Plugins.Tests;
 
 /// <summary>The modules shipped plugins write in the text, held to the same text read as an installed pack.</summary>
+/// <remarks>Easy's is held to its sockets alone: an Easy Synth can be set 11,200 ways, where an installed pack's module may have 64.</remarks>
 public class ShippedTextTests
 {
     private static readonly ModuleCatalog Plugins = ShippedPlugins.Loaded.Modules;
@@ -17,6 +18,8 @@ public class ShippedTextTests
     [InlineData("Effects", "flyback.effects", 4)]
     [InlineData("Voice", "flyback.voice", 12)]
     [InlineData("Picture", "flyback.picture", 15)]
+    [InlineData("Figures", "flyback.figures", 2)]
+    [InlineData("Drawings", "flyback.drawings", 4)]
     public void Read_as_a_pack_it_offers_the_plugins_modules_by_the_same_ids_with_the_same_sockets(string plugin, string id, int count)
     {
         var written = Written(plugin, id);
@@ -37,6 +40,8 @@ public class ShippedTextTests
     [InlineData("Effects", "flyback.effects")]
     [InlineData("Voice", "flyback.voice")]
     [InlineData("Picture", "flyback.picture")]
+    [InlineData("Figures", "flyback.figures")]
+    [InlineData("Drawings", "flyback.drawings")]
     public void Each_says_what_its_inputs_are_for_and_belongs_to_no_pack(string plugin, string id)
     {
         foreach (var shipped in Written(plugin, id).Select(d => Plugins.Get(d.TypeId).ShouldNotBeNull()))
@@ -79,6 +84,14 @@ public class ShippedTextTests
     [InlineData("flyback.picture.layer", "base 0 -4..4 Color", "top 0 -4..4 Color", "amount 1 0..1")]
     [InlineData("flyback.picture.fractal", "x follows x", "y follows y", "z 0 -4..4", "scale 2 0..32", "roughness 0.5 0..1")]
     [InlineData("flyback.picture.cells", "x follows x", "y follows y", "z 0 -4..4", "scale 4 0..32", "jitter 1 0..1")]
+    [InlineData("flyback.easy.synth", "in follows the clock", "pitch 57 0..127 Note", "gate 1 0..1 open", "velocity 1 0..1", "octave 0 -3..3 Integer", "glide 0 0..2", "sub 0 0..1", "noise 0 0..1", "attack -2.5 -4..1.5 Duration", "decay -0.6 -4..1.5 Duration", "sustain 0.6 0..1", "release -0.6 -4..1.5 Duration", "bright 0.5 0..1", "resonance 0.2 0..1", "sweep 0.4 0..1", "lfo1 rate 5 0..20 from 0.05", "lfo1 depth 0 0..1", "lfo2 rate 0.3 0..20 from 0.05", "lfo2 depth 0 0..1", "drive 0 0..1", "pan 0 -1..1")]
+    [InlineData("flyback.easy.drummer", "in follows the clock", "bpm 120 40..240", "swing 0 0..1", "trigger 0 0..1 open", "velocity 1 0..1", "tune 0 -12..12 Integer", "decay 0.5 0..1", "tone 0.5 0..1", "drive 0 0..1", "pan 0 -1..1")]
+    [InlineData("flyback.figures.plate", "trigger 0 0..1 open", "velocity 1 0..1", "freq 110 20..4000 from 20", "aspect 1.3 1..2", "decay 3 0.1..8", "brightness 0.5 0..1", "strike x 0.3 0..1", "strike y 0.4 0..1", "x follows x", "y follows y")]
+    [InlineData("flyback.figures.harmonograph", "trigger 0 0..1 open", "velocity 1 0..1", "speed 0.4 0.05..4", "pitch 220 20..4000 from 20", "ratio 1.5 0.5..4", "twist 0 0..1", "damping 8 0.5..30", "persist 0.6 0..1", "size 0.8 0..2", "x follows x", "y follows y")]
+    [InlineData("flyback.drawings.rotate3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1", "yaw 0 -6.2831855..6.2831855", "pitch 0 -6.2831855..6.2831855", "roll 0 -6.2831855..6.2831855")]
+    [InlineData("flyback.drawings.translate3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1", "dx 0 -2..2", "dy 0 -2..2", "dz 0 -2..2")]
+    [InlineData("flyback.drawings.scale3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1", "scale 1 -4..4", "sx 1 -4..4", "sy 1 -4..4", "sz 1 -4..4")]
+    [InlineData("flyback.drawings.perspective", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1", "distance 3 1.1..20")]
     public void It_has_these_inputs(string typeId, params string[] expected) =>
         Plugins.Get(typeId).ShouldNotBeNull().Inputs.Select(ShippedText.Said).ShouldBe(expected);
 
@@ -115,6 +128,14 @@ public class ShippedTextTests
     [InlineData("flyback.picture.layer", "color 0 -4..4 Color")]
     [InlineData("flyback.picture.fractal", "smooth 0 0..1", "folded 0 0..1")]
     [InlineData("flyback.picture.cells", "distance 0 0..1", "edge 0 0..1", "cell 0 0..1")]
+    [InlineData("flyback.easy.synth", "left 0 -1..1", "right 0 -1..1", "env 0 0..1", "lfo 0 -4..4")]
+    [InlineData("flyback.easy.drummer", "left 0 -1..1", "right 0 -1..1", "env 0 0..1")]
+    [InlineData("flyback.figures.plate", "out 0 -1..1", "figure 0 0..1", "motion 0 0..1")]
+    [InlineData("flyback.figures.harmonograph", "left 0 -1..1", "right 0 -1..1", "figure 0 0..1")]
+    [InlineData("flyback.drawings.rotate3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1")]
+    [InlineData("flyback.drawings.translate3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1")]
+    [InlineData("flyback.drawings.scale3d", "x 0 -1..1", "y 0 -1..1", "z 0 -1..1")]
+    [InlineData("flyback.drawings.perspective", "x 0 -1..1", "y 0 -1..1", "depth 0 -1..1")]
     public void It_has_these_outputs(string typeId, params string[] expected) =>
         Plugins.Get(typeId).ShouldNotBeNull().Outputs.Select(ShippedText.Said).ShouldBe(expected);
 }

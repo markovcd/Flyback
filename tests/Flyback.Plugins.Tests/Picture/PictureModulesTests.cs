@@ -11,9 +11,6 @@ namespace Flyback.Plugins.Tests.Picture;
 /// </summary>
 public class PictureModulesTests
 {
-    /// <summary>Places along the middle row, of the 64 <see cref="ShippedText.Drawn"/> reads.</summary>
-    private static readonly int[] Places = [3, 14, 25, 38, 47, 61];
-
     private static readonly ModuleCatalog Plugin = ShippedPlugins.Loaded.Modules;
 
     [Theory]
@@ -61,12 +58,8 @@ public class PictureModulesTests
     [InlineData("cells(z: t, scale: 7, jitter: 0.5)", 0.65357685f, 0.5728274f, 0.45623857f, 0.5317767f, 0.40018126f, 0.34840316f)]
     [InlineData("cells(scale: 5).edge", 0.1452968f, 0.09899298f, 0.09819834f, 0.08947565f, 0.13074304f, 0.30980566f)]
     [InlineData("cells(scale: 3).cell", 0.7601059f, 0.27474773f, 0.66318417f, 0f, 0.71332115f, 0.5867807f)]
-    public void It_draws_these_values(string call, params float[] expected)
-    {
-        var drawn = ShippedText.Drawn($"flyback.picture.{call} |> out.color");
-
-        for (var i = 0; i < Places.Length; i++) drawn[Places[i]].ShouldBe(expected[i], 1e-5f, $"place {Places[i]}");
-    }
+    public void It_draws_these_values(string call, params float[] expected) =>
+        ShippedText.ShouldDraw($"flyback.picture.{call} |> out.color", expected);
 
     /// <summary>The palette lists a plugin's modules in the order it adds them.</summary>
     [Fact]
