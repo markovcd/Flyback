@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using Flyback.Plugins.Video;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.Syphon;
 
@@ -39,12 +41,12 @@ internal sealed unsafe partial class SharedSurface : IDisposable
             }
             finally
             {
-                CoreFoundation.CFRelease(attributes);
+                CFStrings.Release(attributes);
             }
         }
         finally
         {
-            foreach (var number in numbers) CoreFoundation.CFRelease(number);
+            foreach (var number in numbers) CFStrings.Release(number);
         }
 
         if (surface == IntPtr.Zero) throw new InvalidOperationException($"macOS would not make a shared picture of {width}x{height}.");
@@ -66,8 +68,7 @@ internal sealed unsafe partial class SharedSurface : IDisposable
 
         var row = Width * 4;
 
-        if (stride < row || bgra.Length < (long)stride * (Height - 1) + row)
-            throw new ArgumentException($"A frame of {Width}x{Height} needs more pixels than were sent.", nameof(bgra));
+        FrameSize.Require(Width, Height, bgra, stride);
 
         if (IOSurfaceLock(surface, 0, null) != 0) throw new InvalidOperationException("macOS would not let the shared picture be written.");
 
@@ -89,7 +90,7 @@ internal sealed unsafe partial class SharedSurface : IDisposable
     {
         if (surface == IntPtr.Zero) return;
 
-        CoreFoundation.CFRelease(surface);
+        CFStrings.Release(surface);
         surface = IntPtr.Zero;
     }
 

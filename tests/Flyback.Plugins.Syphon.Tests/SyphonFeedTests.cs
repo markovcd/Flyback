@@ -1,5 +1,7 @@
+using Flyback.Plugins.Apple;
 using Flyback.Plugins.Settings;
 using Flyback.Plugins.Video;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 
@@ -10,24 +12,6 @@ namespace Flyback.Plugins.Syphon.Tests;
 public sealed class SyphonFeedTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
-
-    /// <summary>A frame whose every pixel says where it is, so a flipped or shifted copy shows.</summary>
-    private static byte[] Gradient(int width, int height, int stride)
-    {
-        var pixels = new byte[stride * height];
-
-        for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-            {
-                var at = y * stride + x * 4;
-                pixels[at] = (byte)x;
-                pixels[at + 1] = (byte)y;
-                pixels[at + 2] = 200;
-                pixels[at + 3] = 255;
-            }
-
-        return pixels;
-    }
 
     [Fact]
     public void Away_from_a_mac_the_output_says_it_cannot_send_and_what_can()
@@ -47,7 +31,7 @@ public sealed class SyphonFeedTests
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Syphon is macOS's.");
 
         const int width = 20, height = 12, stride = width * 4 + 16;
-        var drawn = Gradient(width, height, stride);
+        var drawn = Gradient.Of(width, height, stride);
 
         using var client = new SyphonClient();
         using var surface = new SharedSurface(width, height);
@@ -100,11 +84,11 @@ public sealed class SyphonFeedTests
         }
         finally
         {
-            CoreFoundation.CFRelease(data);
-            CoreFoundation.CFRelease(number);
+            CFStrings.Release(data);
+            CFStrings.Release(number);
         }
 
-        var tooLong = CoreFoundation.String(new string('x', SyphonServer.LongestClientId + 1));
+        var tooLong = CFStrings.Make(new string('x', SyphonServer.LongestClientId + 1));
         var archived = KeyedArchive.Archive(tooLong);
 
         try
@@ -113,8 +97,8 @@ public sealed class SyphonFeedTests
         }
         finally
         {
-            CoreFoundation.CFRelease(archived);
-            CoreFoundation.CFRelease(tooLong);
+            CFStrings.Release(archived);
+            CFStrings.Release(tooLong);
         }
     }
 

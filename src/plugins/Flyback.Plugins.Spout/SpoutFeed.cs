@@ -20,27 +20,40 @@ internal sealed unsafe class SpoutFeed : IVideoFeed
     private const int MostSenders = 64;
 
     private readonly SharedTexture texture;
-    private readonly SharedMemory list;
-    private readonly SharedMemory info;
-    private readonly SharedMemory active;
+    private readonly SharedMemory? list;
+    private readonly SharedMemory? info;
+    private readonly SharedMemory? active;
+    private readonly byte[] named;
+    private bool listed;
     private bool closed;
 
     public SpoutFeed(VideoFormat format, string name)
     {
         texture = new SharedTexture(format.Width, format.Height);
-        list = new SharedMemory(ListName, MostSenders * SenderNames.Slot);
 
         try
         {
+            list = new SharedMemory(ListName, MostSenders * SenderNames.Slot);
+
+            var wanted = SenderNames.Fit(name, SpoutVideoOutput.DefaultName);
+
             Name = list.Locked((at, length) =>
             {
                 var buffer = new Span<byte>((void*)at, length);
                 var taken = SenderNames.Read(buffer);
-                var chosen = SenderNames.Free(SenderNames.Fit(name.Length == 0 ? SpoutVideoOutput.DefaultName : name), taken);
+                var chosen = SenderNames.Free(wanted, taken);
 
-                SenderNames.Write(buffer, [.. taken, chosen]);
+                // A full list is left as it is, as Spout's own senders leave it: receivers can still open this one by name.
+                if (taken.Count < SenderNames.Room(buffer))
+                {
+                    SenderNames.Write(buffer, [.. taken, Encoding.UTF8.GetBytes(chosen)]);
+                    listed = true;
+                }
+
                 return chosen;
             });
+
+            named = Encoding.UTF8.GetBytes(Name);
 
             info = new SharedMemory(Name, sizeof(SharedTextureInfo));
             info.Locked((at, _) =>
@@ -52,21 +65,19 @@ internal sealed unsafe class SpoutFeed : IVideoFeed
             active = new SharedMemory(ActiveName, SenderNames.Slot);
             active.Locked((at, length) =>
             {
-                Point(new Span<byte>((void*)at, length), Name);
+                Point(new Span<byte>((void*)at, length), named);
                 return 0;
             });
         }
         catch
         {
-            info?.Dispose();
-            list.Dispose();
-            texture.Dispose();
+            Close();
             throw;
         }
     }
 
     /// <summary>The name the sender took, which may have a number added.</summary>
-    internal string Name { get; }
+    internal string Name { get; } = "";
 
     public void Send(in VideoFrame frame)
     {
@@ -79,30 +90,38 @@ internal sealed unsafe class SpoutFeed : IVideoFeed
         if (closed) return;
 
         closed = true;
+        Close();
+    }
 
+    /// <summary>Takes the name off Spout's list, pointing receivers at another sender if this was the one they open, and lets everything go.</summary>
+    private void Close()
+    {
         try
         {
-            list.Locked((at, length) =>
+            if (listed && list is not null)
             {
-                var buffer = new Span<byte>((void*)at, length);
-                var left = SenderNames.Read(buffer).Where(n => n != Name).ToList();
-                SenderNames.Write(buffer, left);
-
-                active.Locked((point, size) =>
+                list.Locked((at, length) =>
                 {
-                    var pointed = new Span<byte>((void*)point, size);
-                    if (left.Count > 0 && Pointed(pointed) == Name) Point(pointed, left[0]);
+                    var buffer = new Span<byte>((void*)at, length);
+                    var left = SenderNames.Read(buffer).Where(n => !n.AsSpan().SequenceEqual(named)).ToList();
+                    SenderNames.Write(buffer, left);
+
+                    active?.Locked((point, size) =>
+                    {
+                        var pointed = new Span<byte>((void*)point, size);
+                        if (left.Count > 0 && Pointed(pointed).SequenceEqual(named)) Point(pointed, left[0]);
+                        return 0;
+                    });
+
                     return 0;
                 });
-
-                return 0;
-            });
+            }
         }
         finally
         {
-            active.Dispose();
-            info.Dispose();
-            list.Dispose();
+            active?.Dispose();
+            info?.Dispose();
+            list?.Dispose();
             texture.Dispose();
         }
     }
@@ -124,18 +143,17 @@ internal sealed unsafe class SpoutFeed : IVideoFeed
         return described;
     }
 
-    /// <summary>The name the active sender's memory holds.</summary>
-    private static string Pointed(ReadOnlySpan<byte> at)
+    /// <summary>The name the active sender's memory holds, as bytes.</summary>
+    private static ReadOnlySpan<byte> Pointed(ReadOnlySpan<byte> at)
     {
         var name = at[..Math.Min(at.Length, SenderNames.Slot)];
         var end = name.IndexOf((byte)0);
-        return Encoding.UTF8.GetString(end < 0 ? name : name[..end]);
+        return end < 0 ? name : name[..end];
     }
 
-    private static void Point(Span<byte> at, string name)
+    private static void Point(Span<byte> at, byte[] name)
     {
         at[..Math.Min(at.Length, SenderNames.Slot)].Clear();
-        var bytes = Encoding.UTF8.GetBytes(name);
-        bytes.AsSpan(0, Math.Min(bytes.Length, SenderNames.Slot - 1)).CopyTo(at);
+        name.AsSpan(0, Math.Min(name.Length, SenderNames.Slot - 1)).CopyTo(at);
     }
 }

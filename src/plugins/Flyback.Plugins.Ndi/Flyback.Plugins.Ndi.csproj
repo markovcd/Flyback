@@ -24,6 +24,11 @@
     <Compile Include="..\Shared\Audio\BlockWriter.cs" LinkBase="Audio" />
   </ItemGroup>
 
+  <!-- The check every picture output makes of a frame's size before copying it. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Video\*.cs" LinkBase="Video" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Both are host-owned; shipping either would give its types a second identity. -->
     <ProjectReference Include="../../Flyback.Plugins/Flyback.Plugins.csproj"

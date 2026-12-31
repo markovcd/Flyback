@@ -83,11 +83,12 @@ internal static partial class KeyedArchive
     [LibraryImport(ObjectiveC, EntryPoint = "sel_registerName", StringMarshalling = StringMarshalling.Utf8)]
     private static partial IntPtr Selector(string name);
 
+    /// <summary>Opens a pool that whatever Foundation autoreleases on this thread goes into until <see cref="PoolPop"/>.</summary>
     [LibraryImport(ObjectiveC, EntryPoint = "objc_autoreleasePoolPush")]
-    private static partial IntPtr PoolPush();
+    internal static partial IntPtr PoolPush();
 
     [LibraryImport(ObjectiveC, EntryPoint = "objc_autoreleasePoolPop")]
-    private static partial void PoolPop(IntPtr pool);
+    internal static partial void PoolPop(IntPtr pool);
 
     [LibraryImport(ObjectiveC, EntryPoint = "objc_msgSend")]
     private static partial IntPtr SendUInt(IntPtr receiver, IntPtr selector, uint value);

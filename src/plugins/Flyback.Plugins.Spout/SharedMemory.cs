@@ -45,6 +45,7 @@ internal sealed unsafe partial class SharedMemory : IDisposable
 
         var waited = WaitForSingleObject(mutex, 1000);
         if (waited == WaitTimeout) throw new TimeoutException("Another Spout program held the sender list for over a second.");
+        if (waited is not (0 or Abandoned)) throw new InvalidOperationException("Windows would not let Spout's shared memory be locked.");
 
         try
         {
@@ -52,7 +53,7 @@ internal sealed unsafe partial class SharedMemory : IDisposable
         }
         finally
         {
-            if (waited is 0 or Abandoned) ReleaseMutex(mutex);
+            ReleaseMutex(mutex);
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.MacIO;
 
@@ -212,11 +213,11 @@ internal static unsafe partial class MidiServices
 
         try
         {
-            return CoreFoundation.Text(text);
+            return CFStrings.Read(text) ?? string.Empty;
         }
         finally
         {
-            CoreFoundation.ReleaseIfAny(text);
+            CFStrings.Release(text);
         }
     }
 

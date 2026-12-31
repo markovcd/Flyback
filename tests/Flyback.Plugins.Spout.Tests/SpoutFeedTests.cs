@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using Flyback.Plugins.Settings;
 using Flyback.Plugins.Video;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 
@@ -69,14 +71,7 @@ public sealed unsafe class SpoutFeedTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Spout is Windows'.");
 
         const int width = 20, height = 12, stride = width * 4 + 16;
-        var drawn = new byte[stride * height];
-
-        for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-            {
-                var at = y * stride + x * 4;
-                (drawn[at], drawn[at + 1], drawn[at + 2], drawn[at + 3]) = ((byte)x, (byte)y, 200, 255);
-            }
+        var drawn = Gradient.Of(width, height, stride);
 
         var name = $"Test {Guid.NewGuid():N}";
         using var feed = (SpoutFeed)new SpoutVideoOutput().Create(new VideoFormat(width, height, 30), Named(name));
@@ -92,7 +87,7 @@ public sealed unsafe class SpoutFeedTests
     private static List<string> Listed()
     {
         using var list = new SharedMemory(SpoutFeed.ListName, 64 * SenderNames.Slot);
-        return list.Locked((at, length) => SenderNames.Read(new ReadOnlySpan<byte>((void*)at, length)));
+        return list.Locked((at, length) => SenderNames.Read(new ReadOnlySpan<byte>((void*)at, length)).Select(Encoding.UTF8.GetString).ToList());
     }
 
     private static SharedTextureInfo Details(string name)

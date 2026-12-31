@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace Flyback.Plugins.Syphon;
 
-/// <summary>The parts of macOS's CoreFoundation Syphon's protocol runs on: strings, run loops, message ports and distributed notifications.</summary>
+/// <summary>The parts of macOS's CoreFoundation Syphon's protocol runs on besides strings: run loops, message ports and distributed notifications.</summary>
 internal static unsafe partial class CoreFoundation
 {
     public const string Library = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
@@ -16,8 +16,8 @@ internal static unsafe partial class CoreFoundation
     /// <summary><c>CFNotificationSuspensionBehaviorDeliverImmediately</c>.</summary>
     public const nint DeliverImmediately = 4;
 
-    /// <summary><c>kCFMessagePortIsInvalid</c>: the other end has gone.</summary>
-    public const int PortIsInvalid = -3;
+    /// <summary><c>kCFMessagePortSendTimeout</c>: the other end's queue stayed full.</summary>
+    public const int SendTimedOut = -1;
 
     private static readonly IntPtr library = NativeLibrary.Load(Library);
 
@@ -36,25 +36,6 @@ internal static unsafe partial class CoreFoundation
     public static IntPtr Constant(string name, IntPtr from = default) =>
         Marshal.ReadIntPtr(NativeLibrary.GetExport(from == IntPtr.Zero ? library : from, name));
 
-    /// <summary>A new string, which the caller releases.</summary>
-    public static IntPtr String(string text)
-    {
-        fixed (char* chars = text) return CFStringCreateWithCharacters(IntPtr.Zero, chars, text.Length);
-    }
-
-    /// <summary>The text of a string, or null for anything that is not one.</summary>
-    public static string? Text(IntPtr value)
-    {
-        if (value == IntPtr.Zero || CFGetTypeID(value) != CFStringGetTypeID()) return null;
-
-        var length = CFStringGetLength(value);
-        var chars = new char[length];
-
-        fixed (char* into = chars) CFStringGetCharacters(value, new Range(0, length), into);
-
-        return new string(chars);
-    }
-
     /// <summary>A new number, which the caller releases.</summary>
     public static IntPtr Number(int value) => CFNumberCreate(IntPtr.Zero, SInt32, &value);
 
@@ -71,9 +52,6 @@ internal static unsafe partial class CoreFoundation
     {
         fixed (IntPtr* v = values) return CFArrayCreate(IntPtr.Zero, v, values.Length, arrayValues);
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public readonly record struct Range(nint Location, nint Length);
 
     /// <summary><c>CFMessagePortContext</c> and <c>CFRunLoopTimerContext</c>, which share a layout.</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -102,13 +80,7 @@ internal static unsafe partial class CoreFoundation
         public IntPtr Perform;
     }
 
-    [LibraryImport(Library)] public static partial void CFRelease(IntPtr value);
     [LibraryImport(Library)] public static partial IntPtr CFRetain(IntPtr value);
-    [LibraryImport(Library)] private static partial nuint CFGetTypeID(IntPtr value);
-    [LibraryImport(Library)] private static partial nuint CFStringGetTypeID();
-    [LibraryImport(Library)] private static partial IntPtr CFStringCreateWithCharacters(IntPtr allocator, char* chars, nint length);
-    [LibraryImport(Library)] private static partial nint CFStringGetLength(IntPtr value);
-    [LibraryImport(Library)] private static partial void CFStringGetCharacters(IntPtr value, Range range, char* into);
     [LibraryImport(Library)] private static partial IntPtr CFNumberCreate(IntPtr allocator, nint type, void* value);
     [LibraryImport(Library)] private static partial IntPtr CFDictionaryCreate(IntPtr allocator, IntPtr* keys, IntPtr* values, nint count, IntPtr keyCallBacks, IntPtr valueCallBacks);
     [LibraryImport(Library)] private static partial IntPtr CFArrayCreate(IntPtr allocator, IntPtr* values, nint count, IntPtr callBacks);

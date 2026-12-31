@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Flyback.Plugins.Video;
 
 namespace Flyback.Plugins.Spout;
 
@@ -34,35 +35,43 @@ internal sealed unsafe partial class SharedTexture : IDisposable
         if (Create(HardwareDriver) < 0 && Create(WarpDriver) < 0)
             throw new InvalidOperationException("Direct3D 11 is not available here, so Spout cannot share the picture.");
 
-        var description = new TextureDescription
-        {
-            Width = (uint)width,
-            Height = (uint)height,
-            MipLevels = 1,
-            ArraySize = 1,
-            Format = SharedTextureInfo.Bgra,
-            SampleCount = 1,
-            BindFlags = RenderTarget | ShaderResource,
-            MiscFlags = Shared,
-        };
-
-        IntPtr made;
-        Check(((delegate* unmanaged[Stdcall]<IntPtr, TextureDescription*, IntPtr, IntPtr*, int>)Slot(device, 5))(device, &description, IntPtr.Zero, &made), "make a shared texture");
-        texture = made;
-
-        IntPtr resource;
-        var iid = DxgiResource;
-        Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Slot(texture, 0))(texture, &iid, &resource), "share the texture");
-
         try
         {
-            IntPtr handle;
-            Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Slot(resource, 8))(resource, &handle), "share the texture");
-            Handle = handle;
+            var description = new TextureDescription
+            {
+                Width = (uint)width,
+                Height = (uint)height,
+                MipLevels = 1,
+                ArraySize = 1,
+                Format = SharedTextureInfo.Bgra,
+                SampleCount = 1,
+                BindFlags = RenderTarget | ShaderResource,
+                MiscFlags = Shared,
+            };
+
+            IntPtr made;
+            Check(((delegate* unmanaged[Stdcall]<IntPtr, TextureDescription*, IntPtr, IntPtr*, int>)Slot(device, 5))(device, &description, IntPtr.Zero, &made), "make a shared texture");
+            texture = made;
+
+            IntPtr resource;
+            var iid = DxgiResource;
+            Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Slot(texture, 0))(texture, &iid, &resource), "share the texture");
+
+            try
+            {
+                IntPtr handle;
+                Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Slot(resource, 8))(resource, &handle), "share the texture");
+                Handle = handle;
+            }
+            finally
+            {
+                Release(resource);
+            }
         }
-        finally
+        catch
         {
-            Release(resource);
+            Dispose();
+            throw;
         }
     }
 
@@ -78,8 +87,7 @@ internal sealed unsafe partial class SharedTexture : IDisposable
     {
         ObjectDisposedException.ThrowIf(texture == IntPtr.Zero, this);
 
-        if (stride < Width * 4 || bgra.Length < (long)stride * (Height - 1) + Width * 4)
-            throw new ArgumentException($"A frame of {Width}x{Height} needs more pixels than were sent.", nameof(bgra));
+        FrameSize.Require(Width, Height, bgra, stride);
 
         fixed (byte* pixels = bgra)
         {

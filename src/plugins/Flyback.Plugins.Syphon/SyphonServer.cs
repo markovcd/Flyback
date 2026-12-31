@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.Syphon;
 
@@ -34,13 +36,31 @@ internal sealed unsafe class SyphonServer : IDisposable
     /// <summary>The longest client id taken; Syphon's are its identifier and a UUID.</summary>
     internal const int LongestClientId = 128;
 
+    /// <summary>The most clients served at once; a program asking for more is not answered.</summary>
+    internal const int MostClients = 64;
+
+    /// <summary>How long a notice waits for a client's queue to have room, well under a frame.</summary>
+    private const double SendPatience = 0.01;
+
+    /// <summary>How many notices in a row a client may leave unread before it is taken for gone.</summary>
+    private const int MostMisses = 30;
+
+    /// <summary>
+    /// The servers whose callbacks may still arrive, by the key macOS hands back. A callback
+    /// already on its way when a server closes finds nothing here and does nothing.
+    /// </summary>
+    private static readonly ConcurrentDictionary<nint, SyphonServer> Live = new();
+
+    private static long keys;
+
     private readonly string name;
     private readonly Thread thread;
     private readonly ManualResetEventSlim started = new();
     private readonly Dictionary<string, IntPtr> infoClients = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IntPtr> frameClients = new(StringComparer.Ordinal);
+    private readonly Dictionary<IntPtr, int> misses = [];
+    private readonly nint key = (nint)Interlocked.Increment(ref keys);
 
-    private GCHandle self;
     private IntPtr loop;
     private IntPtr port;
     private IntPtr wake;
@@ -56,7 +76,7 @@ internal sealed unsafe class SyphonServer : IDisposable
     {
         this.name = name;
         Uuid = $"{Identifier}.{Guid.NewGuid().ToString().ToUpperInvariant()}";
-        self = GCHandle.Alloc(this);
+        Live[key] = this;
 
         thread = new Thread(Run) { IsBackground = true, Name = "Syphon" };
         thread.Start();
@@ -65,7 +85,8 @@ internal sealed unsafe class SyphonServer : IDisposable
         if (failed is not null)
         {
             thread.Join();
-            self.Free();
+            Live.TryRemove(key, out _);
+            started.Dispose();
             throw failed;
         }
     }
@@ -87,7 +108,7 @@ internal sealed unsafe class SyphonServer : IDisposable
 
         Wake();
         thread.Join();
-        self.Free();
+        Live.TryRemove(key, out _);
         started.Dispose();
     }
 
@@ -99,15 +120,15 @@ internal sealed unsafe class SyphonServer : IDisposable
 
     private void Run()
     {
-        var info = GCHandle.ToIntPtr(self);
+        var info = key;
         var center = CoreFoundation.CFNotificationCenterGetDistributedCenter();
-        var request = CoreFoundation.String($"{Identifier}.ServerAnnounceRequest");
+        var request = CFStrings.Make($"{Identifier}.ServerAnnounceRequest");
 
         try
         {
             loop = CoreFoundation.CFRunLoopGetCurrent();
 
-            var portName = CoreFoundation.String(Uuid);
+            var portName = CFStrings.Make(Uuid);
             var context = new CoreFoundation.Context { Info = info };
 
             try
@@ -116,14 +137,14 @@ internal sealed unsafe class SyphonServer : IDisposable
             }
             finally
             {
-                CoreFoundation.CFRelease(portName);
+                CFStrings.Release(portName);
             }
 
             if (port == IntPtr.Zero) throw new InvalidOperationException("macOS would not open the port Syphon clients reach a source by.");
 
             var portSource = CoreFoundation.CFMessagePortCreateRunLoopSource(IntPtr.Zero, port, 0);
             CoreFoundation.CFRunLoopAddSource(loop, portSource, CoreFoundation.DefaultMode);
-            CoreFoundation.CFRelease(portSource);
+            CFStrings.Release(portSource);
 
             var wakeContext = new CoreFoundation.SourceContext { Info = info, Perform = (IntPtr)(delegate* unmanaged<IntPtr, void>)&Woken };
             wake = CoreFoundation.CFRunLoopSourceCreate(IntPtr.Zero, 0, &wakeContext);
@@ -140,7 +161,7 @@ internal sealed unsafe class SyphonServer : IDisposable
         {
             failed = ex;
             Close(center, info);
-            CoreFoundation.CFRelease(request);
+            CFStrings.Release(request);
             started.Set();
             return;
         }
@@ -154,14 +175,14 @@ internal sealed unsafe class SyphonServer : IDisposable
 
         Broadcast("ServerRetire");
         Close(center, info);
-        CoreFoundation.CFRelease(request);
+        CFStrings.Release(request);
     }
 
     private void Close(IntPtr center, IntPtr info)
     {
         CoreFoundation.CFNotificationCenterRemoveEveryObserver(center, info);
 
-        foreach (var client in infoClients.Values.Concat(frameClients.Values).Distinct()) CoreFoundation.CFRelease(client);
+        foreach (var client in infoClients.Values.Concat(frameClients.Values).Distinct()) CFStrings.Release(client);
 
         infoClients.Clear();
         frameClients.Clear();
@@ -169,19 +190,19 @@ internal sealed unsafe class SyphonServer : IDisposable
         if (timer != IntPtr.Zero)
         {
             CoreFoundation.CFRunLoopTimerInvalidate(timer);
-            CoreFoundation.CFRelease(timer);
+            CFStrings.Release(timer);
         }
 
         if (wake != IntPtr.Zero)
         {
             CoreFoundation.CFRunLoopSourceInvalidate(wake);
-            CoreFoundation.CFRelease(wake);
+            CFStrings.Release(wake);
         }
 
         if (port != IntPtr.Zero)
         {
             CoreFoundation.CFMessagePortInvalidate(port);
-            CoreFoundation.CFRelease(port);
+            CFStrings.Release(port);
             port = IntPtr.Zero;
         }
     }
@@ -190,8 +211,8 @@ internal sealed unsafe class SyphonServer : IDisposable
     private void Broadcast(string what)
     {
         var center = CoreFoundation.CFNotificationCenterGetDistributedCenter();
-        var notification = CoreFoundation.String($"{Identifier}.{what}");
-        var uuid = CoreFoundation.String(Uuid);
+        var notification = CFStrings.Make($"{Identifier}.{what}");
+        var uuid = CFStrings.Make(Uuid);
         var description = Description(uuid);
 
         try
@@ -200,9 +221,9 @@ internal sealed unsafe class SyphonServer : IDisposable
         }
         finally
         {
-            CoreFoundation.CFRelease(description);
-            CoreFoundation.CFRelease(uuid);
-            CoreFoundation.CFRelease(notification);
+            CFStrings.Release(description);
+            CFStrings.Release(uuid);
+            CFStrings.Release(notification);
         }
     }
 
@@ -220,28 +241,28 @@ internal sealed unsafe class SyphonServer : IDisposable
         try
         {
             var surface = Own(CoreFoundation.Dictionary(
-                [Own(CoreFoundation.String("SyphonSurfaceType"))],
-                [Own(CoreFoundation.String("SyphonSurfaceTypeIOSurface"))]));
+                [Own(CFStrings.Make("SyphonSurfaceType"))],
+                [Own(CFStrings.Make("SyphonSurfaceTypeIOSurface"))]));
 
             return CoreFoundation.Dictionary(
                 [
-                    Own(CoreFoundation.String("SyphonServerDescriptionDictionaryVersionKey")),
-                    Own(CoreFoundation.String("SyphonServerDescriptionNameKey")),
-                    Own(CoreFoundation.String("SyphonServerDescriptionUUIDKey")),
-                    Own(CoreFoundation.String("SyphonServerDescriptionAppNameKey")),
-                    Own(CoreFoundation.String("SyphonServerDescriptionSurfacesKey")),
+                    Own(CFStrings.Make("SyphonServerDescriptionDictionaryVersionKey")),
+                    Own(CFStrings.Make("SyphonServerDescriptionNameKey")),
+                    Own(CFStrings.Make("SyphonServerDescriptionUUIDKey")),
+                    Own(CFStrings.Make("SyphonServerDescriptionAppNameKey")),
+                    Own(CFStrings.Make("SyphonServerDescriptionSurfacesKey")),
                 ],
                 [
                     Own(CoreFoundation.Number(0)),
-                    Own(CoreFoundation.String(name)),
+                    Own(CFStrings.Make(name)),
                     uuid,
-                    Own(CoreFoundation.String(AppName)),
+                    Own(CFStrings.Make(AppName)),
                     Own(CoreFoundation.Array([surface])),
                 ]);
         }
         finally
         {
-            foreach (var value in owned) CoreFoundation.CFRelease(value);
+            foreach (var value in owned) CFStrings.Release(value);
         }
     }
 
@@ -250,14 +271,14 @@ internal sealed unsafe class SyphonServer : IDisposable
         switch (request)
         {
             case Request.AddInfoClient:
-                if (infoClients.ContainsKey(client) || Connect(client) is not { } info) return;
+                if (infoClients.ContainsKey(client) || infoClients.Count >= MostClients || Connect(client) is not { } info) return;
 
                 infoClients[client] = info;
                 if (surfaceId != 0) Send(info, Notice.SurfaceId, surfaceId);
                 break;
 
             case Request.AddFrameClient:
-                if (frameClients.ContainsKey(client)) return;
+                if (frameClients.ContainsKey(client) || frameClients.Count >= MostClients) return;
 
                 var frames = infoClients.TryGetValue(client, out var shared) ? CoreFoundation.CFRetain(shared) : Connect(client);
                 if (frames is not { } remote) return;
@@ -291,21 +312,41 @@ internal sealed unsafe class SyphonServer : IDisposable
         Gone(frameClients, client => Send(client, Notice.NewFrame));
     }
 
-    /// <summary>Sends to every client in <paramref name="clients"/>, dropping those whose port has gone.</summary>
-    private static void Gone(Dictionary<string, IntPtr> clients, Func<IntPtr, bool> send)
+    /// <summary>
+    /// Sends to every client in <paramref name="clients"/>, dropping those whose port has gone and
+    /// those that have left <see cref="MostMisses"/> notices in a row unread, so one stuck client
+    /// never holds up the others for long.
+    /// </summary>
+    private void Gone(Dictionary<string, IntPtr> clients, Func<IntPtr, Sent> send)
     {
         foreach (var (id, client) in clients.ToList())
-            if (!send(client)) Drop(clients, id);
+        {
+            switch (send(client))
+            {
+                case Sent.Read:
+                    misses.Remove(client);
+                    break;
+
+                case Sent.Unread when misses.GetValueOrDefault(client) + 1 < MostMisses:
+                    misses[client] = misses.GetValueOrDefault(client) + 1;
+                    break;
+
+                default:
+                    misses.Remove(client);
+                    Drop(clients, id);
+                    break;
+            }
+        }
     }
 
     private static void Drop(Dictionary<string, IntPtr> clients, string id)
     {
-        if (clients.Remove(id, out var client)) CoreFoundation.CFRelease(client);
+        if (clients.Remove(id, out var client)) CFStrings.Release(client);
     }
 
     private static IntPtr? Connect(string client)
     {
-        var portName = CoreFoundation.String(client);
+        var portName = CFStrings.Make(client);
 
         try
         {
@@ -314,12 +355,15 @@ internal sealed unsafe class SyphonServer : IDisposable
         }
         finally
         {
-            CoreFoundation.CFRelease(portName);
+            CFStrings.Release(portName);
         }
     }
 
-    /// <summary>Sends one notice, false once the client has gone.</summary>
-    private static bool Send(IntPtr client, Notice notice, uint? surface = null)
+    /// <summary>What became of a notice.</summary>
+    private enum Sent { Read, Unread, Gone }
+
+    /// <summary>Sends one notice, waiting no longer than <see cref="SendPatience"/> for room.</summary>
+    private static Sent Send(IntPtr client, Notice notice, uint? surface = null)
     {
         var data = IntPtr.Zero;
 
@@ -333,21 +377,26 @@ internal sealed unsafe class SyphonServer : IDisposable
             }
             finally
             {
-                CoreFoundation.CFRelease(number);
+                CFStrings.Release(number);
             }
         }
 
         try
         {
-            return CoreFoundation.CFMessagePortSendRequest(client, (int)notice, data, 1, 0, IntPtr.Zero, null) != CoreFoundation.PortIsInvalid;
+            return CoreFoundation.CFMessagePortSendRequest(client, (int)notice, data, SendPatience, 0, IntPtr.Zero, null) switch
+            {
+                0 => Sent.Read,
+                CoreFoundation.SendTimedOut => Sent.Unread,
+                _ => Sent.Gone,
+            };
         }
         finally
         {
-            if (data != IntPtr.Zero) CoreFoundation.CFRelease(data);
+            if (data != IntPtr.Zero) CFStrings.Release(data);
         }
     }
 
-    private static SyphonServer Of(IntPtr info) => (SyphonServer)GCHandle.FromIntPtr(info).Target!;
+    private static SyphonServer? Of(IntPtr info) => Live.TryGetValue(info, out var server) ? server : null;
 
     /// <summary>The id a client sent, or null for anything that is not a short string.</summary>
     internal static string? ClientId(IntPtr data)
@@ -358,69 +407,63 @@ internal sealed unsafe class SyphonServer : IDisposable
 
         try
         {
-            return CoreFoundation.Text(value) is { Length: > 0 and <= LongestClientId } id ? id : null;
+            return CFStrings.Read(value, LongestClientId) is { Length: > 0 } id ? id : null;
         }
         finally
         {
-            CoreFoundation.CFRelease(value);
+            CFStrings.Release(value);
+        }
+    }
+
+    /// <summary>Runs a callback's work for the server <paramref name="info"/> names, if it is still open, inside an autorelease pool of its own.</summary>
+    private static void For(IntPtr info, Action<SyphonServer> work)
+    {
+        if (Of(info) is not { } server) return;
+
+        var pool = KeyedArchive.PoolPush();
+
+        try
+        {
+            work(server);
+        }
+        catch
+        {
+            // A callback that throws would take the process down; the next message, tick or frame is handled instead.
+        }
+        finally
+        {
+            KeyedArchive.PoolPop(pool);
         }
     }
 
     [UnmanagedCallersOnly]
     private static IntPtr Received(IntPtr local, int message, IntPtr data, IntPtr info)
     {
-        try
+        For(info, server =>
         {
-            if (message is >= 0 and <= 3 && ClientId(data) is { } client) Of(info).Handle((Request)message, client);
-        }
-        catch
-        {
-            // A message nobody can read is dropped; throwing here would take the process down.
-        }
+            if (message is >= 0 and <= 3 && ClientId(data) is { } client) server.Handle((Request)message, client);
+        });
 
         return IntPtr.Zero;
     }
 
     [UnmanagedCallersOnly]
-    private static void AskedToAnnounce(IntPtr center, IntPtr observer, IntPtr name, IntPtr @object, IntPtr userInfo)
-    {
-        try
-        {
-            Of(observer).Broadcast("ServerAnnounce");
-        }
-        catch
-        {
-            // As above: the next request is answered instead.
-        }
-    }
+    private static void AskedToAnnounce(IntPtr center, IntPtr observer, IntPtr name, IntPtr @object, IntPtr userInfo) =>
+        For(observer, server => server.Broadcast("ServerAnnounce"));
 
     [UnmanagedCallersOnly]
-    private static void Due(IntPtr timer, IntPtr info)
-    {
-        try
-        {
-            Of(info).Broadcast("ServerAnnounce");
-        }
-        catch
-        {
-            // As above: the next tick announces instead.
-        }
-    }
+    private static void Due(IntPtr timer, IntPtr info) => For(info, server => server.Broadcast("ServerAnnounce"));
 
     [UnmanagedCallersOnly]
-    private static void Woken(IntPtr info)
+    private static void Woken(IntPtr info) => For(info, server =>
     {
-        var server = Of(info);
-
         try
         {
             server.Frame();
         }
-        catch
+        finally
         {
-            // As above: the next frame is told instead.
+            if (Volatile.Read(ref server.stopping) == 1) CoreFoundation.CFRunLoopStop(server.loop);
         }
-
-        if (Volatile.Read(ref server.stopping) == 1) CoreFoundation.CFRunLoopStop(server.loop);
-    }
+    });
 }

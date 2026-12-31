@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Flyback.Plugins.Syphon;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.Syphon.Tests;
 
@@ -40,7 +41,7 @@ internal static unsafe partial class SurfaceReader
         }
         finally
         {
-            CoreFoundation.CFRelease(found);
+            CFStrings.Release(found);
         }
     }
 

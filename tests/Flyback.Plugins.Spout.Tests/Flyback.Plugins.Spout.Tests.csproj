@@ -18,4 +18,8 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Gradient.cs" Link="Shared\Gradient.cs" />
+  </ItemGroup>
+
 </Project>

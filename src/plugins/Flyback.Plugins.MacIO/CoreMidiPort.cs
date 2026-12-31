@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Flyback.Core;
 using Flyback.Plugins.Midi;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.MacIO;
 
@@ -64,7 +65,7 @@ internal sealed unsafe class CoreMidiPort : IMidiPort
         {
             // Each name is made, used and let go on the spot: the calls copy
             // what they need, so nothing here outlives the lines it is made on.
-            var clientName = CoreFoundation.NewText(ClientName);
+            var clientName = CFStrings.Make(ClientName);
 
             try
             {
@@ -74,10 +75,10 @@ internal sealed unsafe class CoreMidiPort : IMidiPort
             }
             finally
             {
-                CoreFoundation.ReleaseIfAny(clientName);
+                CFStrings.Release(clientName);
             }
 
-            var portName = CoreFoundation.NewText(PortName);
+            var portName = CFStrings.Make(PortName);
 
             try
             {
@@ -92,7 +93,7 @@ internal sealed unsafe class CoreMidiPort : IMidiPort
             }
             finally
             {
-                CoreFoundation.ReleaseIfAny(portName);
+                CFStrings.Release(portName);
             }
 
             Check(MidiServices.ConnectSource(port, source, IntPtr.Zero), $"listen to '{id}'");

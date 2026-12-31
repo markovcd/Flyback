@@ -44,8 +44,7 @@ internal sealed unsafe class NdiFeed : IVideoFeed
     {
         ObjectDisposedException.ThrowIf(closed, this);
 
-        if (frame.Stride < format.Width * 4 || frame.Bgra.Length < (long)frame.Stride * (format.Height - 1) + format.Width * 4)
-            throw new ArgumentException($"A frame of {format.Width}x{format.Height} needs more pixels than were sent.", nameof(frame));
+        FrameSize.Require(format.Width, format.Height, frame.Bgra, frame.Stride);
 
         var described = Describe(format, rate, frame.Stride, frame.Time);
 

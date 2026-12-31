@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Flyback.Plugins.Syphon;
 using Shouldly;
+using Flyback.Plugins.Apple;
 
 namespace Flyback.Plugins.Syphon.Tests;
 
@@ -44,13 +45,13 @@ internal sealed unsafe partial class SyphonClient : IDisposable
 
     private void Ask(string server, int request)
     {
-        var name = CoreFoundation.String(server);
+        var name = CFStrings.Make(server);
         var remote = CoreFoundation.CFMessagePortCreateRemote(IntPtr.Zero, name);
-        CoreFoundation.CFRelease(name);
+        CFStrings.Release(name);
 
         if (remote == IntPtr.Zero) throw new InvalidOperationException($"No Syphon server has the port {server}.");
 
-        var id = CoreFoundation.String(Uuid);
+        var id = CFStrings.Make(Uuid);
         var data = KeyedArchive.Archive(id);
 
         try
@@ -59,9 +60,9 @@ internal sealed unsafe partial class SyphonClient : IDisposable
         }
         finally
         {
-            CoreFoundation.CFRelease(data);
-            CoreFoundation.CFRelease(id);
-            CoreFoundation.CFRelease(remote);
+            CFStrings.Release(data);
+            CFStrings.Release(id);
+            CFStrings.Release(remote);
         }
     }
 
@@ -70,20 +71,20 @@ internal sealed unsafe partial class SyphonClient : IDisposable
         loop = CoreFoundation.CFRunLoopGetCurrent();
 
         var info = GCHandle.ToIntPtr(self);
-        var name = CoreFoundation.String(Uuid);
+        var name = CFStrings.Make(Uuid);
         var context = new CoreFoundation.Context { Info = info };
         port = CoreFoundation.CFMessagePortCreateLocal(IntPtr.Zero, name, &Received, &context, null);
-        CoreFoundation.CFRelease(name);
+        CFStrings.Release(name);
 
         var source = CoreFoundation.CFMessagePortCreateRunLoopSource(IntPtr.Zero, port, 0);
         CoreFoundation.CFRunLoopAddSource(loop, source, CoreFoundation.DefaultMode);
-        CoreFoundation.CFRelease(source);
+        CFStrings.Release(source);
 
         started.Set();
         CoreFoundation.CFRunLoopRun();
 
         CoreFoundation.CFMessagePortInvalidate(port);
-        CoreFoundation.CFRelease(port);
+        CFStrings.Release(port);
     }
 
     public void Dispose()
@@ -107,7 +108,7 @@ internal sealed unsafe partial class SyphonClient : IDisposable
             uint read;
             CFNumberGetValue(number, 3, &read);
             surface = read;
-            CoreFoundation.CFRelease(number);
+            CFStrings.Release(number);
         }
 
         Of(info).Told.Add((message, surface));

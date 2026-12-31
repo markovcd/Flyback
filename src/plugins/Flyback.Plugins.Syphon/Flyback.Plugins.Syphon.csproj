@@ -19,6 +19,12 @@
     <InternalsVisibleTo Include="Flyback.Plugins.Syphon.Tests" />
   </ItemGroup>
 
+  <!-- The check every picture output makes of a frame's size, and Core Foundation's strings. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Video\*.cs" LinkBase="Video" />
+    <Compile Include="..\Shared\Apple\*.cs" LinkBase="Apple" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Both are host-owned; shipping either would give its types a second identity. -->
     <ProjectReference Include="../../Flyback.Plugins/Flyback.Plugins.csproj"

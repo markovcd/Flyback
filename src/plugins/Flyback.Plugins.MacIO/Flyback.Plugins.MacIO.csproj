@@ -57,4 +57,9 @@
     <Compile Include="..\Shared\Midi\*.cs" LinkBase="Midi" />
   </ItemGroup>
 
+  <!-- The names CoreAudio and CoreMIDI give and take, as Core Foundation strings. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Apple\*.cs" LinkBase="Apple" />
+  </ItemGroup>
+
 </Project>
