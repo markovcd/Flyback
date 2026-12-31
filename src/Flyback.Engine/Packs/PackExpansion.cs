@@ -93,9 +93,12 @@ internal sealed class PackExpansion
     {
         var sockets = stencil.Sockets.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
         var results = stencil.Results.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i);
-        var copies = new Dictionary<Guid, NodeInstance>();
+        var copies = new Dictionary<Guid, NodeInstance>(stencil.Inner.Nodes.Count);
         var held = new Dictionary<int, InsideSource>();
         var outputs = new InsideSource?[def.Outputs.Count];
+
+        patch.Nodes.EnsureCapacity(patch.Nodes.Count + stencil.Inner.Nodes.Count);
+        patch.Connections.EnsureCapacity(patch.Connections.Count + stencil.Inner.Connections.Count);
 
         foreach (var inner in stencil.Inner.Nodes)
         {

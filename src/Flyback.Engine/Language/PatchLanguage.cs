@@ -63,7 +63,7 @@ public static class PatchLanguage
         var statements = pack.Statements.Where(s => s is PackStatement or LanguageStatement or DefStatement).Concat(new Parser(tokens, issues).Parse());
 
         var binder = new Binder(modules, issues);
-        var patch = binder.Build([.. statements]);
+        var patch = binder.Build([.. statements], shown: false);
 
         return new LanguageLoad(patch, [.. issues.OrderBy(i => i.Line).ThenBy(i => i.Column)]) { BackWires = binder.BackWires };
     }

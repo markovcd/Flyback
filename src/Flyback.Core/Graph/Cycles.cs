@@ -25,7 +25,10 @@ internal static class Cycles
         ArgumentNullException.ThrowIfNull(patch);
 
         var backwards = new HashSet<Connection>();
-        var into = new Dictionary<Guid, List<Connection>>();
+        var numbers = new Dictionary<Guid, int>(patch.Nodes.Count);
+        var into = new List<List<(Connection Wire, int Source)>?>(patch.Nodes.Count);
+
+        foreach (var node in patch.Nodes) Number(node.Id);
 
         foreach (var wire in patch.Connections)
         {
@@ -35,65 +38,77 @@ internal static class Cycles
                 continue;
             }
 
-            if (!into.TryGetValue(wire.TargetNode, out var list))
-                into[wire.TargetNode] = list = [];
-
-            list.Add(wire);
+            (into[Number(wire.TargetNode)] ??= []).Add((wire, Number(wire.SourceNode)));
         }
 
         // By socket, which is a fact about the module, rather than by when the
         // wire happened to be drawn.
-        foreach (var list in into.Values)
-            list.Sort((first, second) => first.TargetPort.CompareTo(second.TargetPort));
+        foreach (var wires in into)
+            if (wires is { Count: > 1 }) wires.Sort((first, second) => first.Wire.TargetPort.CompareTo(second.Wire.TargetPort));
 
-        var finished = new HashSet<Guid>();
-        var open = new HashSet<Guid>();
+        var finished = new bool[into.Count];
+        var open = new bool[into.Count];
+        var stack = new Stack<(int Node, int Next)>();
 
-        foreach (var node in Roots(patch))
-            Walk(node.Id);
+        // The Output first, because that is what a patch is for, and everything a
+        // loop can be heard or seen through hangs off it. The rest by id, an order
+        // no edit disturbs: a ring nothing reads has no wire worth preferring, only
+        // an answer that must not wander while somebody is still drawing.
+        foreach (var sink in patch.Nodes.Where(node => OutputModule.IsSink(node.TypeId)).OrderBy(node => node.Id))
+            Walk(numbers[sink.Id]);
+
+        foreach (var node in patch.Nodes.Where(node => !finished[numbers[node.Id]]).OrderBy(node => node.Id).ToList())
+            Walk(numbers[node.Id]);
 
         return backwards;
+
+        // A wire may name a module that is not there, so ends are numbered as they are met.
+        int Number(Guid id)
+        {
+            if (numbers.TryGetValue(id, out var number)) return number;
+
+            numbers[id] = number = into.Count;
+            into.Add(null);
+            return number;
+        }
 
         // Written as a walk with its own stack rather than as recursion: a patch
         // is a document somebody may have drawn a thousand modules into, and the
         // depth here is the length of the longest chain in it.
-        void Walk(Guid from)
+        void Walk(int from)
         {
-            if (!finished.Add(from)) return;
+            if (finished[from]) return;
 
-            var stack = new Stack<(Guid Node, int Next)>();
-
+            finished[from] = open[from] = true;
             stack.Push((from, 0));
-            open.Add(from);
 
-            while (stack.Count > 0)
+            while (stack.TryPop(out var top))
             {
-                var (node, next) = stack.Pop();
-                var wires = into.TryGetValue(node, out var list) ? list : [];
+                var (node, next) = top;
 
-                if (next >= wires.Count)
+                if (into[node] is not { } wires || next >= wires.Count)
                 {
-                    open.Remove(node);
+                    open[node] = false;
                     continue;
                 }
 
                 stack.Push((node, next + 1));
 
-                var wire = wires[next];
+                var (wire, source) = wires[next];
 
                 // A wire out of something the walk is still inside is the one
                 // that closes the loop. Everything else has either been finished
                 // already or is about to be.
-                if (open.Contains(wire.SourceNode))
+                if (open[source])
                 {
                     backwards.Add(wire);
                     continue;
                 }
 
-                if (!finished.Add(wire.SourceNode)) continue;
+                if (finished[source]) continue;
 
-                open.Add(wire.SourceNode);
-                stack.Push((wire.SourceNode, 0));
+                finished[source] = open[source] = true;
+                stack.Push((source, 0));
             }
         }
     }
@@ -187,24 +202,6 @@ internal static class Cycles
 
         return patch.Connections.Where(wire => cut.Contains((wire.TargetNode, wire.TargetPort))).ToHashSet();
     }
-
-    /// <summary>
-    /// Where the walk starts: the Output, and then whatever it could not reach.
-    /// </summary>
-    /// <remarks>
-    /// The sink first because that is what a patch is for, and everything a loop
-    /// can be heard or seen through hangs off it. The rest by id — an order
-    /// nothing about editing can disturb — because a ring nothing reads has no
-    /// wire worth preferring, and the only thing that matters there is that the
-    /// answer does not wander while somebody is still drawing.
-    /// </remarks>
-    private static IEnumerable<NodeInstance> Roots(Patch patch) =>
-        patch.Nodes
-            .Where(node => OutputModule.IsSink(node.TypeId))
-            .OrderBy(node => node.Id)
-            .Concat(patch.Nodes
-                .Where(node => !OutputModule.IsSink(node.TypeId))
-                .OrderBy(node => node.Id));
 
     /// <summary>
     /// Whose the plane on <paramref name="wire"/> is, so that a loop keeps what

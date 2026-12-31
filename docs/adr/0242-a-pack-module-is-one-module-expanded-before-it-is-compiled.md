@@ -85,3 +85,16 @@ written with two is still one evaluation deep. What a module hears is searched f
 the wires written from it in a row, so a pack at the caps opens no slower than it did.
 
 A patch's own text is cut as the canvas draws it, as before: there the dashed wire is what is seen.
+
+## Amendment · 2026-12-31
+
+**An ordinary chain is followed to its end, however long.** The walk stopped 128 modules behind the
+Output and gave nought there, since each is a call deep and a stack that overflows ends the program.
+One module on the canvas can now be a chain of thousands, so past that depth the walk lowers what is
+further back first, in the order it feeds, found with a stack of its own (`PatchWalk.Behind`). A
+module that reads its input at moments of its own, as a Scan does, cannot have what feeds it lowered
+ahead; more than 32 of those in a row past the depth are still refused, by name.
+
+**Compiling looks modules and wires up instead of searching for them** (`WiringIndex`,
+`ExpressionFusion`'s own tables, numbers in `Cycles.Backwards`), and a body is never laid out for a
+canvas nobody sees it on. Both were time that grew with the square of a body's size.

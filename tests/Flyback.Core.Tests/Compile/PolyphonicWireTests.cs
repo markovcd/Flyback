@@ -97,6 +97,25 @@ public class PolyphonicWireTests
         Heard(b.Patch).ShouldBe((0d + 1d) + (0d + 1d + 2d + 3d));
     }
 
+    /// <summary>Further than the walk recurses, so what is behind is lowered ahead, once for each voice.</summary>
+    [Fact]
+    public void Every_voice_is_heard_through_a_chain_of_any_length()
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var last = Voices(b, PolyphonyModules.VoiceTypeId, 4);
+
+        for (var i = 0; i < 1_000; i++)
+        {
+            var next = b.Add("math.add", 0, 0);
+            b.Wire(last, 0, next, A);
+            last = next;
+        }
+
+        b.Wire(last, 0, Output(b), OutputModule.LeftPort);
+
+        Heard(b.Patch).ShouldBe(0d + 1d + 2d + 3d);
+    }
+
     [Fact]
     public void Spread_steps_each_voice_by_its_offset()
     {

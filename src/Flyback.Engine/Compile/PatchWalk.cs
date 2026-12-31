@@ -11,13 +11,20 @@ namespace Flyback.Engine.Compile;
 internal sealed class PatchWalk
 {
     /// <summary>
-    /// The longest chain of modules followed back from a root. The walk recurses a
-    /// module at a time, and past a length like this a patch file would run the
-    /// thread out of stack, which ends the program.
+    /// How many modules deep the walk recurses along a chain. Past a length like this a
+    /// patch file would run the thread out of stack, which ends the program, so what is
+    /// further back is lowered first, each module after everything that feeds it.
     /// </summary>
     internal const int MostDeep = 128;
 
+    /// <summary>
+    /// How much deeper it goes for modules that read their input at moments of their own,
+    /// as a Probe does: what feeds one is lowered only once it asks.
+    /// </summary>
+    internal const int MostSwept = 32;
+
     private readonly Patch patch;
+    private readonly WiringIndex wiring;
     private readonly OutputModule.SinkKind sink;
     private readonly ModuleCatalog catalog;
     private readonly ISampleLibrary? samples;
@@ -132,6 +139,8 @@ internal sealed class PatchWalk
 
         // Buses first, so everything below sees them as the wires they stand for.
         var patch = this.patch = Buses.Joined(expanded.Patch, (node, message) => issues.Add(new CompileIssue(node, message, IssueSeverity.Warning)));
+
+        wiring = new WiringIndex(patch);
 
         // A range is what a socket on the canvas declares, not what is read inside a pack's module.
         var drawn = ReferenceEquals(expanded.Drawn, expanded.Patch) ? patch : Buses.Joined(expanded.Drawn);
@@ -268,7 +277,7 @@ internal sealed class PatchWalk
             // loop, which is why this is a queue.
             fills.Add((
                 slot,
-                patch.Find(wire.SourceNode) is { } from
+                wiring.Find(wire.SourceNode) is { } from
                     ? Pick(Resolve(from, at), wire.SourcePort)
                     : emitter.Constant(0f)));
         }
@@ -342,14 +351,20 @@ internal sealed class PatchWalk
         }
 
         // The root and the chain behind it.
-        if (visiting.Count > MostDeep)
+        if (visiting.Count > MostDeep + MostSwept)
         {
             if (tooDeep.Add(node.Id))
                 issues.Add(new CompileIssue(node.Id,
-                    $"'{node.Title(def)}' is at the end of a chain more than {MostDeep} modules long, "
-                    + "further than a patch is followed, so it gives 0."));
+                    $"'{node.Title(def)}' is behind more than {MostSwept} modules in a row that each read what feeds them "
+                    + "at moments of their own, further than a patch is followed, so it gives 0."));
 
             return [.. def.Outputs.Select(_ => emitter.Constant(0f))];
+        }
+
+        if (visiting.Count > MostDeep)
+        {
+            foreach (var behind in Behind(node))
+                foreach (var each in Voices(behind)) Resolve(behind, each);
         }
 
         if (!visiting.Add((node.Id, at)))
@@ -375,6 +390,40 @@ internal sealed class PatchWalk
         visiting.Remove((node.Id, at));
         return Remember(resolved, (node.Id, at), lowered);
     }
+
+    // The modules feeding a node, however far back, that are not lowered yet, each after
+    // everything that feeds it. Found with a stack of its own, since they may be any number.
+    private List<NodeInstance> Behind(NodeInstance node)
+    {
+        var found = new List<NodeInstance>();
+        var seen = new HashSet<Guid> { node.Id };
+        var open = new Stack<(NodeInstance Node, int Port)>([(node, 0)]);
+
+        while (open.TryPop(out var at))
+        {
+            var inputs = catalog.Get(at.Node.TypeId)?.Inputs ?? [];
+
+            if (at.Port == inputs.Count)
+            {
+                if (at.Node != node) found.Add(at.Node);
+                continue;
+            }
+
+            open.Push((at.Node, at.Port + 1));
+
+            // A swept input waits until its module asks, and a wire running backwards is read rather than followed.
+            if (inputs[at.Port].Swept) continue;
+            if (Live(wiring.IncomingTo(at.Node.Id, at.Port), out var delayed, out _) is not { } wire || delayed) continue;
+            if (wiring.Find(wire.SourceNode) is not { } source || !seen.Add(source.Id)) continue;
+
+            if (Voices(source).Any(each => Earlier(resolved, (source.Id, each)) is null)) open.Push((source, 0));
+        }
+
+        return found;
+    }
+
+    // The voices a node is lowered for: each it runs, or the one, at -1.
+    private IEnumerable<int> Voices(NodeInstance node) => CountOf(node.Id) is > 1 and var count ? Enumerable.Range(0, count) : [-1];
 
     // Every output of a node with its voices added, for a root that hears
     // them all at once.
@@ -614,12 +663,12 @@ internal sealed class PatchWalk
     // What arrives over the wire into a socket, or null where nothing does.
     private Slot? Wired(NodeInstance node, int port)
     {
-        if (Live(patch.IncomingTo(node.Id, port), out var delayed, out var narrow) is not { } wire) return null;
+        if (Live(wiring.IncomingTo(node.Id, port), out var delayed, out var narrow) is not { } wire) return null;
 
         // The wire that closes a loop is read rather than followed: what it
         // carries is the evaluation before, and following it would be this walk
         // arriving at itself.
-        var value = delayed ? Delayed(wire) : Arriving(patch.Find(wire.SourceNode)!, wire.SourcePort);
+        var value = delayed ? Delayed(wire) : Arriving(wiring.Find(wire.SourceNode)!, wire.SourcePort);
 
         return narrow ? emitter.Coerce(value, 1) : value;
     }
@@ -766,7 +815,7 @@ internal sealed class PatchWalk
     {
         var (late, number) = (false, false);
 
-        var live = LiveWire.Of(patch, catalog, wire, passed =>
+        var live = LiveWire.Of(wiring, catalog, wire, passed =>
         {
             late |= backwards.Contains(passed);
             number |= narrowed.Contains((passed.TargetNode, passed.TargetPort));

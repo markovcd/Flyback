@@ -16,6 +16,9 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
     /// <summary>Names each module for the statement that placed it, so a rebuild knows it again (ADR-0067).</summary>
     public NodeIdentity Identity { get; } = new();
 
+    /// <summary>Every module the text placed, looked up: a loop places thousands, each of which is asked for again.</summary>
+    private readonly Dictionary<Guid, NodeInstance> placed = [];
+
     /// <summary>The line that wired each socket the text wires.</summary>
     private readonly Dictionary<(Guid Node, int Port), int> wired = [];
 
@@ -24,6 +27,16 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
 
     private Guid coordinates;
     private Guid clock;
+
+    /// <summary>The module with <paramref name="id"/>, or null where there is none.</summary>
+    public NodeInstance? Find(Guid id) => placed.GetValueOrDefault(id) ?? Patch.Find(id);
+
+    /// <summary>Puts a module in the patch.</summary>
+    public void Add(NodeInstance node)
+    {
+        Patch.Nodes.Add(node);
+        placed.TryAdd(node.Id, node);
+    }
 
     /// <summary>The one clock a bare <c>t</c> reads, placed the first time it is asked for.</summary>
     public Placed Clock() => Shared(ref clock, SourceModules.TimeTypeId);
@@ -37,7 +50,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
     /// <summary>Gives an Expression the formula the text wrote, and records where.</summary>
     public void Formula(Value value, string formula, int line, int column)
     {
-        if (value is not Placed { Id: var id } || Patch.Find(id) is not { } node) return;
+        if (value is not Placed { Id: var id } || Find(id) is not { } node) return;
 
         node.SetState(FormulaExtra.StateKey, new JsonObject { [FormulaExtra.FormulaField] = formula });
         sites.Mention(new Site(line, column), id);
@@ -53,7 +66,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
         // a different module.
         var node = NodeInstance.Create(modules.Require(typeId), 0d, 0d, NodeIdentity.FromName("~" + typeId));
 
-        Patch.Nodes.Add(node);
+        Add(node);
         held = node.Id;
 
         return new Placed(held, modules.Require(typeId));
@@ -63,7 +76,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
     public Value Place(NodeDef def, IReadOnlyList<(int Port, Value Value)> inputs, int line, int column, IReadOnlyDictionary<int, Site>? given = null)
     {
         var node = NodeInstance.Create(def, 0d, 0d, Identity.Next());
-        Patch.Nodes.Add(node);
+        Add(node);
 
         foreach (var (port, value) in inputs)
         {
@@ -87,8 +100,8 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
                 Wire(socket.Id, socket.Port, target, port, line, column);
                 break;
 
-            case Placed placed:
-                Wire(placed.Id, 0, target, port, line, column);
+            case Placed module:
+                Wire(module.Id, 0, target, port, line, column);
                 break;
 
             case Several several when several.Items.Count > index:
@@ -96,7 +109,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
                 break;
 
             case Figure figure:
-                if (Patch.Find(target) is { } node && modules.Get(node.TypeId) is { } def)
+                if (Find(target) is { } node && modules.Get(node.TypeId) is { } def)
                     Knob(node, def, port, figure, line, column);
 
                 break;
@@ -128,12 +141,12 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
         }
 
         wired[(target, port)] = line;
-        Patch.Connect(source, output, target, port);
+        Patch.ConnectFree(new Connection(source, output, target, port));
     }
 
     /// <summary>A socket as the text would say it: the module's name, a dot and the socket.</summary>
     private string SocketName(Guid node, int port) =>
-        Patch.Find(node) is { } instance && modules.Get(instance.TypeId) is { } def
+        Find(node) is { } instance && modules.Get(instance.TypeId) is { } def
             ? (sites.NameOf(node) ?? def.Name) + "." + def.Inputs[port].Name.Replace(' ', '_')
             : "this socket";
 
