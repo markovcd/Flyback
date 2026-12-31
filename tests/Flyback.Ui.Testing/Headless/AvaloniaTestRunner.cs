@@ -44,10 +44,28 @@ internal sealed class AvaloniaTestRunner : XunitTestRunnerBase<AvaloniaTestRunne
             async () =>
             {
                 var dispatcher = Dispatcher.UIThread;
+                DrawWhatIsWaiting(dispatcher);
                 var summary = await Run(ctxt);
                 dispatcher.RunJobs();
                 return summary;
             },
             ctxt.CancellationTokenSource.Token);
+    }
+
+    /// <summary>
+    /// Finishes the frame the test before left unfinished. The application is one for the whole
+    /// assembly, and it sends no new frame while one is waiting, so a window opened then would
+    /// have nothing on it for a click to hit.
+    /// </summary>
+    /// <remarks>A finished frame can ask for one more, so this goes round a few times.</remarks>
+    private static void DrawWhatIsWaiting(Dispatcher dispatcher)
+    {
+        for (var round = 0; round < 3; round++)
+        {
+            dispatcher.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        dispatcher.RunJobs();
     }
 }

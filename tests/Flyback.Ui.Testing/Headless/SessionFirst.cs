@@ -14,12 +14,22 @@ namespace Flyback.Ui.Testing.Headless;
 /// built on the session's: the compositor refuses from "a different thread". An
 /// assembly that runs UI tests beside plain ones names it:
 /// <c>[assembly: AssemblyFixture(typeof(SessionFirst))]</c>.
+/// <para>The session keeps the thread only while it keeps its application, so the
+/// assembly also asks for one application throughout, and is refused without it:
+/// <c>[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]</c>.
+/// A new application per test, the default, gives the thread up between tests.</para>
 /// </remarks>
 public sealed class SessionFirst
 {
     public SessionFirst()
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(TestAssembly());
+        var assembly = TestAssembly();
+
+        if (assembly.GetCustomAttribute<AvaloniaTestIsolationAttribute>()?.IsolationLevel != AvaloniaTestIsolationLevel.PerAssembly)
+            throw new InvalidOperationException(
+                $"{assembly.GetName().Name} runs UI tests without AvaloniaTestIsolationLevel.PerAssembly, so a plain test can take the UI thread between two of them.");
+
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(assembly);
 
         // The application is built on the first dispatch, not on the start.
         session.Dispatch(() => { }, CancellationToken.None).GetAwaiter().GetResult();
