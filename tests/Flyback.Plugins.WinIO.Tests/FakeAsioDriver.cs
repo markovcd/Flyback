@@ -75,12 +75,15 @@ internal sealed unsafe class FakeAsioDriver : IDisposable
 
     public int[] Ints(int half, int channel) => new ReadOnlySpan<int>((void*)Halves[half, channel], Frames).ToArray();
 
+    /// <summary>
+    /// Frees the buffers. The driver itself is kept: a device that gave up waiting on it leaves
+    /// its thread to call it once it answers, which can be after the test that made it has ended.
+    /// </summary>
     public void Dispose()
     {
         foreach (var block in allocated) NativeMemory.Free((void*)block);
 
-        NativeMemory.Free((void*)instance);
-        self.Free();
+        allocated.Clear();
     }
 
     private static FakeAsioDriver Of(IntPtr instance) => (FakeAsioDriver)GCHandle.FromIntPtr(((IntPtr*)instance)[1]).Target!;
