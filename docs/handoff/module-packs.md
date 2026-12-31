@@ -5,7 +5,7 @@ delete this file, in the commit that lands the last of it.
 
 - **Kind:** Plan
 - **Status:** Open. Packs work on every host, are announced in the guide, the help, the site and
-  the changelog, and the Effects plugin's modules are written as one (ADR-0245). What is left is
+  the changelog, and the Effects and Voice plugins' modules are written as one (ADR-0245). What is left is
   the other plugins' modules, listed under How much moves.
 
 ## What is wanted
@@ -97,18 +97,17 @@ the same from a script. The preset site takes, checks and lists packs at `/api/v
 
 ## How much moves
 
-**Effects (4) moved** (ADR-0245): `src/plugins/Flyback.Plugins.Effects/Modules/flyback.effects.fbks`,
-the same sound and picture in all fourteen presets that use it, bit for bit. `EffectsPackTests`
-holds each module to recorded samples.
+**Effects (4) and Voice (12) moved** (ADR-0245), each to one `Modules/*.fbks` in its plugin,
+the same sound and picture in every shipped preset, bit for bit. `EffectsModulesTests` and
+`VoiceModulesTests` hold each module to recorded samples.
 
-A module moves only if nothing about it is lost. Of the 50 others in Voice, Mastering, Easy,
+A module moves only if nothing about it is lost. Of the 38 others in Mastering, Easy,
 Figures, Fractals, Picture and Drawings, most now use nothing the text lacks: an input can rest
-on the clock or a coordinate, be shown as a note, a time or a whole number, and carry a color
-(ADR-0241). The rest need:
+on the clock or a coordinate, be shown as a note, a time or a whole number, turn in decades and
+carry a color, and a module can be for the sound only (ADR-0241). The rest need:
 
 | Missing from the text | Who needs it |
 |---|---|
-| A module marked as for the sound only (`ModuleSinks`) | Decay, Hiss, most of Mastering |
 | A right input that rests on the left one (`NormalledFrom`) | Most of Mastering |
 | An editor of its own in the inspector | Overtones, Plate, Fractal, Layer, Text, Path |
 

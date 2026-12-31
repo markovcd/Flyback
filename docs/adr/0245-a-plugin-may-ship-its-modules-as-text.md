@@ -48,3 +48,16 @@ presets that use them play and draw the same, bit for bit.
 a body is cut where the text writes it (ADR-0242), and none on the picture, since what
 `interval().remembers` turns off is not worked out there (ADR-0096). Two ops more than the C#
 are left on the sound, the level and offset of the Sine it sweeps by.
+
+## Amendment · 2026-12-31
+
+**Voice is written this way too**, all twelve modules: each keeps its sockets, settings and card,
+and all sixty-five shipped presets play and draw the same, bit for bit. A module compiles to
+within six ops of the C# one. The Crush, the furthest, takes about 3 ns a sample more, and the
+sound of the twenty presets that use Voice takes 1% longer in all. A patch that uses many of
+them takes about a third longer to compile, a millisecond or two on the largest preset.
+
+- Decay's memory is three loops rather than three cells of its own, and they cost the picture
+  nothing.
+- `ModuleCategories.Timing` and `NodeCatalog.Freq` are named by no plugin here any more and stay
+  in the contract, promised in `ContractSurfaceTests`.

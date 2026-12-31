@@ -33,11 +33,18 @@ public class DecayTests
         Catalog.All.Count(d => d.TypeId.Split('.')[^1] == "decay").ShouldBe(1);
     }
 
-    /// <summary>The shared clock and memory flag, plus level, stage and the trigger as it was.</summary>
+    /// <summary>
+    /// What it keeps goes round loops one evaluation deep: its level, whether it rises, and
+    /// the trigger as it was. The two cells are the emitter's, for the clock and the flag.
+    /// </summary>
     [Fact]
-    public void It_keeps_three_cells_of_its_own()
+    public void It_keeps_three_values_and_no_buffer()
     {
-        Wired().CompileForAudio(Catalog).Program.UnitCount.ShouldBe(5);
+        var program = Wired().CompileForAudio(Catalog).Program;
+
+        program.DelayLengths.ShouldBeEmpty();
+        program.PlaneCount.ShouldBe(3);
+        program.UnitCount.ShouldBe(2);
     }
 
     [Fact]
