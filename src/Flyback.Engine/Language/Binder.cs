@@ -278,7 +278,7 @@ public sealed class Binder
                 {
                     var (parameter, fallback, _, _) = def.Parameters[i];
 
-                    if (Builtin(parameter) is { } what && !(def.Offered && PackSockets.IsItsOwnSource(def.Parameters[i])))
+                    if (Builtin(parameter) is { } what && !(def.Offered && PackSockets.MayTakeSourceWord(def.Parameters[i])))
                         issues.Complain(IssueCode.ReservedName, def.Line, def.Column, $"'{parameter}' is already {what}. Call this something else.");
                     else if (def.Parameters.Take(i).Any(p => p.Name == parameter))
                         issues.Complain(IssueCode.BoundTwice, def.Line, def.Column, $"'{def.Name}' takes two parameters called '{parameter}'.");

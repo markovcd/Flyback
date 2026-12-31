@@ -131,14 +131,17 @@ words rather than misreading them.
 
 ## Amendment · 2026-12-31
 
-**What Voice's twelve modules say in C#, the text now says too.** They were written in it one by
-one, and each thing they could not say is a word:
+**What the modules of Voice and Picture say in C#, the text now says too.** They were written in it
+one by one, and each thing they could not say is a word:
 
 - `as decades`, `as decades from 10` and `as even` override the turn read off a range: a pitch
   sweep starts at nought, and a curve from 0.1 to 16 is no frequency.
 - `as open` is `PortSpec.Lenient`, for a phase or a fold that means something past its range, and
   `as any` keeps a range on an input that takes a color.
 - `out level = held in 0..1` gives an output a range, which Auto maps from, and makes it one number.
+- `out ink = tint * 0.5 as color` gives an output `PortKind.Color`, as `tint = color` does an input.
+- An input may be named for a source it does not read, `radius = 0.5`, as Circle's is. Resting on
+  another source, `x = y`, stays refused: the word would say one thing and read the other.
 - `name: FM` on the card is for a name no identifier spells, and an underscore in an input's or
   an output's name is a space on the canvas, as `gate_length` already reaches "gate length".
 - `only: sound` and `only: picture` are `NodeDef.Sinks`. It is a mark for whoever picks the

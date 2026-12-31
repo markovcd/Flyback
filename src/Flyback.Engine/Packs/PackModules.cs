@@ -97,7 +97,7 @@ internal static class PackModules
 
                 if ((placed += made) > MostPlaced)
                 {
-                    return (catalog, [new LanguageIssue(module.Line, 1, IssueCode.PackTooLarge,
+                    return (catalog, [.. issues, new LanguageIssue(module.Line, 1, IssueCode.PackTooLarge,
                         $"with '{module.Name}' this pack's modules are made of more than {MostPlaced} others, counting each way their choices combine, and all are built whenever Flyback starts.")]);
                 }
 
@@ -106,7 +106,7 @@ internal static class PackModules
             }
 
             if (said.Count > 0) issues.AddRange(said.DistinctBy(issue => (issue.Line, issue.Column, issue.Code)));
-            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], [.. module.Choices.Select(c => c.Default)], built)));
+            else defs.Add(Placed(module, SettingsKey, new PackStencils([.. module.Choices.Select(c => c.Name)], built)));
         }
 
         if (issues.Count > 0) return (catalog, issues);
@@ -145,7 +145,6 @@ internal static class PackModules
 
         return [.. load.Modules.Select(module => Placed(module, module.Name, new PackStencils(
             [.. module.Choices.Select(c => c.Name)],
-            [.. module.Choices.Select(c => c.Default)],
             Settings(module.Choices).ToDictionary(PackStencils.Key, chosen => new Lazy<PackStencil>(() => Built(load, name, module, chosen))))))];
     }
 
@@ -206,9 +205,12 @@ internal static class PackModules
     };
 
     /// <remarks>An output with a range gives one number, as an input with one takes one.</remarks>
-    private static PortSpec Out(PackOutput output) => output is { Min: { } min, Max: { } max }
-        ? new(PackSockets.Spaced(output.Name), PortKind.Scalar, 0f, min, max) { Help = output.Help }
-        : new(PackSockets.Spaced(output.Name), PortKind.Any) { Help = output.Help };
+    private static PortSpec Out(PackOutput output) => output switch
+    {
+        { Color: true } => new(PackSockets.Spaced(output.Name), PortKind.Color) { Help = output.Help },
+        { Min: { } min, Max: { } max } => new(PackSockets.Spaced(output.Name), PortKind.Scalar, 0f, min, max) { Help = output.Help },
+        _ => new(PackSockets.Spaced(output.Name), PortKind.Any) { Help = output.Help },
+    };
 
     /// <summary>A socket that reads the clock or a coordinate until it is wired. The clock is what its module is read across.</summary>
     private static PortSpec Resting(PackSocket socket, PortNormal source)

@@ -507,7 +507,8 @@ public sealed class Parser
 
     /// <summary>
     /// The <c>out</c> lines that end a module's body, through to its closing brace: each a
-    /// name, the value it gives where that is not the binding of the same name, its range and its help.
+    /// name, the value it gives where that is not the binding of the same name, its range or that it is a
+    /// color, and its help.
     /// </summary>
     private List<Expr> Outputs(List<NamedOutput> named)
     {
@@ -543,6 +544,21 @@ public sealed class Parser
                 }
             }
 
+            var color = false;
+
+            if (AtWord(PackSockets.AsWord))
+            {
+                if (within is null && Ahead() is { Kind: TokenKind.Identifier, Text: PackSockets.ColorWord })
+                {
+                    at += 2;
+                    color = true;
+                }
+                else
+                {
+                    Complain(IssueCode.Syntax, $"'as' after an output says it gives a color, and stands where a range would: out {name.Text} = value as color.");
+                }
+            }
+
             var help = "";
 
             if (Current.Kind == TokenKind.Text)
@@ -551,7 +567,7 @@ public sealed class Parser
                 at++;
             }
 
-            named.Add(new NamedOutput(name.Text, help, line, column) { Within = within, Standard = help.Length == 0 && TakeWord(PackSockets.StandardWord) });
+            named.Add(new NamedOutput(name.Text, help, line, column) { Within = within, Color = color, Standard = help.Length == 0 && TakeWord(PackSockets.StandardWord) });
             values.Add(value);
 
             Finished(inBraces: true);

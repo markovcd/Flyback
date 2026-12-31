@@ -90,7 +90,7 @@ internal sealed partial class PackOffers(Issues issues)
         var help = Help(output.Name, output.Help, output.Standard, SocketHelp.Outputs, output.Line, output.Column);
 
         if (output.Within is not { } within || PackSockets.Bounds(within, $"'{output.Name}' stays in", $"out {output.Name} = value in 0..1", issues) is not var (low, high))
-            return new PackOutput(output.Name, help);
+            return new PackOutput(output.Name, help, Color: output.Color);
 
         if (low.Style != NumberStyle.Plain || high.Style != NumberStyle.Plain)
         {

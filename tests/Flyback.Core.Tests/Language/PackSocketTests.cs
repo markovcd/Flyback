@@ -45,6 +45,19 @@ public class PackSocketTests
         Sound(a, Catalog).ShouldBe(Sound(b, NodeCatalog.BuiltIn));
     }
 
+    /// <summary>Inside the module the word is the input; everywhere else it stays the coordinate.</summary>
+    [Fact]
+    public void An_input_with_a_number_of_its_own_may_be_named_for_a_source()
+    {
+        var catalog = Packs.Catalog("pack ada.disc 1.0.0\nmodule disc(x = x, y = y, radius = 0.5 in 0..2) = hypot(x, y) - radius");
+
+        var port = catalog.Require("ada.disc.disc").Inputs[2];
+
+        (port.Name, port.Default, port.NormalledTo).ShouldBe(("radius", 0.5f, null));
+        Picture(Built("ada.disc.disc(radius: 0.25) |> out.color", catalog), catalog)
+            .ShouldBe(Picture(Built("hypot(x, y) - 0.25 |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
     [Fact]
     public void A_note_a_time_and_a_whole_number_are_shown_as_what_they_are()
     {
@@ -275,8 +288,8 @@ public class PackSocketTests
     [InlineData("module m(v = tint) = v", IssueCode.ModuleDefaultNotANumber)]
     [InlineData("module m(v = sine()) = v", IssueCode.ModuleDefaultNotANumber)]
     [InlineData("module m(v = t.length) = v", IssueCode.ModuleDefaultNotANumber)]
-    [InlineData("module m(x = 0) = x", IssueCode.ReservedName)]
     [InlineData("module m(x = y) = x", IssueCode.ReservedName)]
+    [InlineData("module m(radius = t) = radius", IssueCode.ReservedName)]
     [InlineData("module m(v = t in [1, 2]) = v", IssueCode.ModuleDefaultOutsideRange)]
     [InlineData("module m(v = 1 in 0..4 as) = v", IssueCode.Syntax)]
     [InlineData("module m(v = 1 in 0..4 as notes) = v", IssueCode.Syntax)]

@@ -91,7 +91,7 @@
     <Rule color="Keyword">\bpack\b(?=\s+\w+\.\w)</Rule>
     <Rule color="Keyword">\blanguage\b(?=\s+\d)</Rule>
     <Rule color="Keyword">\bmodule\b(?=\s+\w+\s*\()</Rule>
-    <Rule color="Keyword">\bas[ \t]+(?:whole|even|open|any|decades(?:[ \t]+from)?)\b</Rule>
+    <Rule color="Keyword">\bas[ \t]+(?:whole|even|open|any|color|decades(?:[ \t]+from)?)\b</Rule>
 
     <!-- The Output, which every patch has exactly one of. -->
     <Rule color="Sink">\bout\s*\.\s*\w+</Rule>

@@ -92,6 +92,20 @@ public class PackOutputsTests
         Drawn("out_ranged").Length.ShouldBeGreaterThan(Picture(Built("rgb(0.2, 0.4, 0.8) |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn).Count());
     }
 
+    [Fact]
+    public void An_output_may_say_it_gives_a_color()
+    {
+        var catalog = Catalog("pack ada.one 1.0.0\nmodule one(tint = color) = {\n  out dim = tint * 0.5 as color \"Half as bright.\"\n  out color = tint as color\n}\n");
+
+        catalog.Require("ada.one.one").Outputs.Select(p => (p.Name, p.Kind, p.Help)).ShouldBe(
+        [
+            ("dim", PortKind.Color, "Half as bright."),
+            ("color", PortKind.Color, ""),
+        ]);
+        Picture(Built("rgb(0.2, 0.4, 0.8) |> ada.one.one(tint: _).dim |> out.color", catalog), catalog)
+            .ShouldBe(Picture(Built("rgb(0.2, 0.4, 0.8) * 0.5 |> out.color", NodeCatalog.BuiltIn), NodeCatalog.BuiltIn));
+    }
+
     [Theory]
     [InlineData("out a = v in 1..0", IssueCode.ModuleBadRange)]
     [InlineData("out a = v in 1..1", IssueCode.ModuleBadRange)]
@@ -101,6 +115,9 @@ public class PackOutputsTests
     [InlineData("out a = v in 0..x", IssueCode.ModuleBadRange)]
     [InlineData("out a = v in [0, 1]", IssueCode.Syntax)]
     [InlineData("out a = v in 1", IssueCode.Syntax)]
+    [InlineData("out a = v as", IssueCode.Syntax)]
+    [InlineData("out a = v as whole", IssueCode.Syntax)]
+    [InlineData("out a = v in 0..1 as color", IssueCode.Syntax)]
     public void A_range_an_output_cannot_stay_in_is_refused_on_its_line(string line, string code)
     {
         var issue = Issues($"module m(v = 1) = {{\n  {line}\n}}\n").ShouldHaveSingleItem();

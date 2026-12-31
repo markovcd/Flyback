@@ -152,4 +152,24 @@ public class PackSettingsTests
     public void A_saved_number_is_the_nearest_of_the_choices(double saved, string expected) =>
         new ExtraField.Choice("steps", "steps", [new("2", "2"), new("4", "4"), new("16", "16")], "4")
             .Value(System.Text.Json.Nodes.JsonValue.Create(saved)).ShouldBe(expected);
+
+    /// <summary>A file somebody edited can hold what the module never offers.</summary>
+    [Theory]
+    [InlineData("16", "16")]
+    [InlineData("200", "16")]
+    [InlineData("-1", "2")]
+    [InlineData("many", "4")]
+    public void A_saved_text_is_held_to_a_choice_the_module_offers(string saved, string expected)
+    {
+        var catalog = Catalog("pack ada.tones 1.0.0\nmodule rows(steps = 4 in [2, 4, 16]) = steps");
+        var patch = PatchLanguage.Build("let r = ada.tones.rows()\nr |> out.left\nout.volume = 1", catalog).Patch;
+
+        patch.Nodes.Single(n => n.TypeId == "ada.tones.rows").State!["pack"]!["steps"] = saved;
+
+        var program = patch.CompileForAudio(catalog).Program;
+        var registers = program.AllocateRegisters();
+
+        program.Evaluate(0d, 0d, 0d, registers, default);
+        registers[program.OutputBase].ShouldBe(double.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

@@ -989,8 +989,9 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
   reaches the body as every `PortDisplay.Duration` socket holds one, in log₁₀ seconds, so it
   goes straight into `slew(rise: release)` and is `pow(10, release)` where seconds are wanted.
   An input that reads the clock or a coordinate, or takes a color, has no knob and so no
-  range. Only such an input may be called `x`, `y`, `t`, `radius`, `angle` or `aspect`, each
-  for the one it reads, and inside the module the word is then that input.
+  range. An input may be called `x`, `y`, `t`, `radius`, `angle` or `aspect` where it reads
+  that very one or holds a number, `radius = 0.5`, and inside the module the word is then the
+  input. One that reads another, `x = y`, is refused.
 - **A body is made of Flyback's built-in modules** and the pack's own defs: not a plugin's
   modules, nor another pack's, so a pack works the same wherever it is installed.
 - **`in` after a default** says how far the socket turns, `0.25 in 0.01..2`. A list there,
@@ -1016,7 +1017,8 @@ ada.echoes.tone(freq: 110, height: "high").half |> ada.echoes.tape() |> out.left
 - **`out` lines end a body with several outputs**, each with a name and its help. A range
   after the value, `out level = held in 0..1`, says where it stays, and the output is then one
   number, not a color. `in -4..4` says only that: it is the range a knob has where none is
-  written. A body with no `out` line has the one output `out`.
+  written. `out dim = tint * 0.5 as color` says it gives a color, so its socket is drawn as one.
+  An output that says neither gives whatever arrives. A body with no `out` line has the one output `out`.
 - **An underscore in a name is a space on the canvas**: `gate_length` is the socket
   "gate length".
 - **A body with memory** is a cycle, as in section 12, delayed at the socket its `<-` closes
@@ -1232,7 +1234,7 @@ offered    = ident "=" ( expr | "color" ) [ "in" ( expr [ "as" way ] | list ) ] 
 way        = "whole" | "decades" [ "from" expr ] | "even" | "open" | "any" ;
 body       = pipeline | "{" { statement } result "}" ;
 result     = pipeline | "(" pipeline { "," pipeline } ")" | { output } ;
-output     = "out" ident [ "=" pipeline ] [ "in" expr ] [ string | "standard" ] ;   (* in a module *)
+output     = "out" ident [ "=" pipeline ] [ "in" expr | "as" "color" ] [ string | "standard" ] ;   (* in a module *)
 
 pipeline   = expr { "|>" stage } ;
 stage      = call outputs | selector ;

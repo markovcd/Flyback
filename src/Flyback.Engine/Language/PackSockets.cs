@@ -37,11 +37,12 @@ internal static class PackSockets
     public const string ColorWord = "color";
 
     /// <summary>
-    /// Whether a parameter is named for the source it rests on, <c>x = x</c>. Inside the module
-    /// the word is then the socket, which reads what the word does until it is wired.
+    /// Whether an input may be named for the clock or a coordinate: <c>x = x</c>, which reads it
+    /// until it is wired, or one with a value of its own, <c>radius = 0.5</c>. Inside the module
+    /// the word is then the socket. One that rests on another source would say one and read the other.
     /// </summary>
-    public static bool IsItsOwnSource(Parameter parameter) =>
-        parameter.Default is NameExpr { Port: null } word && word.Name == parameter.Name && SourceWords.Of(word.Name) is not null;
+    public static bool MayTakeSourceWord(Parameter parameter) =>
+        SourceWords.Of(parameter.Name) is not null && (parameter.Default is not NameExpr word || (word.Port is null && word.Name == parameter.Name));
 
     /// <summary>The way <paramref name="word"/> names, or null.</summary>
     public static RangeWay? WayOf(string word) => Ways.Where(way => way.Word == word).Select(way => (RangeWay?)way.Way).FirstOrDefault();
