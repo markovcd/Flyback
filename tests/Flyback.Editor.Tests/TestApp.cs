@@ -1,4 +1,5 @@
 using Avalonia;
+using Flyback.Editor.Controls;
 
 namespace Flyback.Editor.Tests;
 

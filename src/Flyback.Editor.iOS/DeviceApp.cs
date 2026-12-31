@@ -1,6 +1,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Flyback.Editor.Canvas;
 using Flyback.Editor.Composition;
+using Flyback.Editor.Controls;
 
 namespace Flyback.Editor.iOS;
 

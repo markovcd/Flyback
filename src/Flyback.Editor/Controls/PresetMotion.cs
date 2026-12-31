@@ -6,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
-using Flyback.Editor.Gallery;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Graph;
 using Flyback.Engine.Render;
@@ -59,8 +58,8 @@ internal sealed class PresetMotion : IDisposable
         Opened opened,
         Image picture,
         Func<double>? clock,
-        int width = PresetThumbnails.Width,
-        int height = PresetThumbnails.Height,
+        int width = PresetStill.Width,
+        int height = PresetStill.Height,
         IlCompiler? compiler = null,
         AudioEngine.Audition? audition = null)
     {

@@ -5,11 +5,10 @@ using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Flyback.Editor.Controls;
 using Flyback.Ui.Controls;
 using Colors = Flyback.Ui.Controls.Colors;
 
-namespace Flyback.Editor;
+namespace Flyback.Editor.Controls;
 
 /// <summary>What the editor looks like, for every program that shows it and the tests that build one.</summary>
 internal static class EditorTheme

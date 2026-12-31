@@ -11,6 +11,7 @@ using Flyback.Assist.Keys;
 using Flyback.Core;
 using Flyback.Editor.Canvas;
 using Flyback.Editor.Composition;
+using Flyback.Editor.Controls;
 using Flyback.Editor.Desktop.Updates;
 using Flyback.Editor.Files;
 using Flyback.Editor.Shell;

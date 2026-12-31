@@ -1,5 +1,5 @@
 using Avalonia;
-using Flyback.Editor;
+using Flyback.Editor.Controls;
 using Flyback.Ui.Testing;
 
 namespace Flyback.Specs.Support;

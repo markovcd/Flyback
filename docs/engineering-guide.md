@@ -568,7 +568,8 @@ everything that lists the features, and nothing names it: the registrations,
 `EditorView`, `ShellLayout`, `MainWindow`, the start, `ThisMachine`, and the settings
 pages with the sections of what has no folder or sits in the footing (the picture, the
 sound, privacy, usage and updates). `FolderLayeringTests` holds the order, read from
-the compiled editor.
+the compiled editor, and from its source for the constants and `nameof`s the compiler
+keeps no name of.
 The namespace follows the folder, and a folder is never named for a
 type, since inside `Flyback.Editor` that name would then mean the namespace. For
 the same reason `Canvas` shadows Avalonia's control, so it is written

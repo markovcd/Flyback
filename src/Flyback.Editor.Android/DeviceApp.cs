@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Flyback.Editor.Canvas;
 using Flyback.Editor.Composition;
+using Flyback.Editor.Controls;
 using Flyback.Host.Ableton;
 
 namespace Flyback.Editor.Android;

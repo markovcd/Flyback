@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text.RegularExpressions;
 using Flyback.Tests;
 using Shouldly;
 using Xunit;
@@ -14,9 +15,11 @@ namespace Flyback.Editor.Tests;
 /// <remarks>
 /// Read from the compiled editor rather than its <c>using</c> lines, since a child
 /// namespace sees its parent's types, and a sibling's through its short name, with none.
+/// The compiler writes a constant's value and a <c>nameof</c>'s text where they are read
+/// and keeps no name, so those two are read from the source.
 /// </remarks>
 [TestCategory(TestCategory.Unmeasured)]
-public class FolderLayeringTests
+public partial class FolderLayeringTests
 {
     /// <summary>The folders under the features, lowest first; the root namespace is the lowest.</summary>
     private static readonly string[] Footing = ["", "Controls", "Updates", "Statistics", "Shell", "Notices", "Settings"];
@@ -51,6 +54,68 @@ public class FolderLayeringTests
 
         crossings.Distinct().Order().ShouldBeEmpty("a folder names only what is below it, and the composition is named by nothing");
     }
+
+    [Fact]
+    public void A_folder_reads_no_constant_or_name_from_a_folder_above_it()
+    {
+        var types = Editor.GetTypes().Where(t => Folder(t) is not null && !t.Name.Contains('<')).ToLookup(Short);
+        var constants = types.SelectMany(g => g)
+            .SelectMany(t => t.GetFields(Declared).Where(f => f.IsLiteral).Select(f => (Type: Short(t), f.Name)))
+            .ToHashSet();
+        constants.ShouldContain(("ToolbarButtons", "Tool"), "the constants were not found, so nothing was checked");
+
+        var root = Repository.Path("src", "Flyback.Editor");
+        var sources = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Select(file => (File: file, Parts: Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar)))
+            .Where(s => s.Parts[0] is not ("bin" or "obj"))
+            .ToArray();
+        sources.Length.ShouldBeGreaterThan(100, "the editor's source was not found, so nothing was checked");
+
+        var crossings =
+            from source in sources
+            let home = source.Parts.Length > 1 ? source.Parts[0] : ""
+            from used in Unkept(File.ReadAllText(source.File), constants)
+            where types.Contains(used) && types[used].All(t => !Allowed(home, Folder(t)!))
+            select $"{string.Join('/', source.Parts)} -> {Name(types[used].First())}";
+
+        crossings.Distinct().Order().ShouldBeEmpty("a constant or a nameof names its type as much as a call does");
+    }
+
+    /// <summary>The types a source file names only where the compiler keeps no trace of it.</summary>
+    private static IEnumerable<string> Unkept(string source, HashSet<(string Type, string Name)> constants)
+    {
+        var code = StringOrComment().Replace(source, m => m.Value.StartsWith('/') ? "" : m.Value);
+
+        foreach (Match read in MemberRead().Matches(code))
+            if (constants.Contains((read.Groups["type"].Value, read.Groups["name"].Value)))
+                yield return read.Groups["type"].Value;
+
+        foreach (Match name in NameOf().Matches(code))
+            foreach (var part in name.Groups["path"].Value.Split('.'))
+                yield return part;
+
+        foreach (Match import in StaticUsing().Matches(code))
+            yield return import.Groups["type"].Value;
+    }
+
+    /// <summary>A type's name as source writes it, without the count of its type arguments.</summary>
+    private static string Short(Type type) => type.Name.Split('`')[0];
+
+    /// <summary>A string or a comment, whichever starts first, so neither is looked for inside the other.</summary>
+    [GeneratedRegex(""""
+        """[\s\S]*?"""|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*[\s\S]*?\*/
+        """")]
+    private static partial Regex StringOrComment();
+
+    /// <summary>Overlapping, so <c>Gallery.PresetThumbnails.Width</c> is read at each of its dots.</summary>
+    [GeneratedRegex(@"\b(?<type>[A-Z]\w*)(?=\s*\.\s*(?<name>\w+))")]
+    private static partial Regex MemberRead();
+
+    [GeneratedRegex(@"\bnameof\(\s*(?<path>[\w.]+)")]
+    private static partial Regex NameOf();
+
+    [GeneratedRegex(@"^\s*using\s+static\s+Flyback\.Editor\.(?:\w+\.)*(?<type>\w+)\s*;", RegexOptions.Multiline)]
+    private static partial Regex StaticUsing();
 
     private static bool Allowed(string from, string to) => from == to || Rank(to) < Rank(from);
 

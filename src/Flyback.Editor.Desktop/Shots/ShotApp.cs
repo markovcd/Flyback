@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Flyback.Editor.Controls;
 using Flyback.Ui.Controls;
 
 namespace Flyback.Editor.Desktop.Shots;

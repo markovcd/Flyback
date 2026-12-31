@@ -64,3 +64,11 @@ named through no `using` at all, still counts.
   in `Files`.
 - `Shell.FileKind` shares a name with the extras' `FileKind`, so the inspector's file
   rows name the extras' one through an alias.
+
+## Amendment, 2026-12-31: constants are read from the source
+
+The compiler copies a constant's value, and a `nameof`'s text, to where it is read and
+keeps no name, so the compiled editor cannot show that a folder reads one from above it.
+`FolderLayeringTests` reads those, and a `using static`, from the source files, and holds
+them to the same order. `EditorTheme` is in `Controls`, since it styles the toolbar's
+buttons by the class `ToolbarButtons` names.
