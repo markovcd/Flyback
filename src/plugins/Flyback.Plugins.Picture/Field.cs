@@ -15,12 +15,12 @@ namespace Flyback.Plugins.Picture;
 /// how far away the edge is, which is the number every soft edge is made of. A
 /// distance composes: union is the smaller of two, intersection the larger,
 /// growing is subtracting, and an outline is the distance with its sign thrown
-/// away. <see cref="CombineModule"/> and <see cref="FillModule"/> are those
-/// sentences written out, and neither knows which shape it was given.
+/// away. Combine and Fill are those sentences written out, and neither knows
+/// which shape it was given.
 /// </para>
 /// <para>
-/// What comes out of a shape is not something to look at until a
-/// <see cref="FillModule"/> has turned it into ink: patched straight into a color
+/// What comes out of a shape is not something to look at until a Fill has
+/// turned it into ink: patched straight into a color
 /// it reads as a gradient centered on the form.
 /// </para>
 /// </remarks>

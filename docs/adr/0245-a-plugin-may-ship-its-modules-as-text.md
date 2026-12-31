@@ -64,5 +64,24 @@ them takes about a third longer to compile, a millisecond or two on the largest 
   held any number.
 - Decay's memory is three loops rather than three cells of its own, and they cost the picture
   nothing.
-- `ModuleCategories.Timing` and `NodeCatalog.Freq` are named by no plugin here any more and stay
-  in the contract, promised in `ContractSurfaceTests`.
+- `ModuleCategories.Timing`, `ModuleCategories.Color` and `NodeCatalog.Freq` are named by no plugin
+  here any more and stay in the contract, promised in `ContractSurfaceTests`.
+
+**So are fifteen of Picture's eighteen.** Each draws the same bytes at the same speed as the C# one,
+and the sixty-five presets still play and draw the same. Three stay in C#:
+
+- **Text** draws from a font worked out as a table, and **Plot** reads its input at other moments
+  than now. The text can say neither.
+- **Raymarch** can be written, and draws the same at the same speed, but its body is 1,200 modules
+  at 64 steps. Preparing the patch after an edit then takes 6 to 26 ms where
+  the C# takes 1 to 2.5, and the first time a third of a second where the C# takes 20 ms.
+
+What a person may notice of the fifteen:
+
+- A setting's choices read "4" and not "4 octaves", under the setting's own name.
+- A plain number wired into the color of a Grade or a Layer stays one number where the C# made it
+  three equal ones. The picture is the same; the sound, which hears a color's brightness, differs by
+  a rounding in the sixteenth decimal place at most.
+
+A setting saved as something the module does not offer takes the nearest number that it does, or the
+default, for an installed pack's module too (`ExtraField.Choice`).

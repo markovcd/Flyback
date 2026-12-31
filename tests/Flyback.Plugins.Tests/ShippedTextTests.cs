@@ -16,6 +16,7 @@ public class ShippedTextTests
     [Theory]
     [InlineData("Effects", "flyback.effects", 4)]
     [InlineData("Voice", "flyback.voice", 12)]
+    [InlineData("Picture", "flyback.picture", 15)]
     public void Read_as_a_pack_it_offers_the_plugins_modules_by_the_same_ids_with_the_same_sockets(string plugin, string id, int count)
     {
         var written = Written(plugin, id);
@@ -35,6 +36,7 @@ public class ShippedTextTests
     [Theory]
     [InlineData("Effects", "flyback.effects")]
     [InlineData("Voice", "flyback.voice")]
+    [InlineData("Picture", "flyback.picture")]
     public void Each_says_what_its_inputs_are_for_and_belongs_to_no_pack(string plugin, string id)
     {
         foreach (var shipped in Written(plugin, id).Select(d => Plugins.Get(d.TypeId).ShouldNotBeNull()))
@@ -62,6 +64,21 @@ public class ShippedTextTests
     [InlineData("flyback.voice.bell", "in follows the clock", "freq 440 20..4000 from 20", "level 1 0..1", "ratio 2.76 0.25..16", "index 0.3 0..2")]
     [InlineData("flyback.voice.fm", "in follows the clock", "freq 440 20..4000 from 20", "level 1 0..1", "tone 1 0..2", "ratio2 1 0.25..16", "ratio3 2 0.25..16", "ratio4 3 0.25..16", "index2 0.4 0..2", "index3 0.2 0..2", "index4 0 0..2")]
     [InlineData("flyback.voice.hiss", "in follows the clock", "level 1 0..1", "cutoff 8000 20..12000 from 20", "resonance 0.2 0..1", "gain 1 0..4", "seed 0 0..16 Integer")]
+    [InlineData("flyback.picture.circle", "x follows x", "y follows y", "radius 0.5 0..2")]
+    [InlineData("flyback.picture.box", "x follows x", "y follows y", "width 0.5 0..2", "height 0.5 0..2", "corner 0 0..1")]
+    [InlineData("flyback.picture.polygon", "x follows x", "y follows y", "radius 0.5 0..2", "sides 5 3..16 Integer")]
+    [InlineData("flyback.picture.star", "x follows x", "y follows y", "radius 0.5 0..2", "points 5 2..16 Integer", "sharpness 0.45 0..1")]
+    [InlineData("flyback.picture.arc", "x follows x", "y follows y", "radius 0.5 0..2", "sweep 0.75 0..1", "width 0.1 0..1")]
+    [InlineData("flyback.picture.line", "x follows x", "y follows y", "x1 -0.5 -2..2", "y1 -0.3 -2..2", "x2 0.5 -2..2", "y2 0.3 -2..2", "width 0.02 0..0.5")]
+    [InlineData("flyback.picture.combine", "a 0 -2..2", "b 0 -2..2", "smoothness 0 0..1")]
+    [InlineData("flyback.picture.fill", "distance 0 -2..2", "softness 0.01 0..0.5", "width 0.02 0..1")]
+    [InlineData("flyback.picture.palette", "t 0 0..1", "cycles 1 0..8", "spread 0.33333334 0..1", "brightness 0.5 0..1", "contrast 0.5 0..1")]
+    [InlineData("flyback.picture.hsv", "color 0 -4..4 Color")]
+    [InlineData("flyback.picture.grade", "color 0 -4..4 Color", "saturation 1 0..3", "contrast 1 0..4", "gamma 1 0.1..4")]
+    [InlineData("flyback.picture.posterise", "color 0 -4..4 Color", "levels 4 2..32 Integer")]
+    [InlineData("flyback.picture.layer", "base 0 -4..4 Color", "top 0 -4..4 Color", "amount 1 0..1")]
+    [InlineData("flyback.picture.fractal", "x follows x", "y follows y", "z 0 -4..4", "scale 2 0..32", "roughness 0.5 0..1")]
+    [InlineData("flyback.picture.cells", "x follows x", "y follows y", "z 0 -4..4", "scale 4 0..32", "jitter 1 0..1")]
     public void It_has_these_inputs(string typeId, params string[] expected) =>
         Plugins.Get(typeId).ShouldNotBeNull().Inputs.Select(ShippedText.Said).ShouldBe(expected);
 
@@ -83,6 +100,21 @@ public class ShippedTextTests
     [InlineData("flyback.voice.bell", "out 0 -4..4")]
     [InlineData("flyback.voice.fm", "out 0 -4..4")]
     [InlineData("flyback.voice.hiss", "out 0 -4..4")]
+    [InlineData("flyback.picture.circle", "distance 0 -2..2")]
+    [InlineData("flyback.picture.box", "distance 0 -2..2")]
+    [InlineData("flyback.picture.polygon", "distance 0 -2..2")]
+    [InlineData("flyback.picture.star", "distance 0 -2..2")]
+    [InlineData("flyback.picture.arc", "distance 0 -2..2")]
+    [InlineData("flyback.picture.line", "distance 0 -2..2", "along 0 0..1")]
+    [InlineData("flyback.picture.combine", "union 0 -2..2", "intersection 0 -2..2", "difference 0 -2..2")]
+    [InlineData("flyback.picture.fill", "fill 0 0..1", "outline 0 0..1")]
+    [InlineData("flyback.picture.palette", "color 0 -4..4 Color")]
+    [InlineData("flyback.picture.hsv", "hue 0 0..1", "saturation 0 0..1", "value 0 0..1")]
+    [InlineData("flyback.picture.grade", "color 0 -4..4 Color")]
+    [InlineData("flyback.picture.posterise", "color 0 -4..4 Color")]
+    [InlineData("flyback.picture.layer", "color 0 -4..4 Color")]
+    [InlineData("flyback.picture.fractal", "smooth 0 0..1", "folded 0 0..1")]
+    [InlineData("flyback.picture.cells", "distance 0 0..1", "edge 0 0..1", "cell 0 0..1")]
     public void It_has_these_outputs(string typeId, params string[] expected) =>
         Plugins.Get(typeId).ShouldNotBeNull().Outputs.Select(ShippedText.Said).ShouldBe(expected);
 }

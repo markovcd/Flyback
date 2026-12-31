@@ -196,6 +196,7 @@ public class ContractSurfaceTests
     {
         ["Flyback.Core.Graph.NodeCatalog.MaxParts"] = "How many parts an ArrangementExtra a plugin declares may have.",
         ["Flyback.Core.Graph.ExtraState.Number"] = "Reads what a NumberField in a plugin's SettingsExtra holds, as Chosen reads a choice.",
+        ["Flyback.Core.Graph.ModuleCategories.Color"] = "The heading a plugin's own palette or grade is listed under.",
         ["Flyback.Core.Graph.ModuleCategories.TimeEffects"] = "The heading a plugin's own echo or chorus is listed under.",
         ["Flyback.Core.Graph.ModuleCategories.Timing"] = "The heading a plugin's own envelope or rhythm is listed under.",
         ["Flyback.Core.Graph.NodeCatalog.Freq"] = "The rate every oscillator and clock turns by, for a plugin's own.",

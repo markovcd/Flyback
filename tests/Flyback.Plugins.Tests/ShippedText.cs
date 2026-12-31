@@ -34,7 +34,8 @@ internal static class ShippedText
     /// </summary>
     public static string Said(PortSpec port)
     {
-        if (port.NormalledTo == NodeCatalog.Clock) return $"{port.Name} follows the clock";
+        if (port.NormalledTo is { } source)
+            return $"{port.Name} follows {(source == NodeCatalog.Clock ? "the clock" : source == NodeCatalog.Across ? "x" : "y")}";
 
         var said = FormattableString.Invariant($"{port.Name} {port.Default} {port.Min}..{port.Max}");
 

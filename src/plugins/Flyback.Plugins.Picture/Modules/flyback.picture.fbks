@@ -1,0 +1,346 @@
+pack flyback.picture 1.0.0
+
+// The Picture plugin's modules, all but Text, Plot and Raymarch.
+//
+// A shape is a signed distance: one number per point, negative inside, nought on the edge and
+// positive outside, in the units of x and y. Distances compose, so a Combine takes the smaller or
+// the larger of two and a Fill turns any of them into ink, without knowing which shape it was given.
+
+// A number of turns, in radians.
+def turns(count) = count * 6.2831855
+
+/// A circle, as the distance to its rim. Patch it into a Fill. Exact everywhere, so it smooths well in a Combine.
+/// category: Forms · words: circle, round shape
+/// glyph: M4,12 A8,8 0 1 1 20,12 A8,8 0 1 1 4,12 M13.2,12 A1.2,1.2 0 1 1 10.8,12 A1.2,1.2 0 1 1 13.2,12
+module circle(
+  x = x,
+  y = y,
+  radius = 0.5 in 0..2 "To the rim."
+) = {
+  out distance = hypot(x, y) - radius in -2..2 standard
+}
+
+/// A rectangle, as a distance, with corners that can be rounded off.
+/// category: Forms · words: rectangle, square shape
+/// glyph: M6,4 L18,4 A2,2 0 0 1 20,6 L20,18 A2,2 0 0 1 18,20 L6,20 A2,2 0 0 1 4,18 L4,6 A2,2 0 0 1 6,4 Z
+module box(
+  x = x,
+  y = y,
+  width = 0.5 in 0..2 "Half the width, reaching from the middle as a radius does.",
+  height = 0.5 in 0..2 "Half the height, reaching from the middle as a radius does.",
+  corner = 0 in 0..1 "Rounds the corners, up to a capsule and then a disc."
+) = {
+  // Built smaller by the corner's radius and grown back, which rounds it.
+  let round = clamp(corner, 0, min(width, height))
+  let past_x = abs(x) - (width - round)
+  let past_y = abs(y) - (height - round)
+
+  // Outside it is the length of what went past the walls, inside the nearest wall: one of the two is nought.
+  let outside = hypot(max(past_x, 0), max(past_y, 0))
+  let inside = min(max(past_x, past_y), 0)
+
+  out distance = outside + inside - round in -2..2 standard
+}
+
+// A bearing from straight up, folded into one wedge and measured from the wedge's middle.
+def wedge(px, py, across, half) = fract(atan2(px, py) / across) * across - half
+
+/// A regular polygon, as a distance, with a corner at the top. Costs the same at any count.
+/// category: Forms · words: polygon shape
+/// glyph: M12,3 L20.5,9.2 L17.3,19.3 L6.7,19.3 L3.5,9.2 Z
+module polygon(
+  x = x,
+  y = y,
+  radius = 0.5 in 0..2 "To the corners, so it touches a Circle of the same radius.",
+  sides = 5 in 3..16 as whole "Rounded down and never below three, so the knob steps between whole polygons."
+) = {
+  let across = 6.2831855 / max(floor(sides), 3)
+  let half = across * 0.5
+
+  // The flats are nearer than the corners by the cosine of half a wedge.
+  out distance = cos(wedge(x, y, across, half)) * hypot(x, y) - radius * cos(half) in -2..2 standard
+}
+
+/// A star, as a distance, with a point at the top. Exact, so an outline is its stated width even at the tips.
+/// category: Forms · words: star shape
+/// glyph: M12,2.5 L14.7,9.4 L22,10 L16.4,14.8 L18.2,22 L12,17.9 L5.8,22 L7.6,14.8 L2,10 L9.3,9.4 Z
+module star(
+  x = x,
+  y = y,
+  radius = 0.5 in 0..2 "To the tips.",
+  points = 5 in 2..16 as whole "Rounded down like a Polygon's 'sides'. 2 is a lens.",
+  sharpness = 0.45 in 0..1 "From a polygon at 0 to needles at 1, growing the points."
+) = {
+  // Iñigo Quílez's star. Two edges a point is a polygon, and as many as it has points a needle.
+  let count = max(floor(points), 2)
+  let edges = clamp(math.mix(2, count, sharpness), 2, count)
+  let half = 3.1415927 / count
+  let lean = 3.1415927 / edges
+  let tip_y = radius * sin(half)
+  let edge_x = cos(lean)
+  let edge_y = sin(lean)
+
+  // Folded into the wedge one point owns, then about that wedge's middle, and taken from the tip.
+  let bearing = wedge(x, y, half * 2, half)
+  let length = hypot(x, y)
+  let from_x = length * cos(bearing) - radius * cos(half)
+  let from_y = length * abs(sin(bearing)) - tip_y
+
+  // The nearest place on the one edge left, held between the tip and the valley.
+  let along = clamp(-(from_x * edge_x + from_y * edge_y), 0, tip_y / edge_y)
+  let off_x = from_x + edge_x * along
+  let off_y = from_y + edge_y * along
+
+  out distance = hypot(off_x, off_y) * sign(off_x) in -2..2 standard
+}
+
+/// Part of a ring, as a distance, centered on the top and opening both ways, with round ends. Exact, so a sweep driven by a signal fills it like a dial.
+/// category: Forms · words: arc, ring segment
+/// glyph: M6.3,17.7 A8,8 0 1 1 17.7,17.7
+module arc(
+  x = x,
+  y = y,
+  radius = 0.5 in 0..2 "To the middle of the band.",
+  sweep = 0.75 in 0..1 "How much of the circle it covers: 0 is a dot at the top, 1 a whole ring.",
+  width = 0.1 in 0..1 "Across the band."
+) = {
+  // Iñigo Quílez's arc. The end is held just right of the middle, where a whole ring and a dot would tie.
+  let half = clamp(sweep, 0, 1) * 3.1415927
+  let end_x = max(sin(half), 0.000001)
+  let end_y = cos(half)
+  let side = abs(x)
+
+  // Within the sweep the rim is nearest, and past it the round end.
+  let within = step(end_y * side, end_x * y)
+  let rim = abs(hypot(side, y) - radius)
+  let cap = hypot(side - end_x * radius, y - end_y * radius)
+
+  out distance = math.mix(cap, rim, within) - width * 0.5 in -2..2 standard
+}
+
+/// A straight stroke from (x1, y1) to (x2, y2), as a distance, with round ends: patch it into a Fill.
+/// category: Forms · words: stroke, line segment
+/// glyph: M6,18 L18,6 M4.7,18 A1.3,1.3 0 1 1 7.3,18 A1.3,1.3 0 1 1 4.7,18 M16.7,6 A1.3,1.3 0 1 1 19.3,6 A1.3,1.3 0 1 1 16.7,6
+module line(
+  x = x,
+  y = y,
+  x1 = -0.5 in -2..2 "Where the first end is across.",
+  y1 = -0.3 in -2..2 "Where the first end is up and down.",
+  x2 = 0.5 in -2..2 "Where the second end is across.",
+  y2 = 0.3 in -2..2 "Where the second end is up and down.",
+  width = 0.02 in 0..0.5 "How far it reaches either side."
+) = {
+  let from_x = x - x1
+  let from_y = y - y1
+  let run_x = x2 - x1
+  let run_y = y2 - y1
+
+  // A line of no length divides by nought, which is nought, and so is a dot at its first end.
+  let along = clamp((from_x * run_x + from_y * run_y) / (run_x * run_x + run_y * run_y), 0, 1)
+
+  out distance = hypot(from_x - run_x * along, from_y - run_y * along) - width in -2..2 standard
+  out along in 0..1 "Runs 0 to 1 from the first end to the second, for a fade, a color or dashes."
+}
+
+// The smaller and the larger of two distances, melted together across a seam.
+def blend(a, b, seam) = {
+  let through = clamp((b - a) / seam * 0.5 + 0.5, 0, 1)
+  let dip = seam * through * (1 - through)
+  (math.mix(b, a, through) - dip, math.mix(b, a, 1 - through) + dip)
+}
+
+/// Two shapes into one, three ways. The outputs are distances, so they chain, fill or outline like any shape.
+/// category: Forms · words: join two shapes
+/// glyph: M9,7 A6,6 0 1 0 9,19 A6,6 0 1 0 9,7 M15,7 A6,6 0 1 0 15,19 A6,6 0 1 0 15,7
+module combine(
+  a = 0 in -2..2 "One shape's distance.",
+  b = 0 in -2..2 "The other shape's distance.",
+  smoothness = 0 in 0..1 "Melts the seam. At 0 it is exactly a Minimum and a Maximum."
+) = {
+  // Far under a pixel, so it is a hard edge at nought and still something to divide by.
+  let seam = max(smoothness, 0.0001)
+  let (joined, shared) = blend(a, b, seam)
+
+  // Cutting 'b' away is keeping what is outside it, and a distance negated is its shape inside out.
+  let (rest, cut) = blend(a, -b, seam)
+
+  out union = joined in -2..2 "Both shapes."
+  out intersection = shared in -2..2 "Only the overlap."
+  out difference = cut in -2..2 "'a' with 'b' cut out."
+}
+
+/// Turns a distance into ink, filled and outlined at once. Both outputs run 0 to 1, for a color's 'value' or a Mixer. Sizes are in picture units, so it looks the same at any resolution.
+/// category: Forms · words: shape into ink, outline
+/// glyph: M12,3 C16,9 19,13 19,16.5 A7,7 0 1 1 5,16.5 C5,13 8,9 12,3 Z
+module fill(
+  distance = 0 in -2..2 "The shape to fill: any shape's 'distance', or a Combine's.",
+  softness = 0.01 in 0..0.5 "How wide the edge is, on both outputs.",
+  width = 0.02 in 0..1 "How wide the outline is."
+) = {
+  let soft = softness * 0.5
+
+  // One less the ramp, which still knows inside from outside where the edge has no width.
+  out fill = 1 - smoothstep(-soft, soft, distance) in 0..1 "1 inside, 0 outside, with an edge 'softness' wide."
+  out outline = 1 - smoothstep(-soft, soft, abs(distance) - width * 0.5) in 0..1 "The shape's edge instead, 'width' across."
+}
+
+/// A signal into a color from a palette: where a hue sweep passes through every color, this passes through a handful that go together.
+/// category: Color · words: colors from a palette
+module palette(
+  t = 0 in 0..1 "Where in the palette.",
+  cycles = 1 in 0..8 "Repeats the palette across 't'.",
+  spread = 1 / 3 in 0..1 "The knob to reach for: how far apart the channels are. A third is the rainbow, small is tints of one color, 0 is gray.",
+  brightness = 0.5 in 0..1 "The palette's middle.",
+  contrast = 0.5 in 0..1 "How far either side of 'brightness' it reaches. 0 is one flat color."
+) = {
+  // Iñigo Quílez's cosine palette: one wave, read at three places.
+  let along = t * cycles
+
+  out color = rgb(
+    r: brightness + cos(turns(along)) * contrast,
+    g: brightness + cos(turns(along + spread)) * contrast,
+    b: brightness + cos(turns(along + spread * 2)) * contrast) as color "The palette's color at 't'."
+}
+
+/// A color pulled apart into hue, saturation and value, 0 to 1 each: HSV backwards. Rotate a hue by adding to it and rebuilding, key on one by thresholding, or desaturate without changing the color.
+/// name: To HSV · category: Color · words: color into hue
+module hsv(color = color "The color to read the three from.") = {
+  let of = split(color)
+  let most = max(of.r, max(of.g, of.b))
+  let chroma = most - min(of.r, min(of.g, of.b))
+
+  // Which channel is the largest, as a one and two noughts, a tie going to red and then green.
+  let is_red = step(most, of.r)
+  let is_green = step(most, of.g) * (1 - is_red)
+  let is_blue = 1 - (is_red + is_green)
+
+  // Sixths of the wheel, from where that channel's own part of it starts. A gray divides by nought, which is nought.
+  let sixths = is_red * ((of.g - of.b) / chroma)
+    + is_green * ((of.b - of.r) / chroma + 2)
+    + is_blue * ((of.r - of.g) / chroma + 4)
+
+  out hue = fract(sixths * (1 / 6)) in 0..1 "A gray's is 0, which is red: threshold 'saturation' if that matters."
+  out saturation = chroma / most in 0..1 "How much color: 0 is gray."
+  out value = most in 0..1 "Brightness: 0 is black."
+}
+
+/// Saturation, contrast and gamma, in a grading desk's order; all three at 1 is a wire.
+/// category: Color · words: saturation, contrast, gamma
+module grade(
+  color = color "The picture to grade.",
+  saturation = 1 in 0..3 "0 is grayscale, and past 1 keeps going.",
+  contrast = 1 in 0..4 "Pivots on middle gray, so black and white stay put.",
+  gamma = 1 in 0.1..4 "Above 1 deepens the shadows and leaves the highlights, for a picture that is too pale."
+) = {
+  // Brightness as the eye weighs it, which is mostly green.
+  let of = split(color)
+  let brightness = of.r * 0.2126 + of.g * 0.7152 + of.b * 0.0722
+
+  let saturated = math.mix(brightness, color, saturation)
+  let contrasted = (saturated - 0.5) * contrast + 0.5
+
+  // Held above nought, below which a power has no answer.
+  out color = pow(max(contrasted, 0), gamma) as color "The picture, graded."
+}
+
+/// Holds each channel to a few steps, turning a gradient into flat bands. The channels step apart, so the result has more than 'levels' colors. Sweep 'levels' from an oscillator to make a picture resolve.
+/// category: Color · words: fewer colors, banding
+module posterise(
+  color = color "The picture to band.",
+  levels = 4 in 2..32 as whole "Steps for each channel, black and white included, so 2 is the eight colors of a very old machine. Rounded down, never below two."
+) = {
+  // Four levels are three steps apart, and the nearest one is taken, so black and white are levels too.
+  let steps = max(floor(levels) - 1, 1)
+
+  out color = floor(color * steps + 0.5) / steps as color "The picture in flat bands."
+}
+
+/// Lays 'top' over 'base' like an image editor's layer. The mode is set on the node: normal, add, screen, multiply, overlay, difference, lighten or darken.
+/// category: Color · words: layer blend modes
+module layer(
+  base = color "The picture underneath.",
+  top = color "The picture laid over it.",
+  amount = 1 in 0..1 "How much of 'top' shows. Patch a Fill into it to show the layer only inside a shape.",
+  mode = "normal" in ["normal", "add", "multiply", "screen", "overlay", "difference", "lighten", "darken"] "How 'top' is laid over 'base', as in an image editor."
+) = {
+  let laid = if mode == "add" { base + top }
+    else if mode == "multiply" { base * top }
+    else if mode == "screen" { 1 - (1 - base) * (1 - top) }
+    else if mode == "overlay" {
+      // Multiply under the middle gray and screen over it, both doubled so they meet there.
+      math.mix(base * top * 2, 1 - (1 - base) * (1 - top) * 2, step(0.5, base))
+    }
+    else if mode == "difference" { abs(base - top) }
+    else if mode == "lighten" { max(base, top) }
+    else if mode == "darken" { min(base, top) }
+    else { top }
+
+  out color = math.mix(base, laid, clamp(amount, 0, 1)) as color "The two, laid together by the mode."
+}
+
+/// Clouds at several sizes at once: cloud, coastline, marble. Both outputs run 0 to 1. The octave count is set on the node, and each octave costs a noise lookup.
+/// category: Patterns · words: clouds, marble, coastline
+/// glyph: M12,3 L20,19 L4,19 Z M12,10 L16,17.5 L8,17.5 Z
+module fractal(
+  x = x,
+  y = y,
+  z = 0 in -4..4 "Boils it. Scaled with x and y, so fine detail churns faster.",
+  scale = 2 in 0..32 "How fine the broadest octave is.",
+  roughness = 0.5 in 0..1 "How much each octave keeps of the last: 0 is a single Clouds, 1 is sand.",
+  octaves = 4 in [1, 2, 3, 4, 5, 6, 7, 8] "How many sizes of cloud it stacks. Each costs a noise lookup."
+) = {
+  let keep = clamp(roughness, 0, 1)
+
+  // Each octave is twice as fine as the last and a share of its height, either side of nought.
+  // 'folded' adds up how far each is from the middle, so it creases where the noise crosses it.
+  let (total, creased, weight, last) = fold octave in 1..octaves from (0, 0, 0, 1) with (total, creased, weight, height) {
+    let finer = scale * pow(2, octave - 1)
+    let field = clouds(x: x, y: y, z: z * finer, scale: finer) * 2 - 1
+    (total + height * field, creased + height * abs(field), weight + height, height * keep)
+  }
+
+  out smooth = total / weight * 0.5 + 0.5 in 0..1 "The plain sum, which looks like weather."
+  out folded = creased / weight in 0..1 "Creased wherever the noise crossed its middle, like smoke or hammered metal. One minus it is ridges."
+}
+
+/// Scattered points and the distance to the nearest: cells, cracks, scales, stone, the edges smooth noise cannot make. The dearest module in the catalog: fine on the GPU, slow on the processor a command-line render uses.
+/// category: Patterns · words: cells, cracks, scales
+/// glyph: M12,2 L20,7 L20,15 L12,20 L4,15 L4,7 Z M12,2 L12,11 M4,7 L12,11 M20,7 L12,11 M12,11 L12,20 M4,15 L12,11 M20,15 L12,11
+module cells(
+  x = x,
+  y = y,
+  z = 0 in -4..4 "Drifts the points.",
+  scale = 4 in 0..32 "Cells to a unit of the picture: bigger is smaller cells.",
+  jitter = 1 in 0..1 "At 1 scatters the points, and at 0 pins them to a grid."
+) = {
+  let scatter = clamp(jitter, 0, 1)
+  let across = x * scale
+  let down = y * scale
+
+  let square_x = floor(across)
+  let square_y = floor(down)
+  let within_x = fract(across)
+  let within_y = fract(down)
+
+  // One point to a square, and the nine squares round this pixel looked through: 8 is further than any of them.
+  let (nearest, second, chosen) = fold (row, column) in [
+    (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, -1), (1, 0), (1, 1)
+  ] from (8, 8, 0) with (nearest, second, chosen) {
+    // Two lookups far apart in the noise, so a square's two numbers have nothing to do with each other.
+    let at_x = (square_x + column) * 13.7
+    let at_y = (square_y + row) * 27.3
+    let point_x = clouds(x: at_x, y: at_y, z: z, scale: 1)
+    let point_y = clouds(x: at_x + 41.9, y: at_y + 7.3, z: z, scale: 1)
+
+    let far = hypot(
+      math.mix(0.5, point_x, scatter) + column - within_x,
+      math.mix(0.5, point_y, scatter) + row - within_y)
+    let closer = 1 - step(nearest, far)
+
+    (min(nearest, far), min(second, max(nearest, far)), math.mix(chosen, point_x, closer))
+  }
+
+  out distance = nearest in 0..1 "Shades each cell outward from its point."
+  out edge = second - nearest in 0..1 "0 on the line between two cells, so a Threshold on it is a crack."
+  out cell = chosen in 0..1 "One number per cell, a flat mosaic."
+}

@@ -3,23 +3,23 @@ using Flyback.Plugins;
 using Flyback.Plugins.Picture;
 
 // Every module Register adds, so it can be listed before the plugin runs.
-[assembly: FlybackModule(CircleModule.TypeId, "Circle")]
-[assembly: FlybackModule(BoxModule.TypeId, "Box")]
-[assembly: FlybackModule(PolygonModule.TypeId, "Polygon")]
-[assembly: FlybackModule(StarModule.TypeId, "Star")]
-[assembly: FlybackModule(ArcModule.TypeId, "Arc")]
-[assembly: FlybackModule(LineModule.TypeId, "Line")]
+[assembly: FlybackModule("flyback.picture.circle", "Circle")]
+[assembly: FlybackModule("flyback.picture.box", "Box")]
+[assembly: FlybackModule("flyback.picture.polygon", "Polygon")]
+[assembly: FlybackModule("flyback.picture.star", "Star")]
+[assembly: FlybackModule("flyback.picture.arc", "Arc")]
+[assembly: FlybackModule("flyback.picture.line", "Line")]
 [assembly: FlybackModule(TextModule.TypeId, "Text")]
 [assembly: FlybackModule(PlotModule.TypeId, "Plot")]
-[assembly: FlybackModule(CombineModule.TypeId, "Combine")]
-[assembly: FlybackModule(FillModule.TypeId, "Fill")]
-[assembly: FlybackModule(PaletteModule.TypeId, "Palette")]
-[assembly: FlybackModule(HsvModule.TypeId, "To HSV")]
-[assembly: FlybackModule(GradeModule.TypeId, "Grade")]
-[assembly: FlybackModule(PosteriseModule.TypeId, "Posterise")]
-[assembly: FlybackModule(LayerModule.TypeId, "Layer")]
-[assembly: FlybackModule(FractalModule.TypeId, "Fractal")]
-[assembly: FlybackModule(CellsModule.TypeId, "Cells")]
+[assembly: FlybackModule("flyback.picture.combine", "Combine")]
+[assembly: FlybackModule("flyback.picture.fill", "Fill")]
+[assembly: FlybackModule("flyback.picture.palette", "Palette")]
+[assembly: FlybackModule("flyback.picture.hsv", "To HSV")]
+[assembly: FlybackModule("flyback.picture.grade", "Grade")]
+[assembly: FlybackModule("flyback.picture.posterise", "Posterise")]
+[assembly: FlybackModule("flyback.picture.layer", "Layer")]
+[assembly: FlybackModule("flyback.picture.fractal", "Fractal")]
+[assembly: FlybackModule("flyback.picture.cells", "Cells")]
 [assembly: FlybackModule(RaymarchModule.TypeId, "Raymarch")]
 
 namespace Flyback.Plugins.Picture;
@@ -32,7 +32,9 @@ namespace Flyback.Plugins.Picture;
 /// Every module here is arithmetic over ops the engine already has — none
 /// reaches for a table, a cell or a delay line, and the picture Text reads is a
 /// texture there — so all cost the same at either sink and all survive to the
-/// shader.
+/// shader. Each is written in the text language but three: Text reads a font it
+/// draws itself, Plot reads its input at other moments than now, and Raymarch
+/// takes a thousand modules to say, which is slow to compile at every edit.
 /// <para>
 /// The three gaps are three different kinds of missing. There was nothing to draw
 /// — every field in the catalog is infinite, so a patch could make a texture of
@@ -57,28 +59,13 @@ public sealed class PicturePlugin : IFlybackPlugin
 
     public void Register(IPluginRegistry registry)
     {
+        var written = ModuleText.Modules(typeof(PicturePlugin).Assembly, "flyback.picture.fbks");
+        var combine = written.TakeWhile(module => module.Name != "Combine").Count();
+
+        // In the order the palette lists them: the shapes, what is made of shapes, colors, patterns.
         registry.AddModules(
             Provider,
-            [
-                CircleModule.Definition,
-                BoxModule.Definition,
-                PolygonModule.Definition,
-                StarModule.Definition,
-                ArcModule.Definition,
-                LineModule.Definition,
-                TextModule.Definition,
-                PlotModule.Definition,
-                CombineModule.Definition,
-                FillModule.Definition,
-                PaletteModule.Definition,
-                HsvModule.Definition,
-                GradeModule.Definition,
-                PosteriseModule.Definition,
-                LayerModule.Definition,
-                FractalModule.Definition,
-                CellsModule.Definition,
-                RaymarchModule.Definition,
-            ]);
+            [.. written.Take(combine), TextModule.Definition, PlotModule.Definition, .. written.Skip(combine), RaymarchModule.Definition]);
 
         registry.AddPresets(
         [
