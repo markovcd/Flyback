@@ -1754,7 +1754,7 @@ public sealed class EditorDriver(PatchContext context, HeadlessTurn turn) : Head
 
     /// <summary>Opens a shared preset's file as a page sent one by <c>?file=</c> does, and answers whether it opened.</summary>
     public bool OpenShared(string name, string fileName, byte[] bytes) =>
-        Run(() => Service<Editor.Gallery.PresetSlot>().OpenSharedAsync(name, fileName, bytes));
+        Run(() => Service<Editor.Gallery.SharedPresets>().OpenAsync(name, fileName, bytes));
 
     /// <summary>Presses Ctrl+V in the text view, with the caret at the end of the text.</summary>
     public void PasteIntoText() =>

@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia.Controls;
 using Flyback.Core.Graph;
 using Flyback.Editor.Assist;
@@ -7,12 +6,9 @@ using Flyback.Editor.Controls;
 using Flyback.Editor.Files;
 using Flyback.Editor.Hubs;
 using Flyback.Editor.Notices;
-using Flyback.Editor.PluginPackages;
 using Flyback.Editor.Shell;
 using Flyback.Editor.Site;
 using Flyback.Editor.Statistics;
-using Flyback.Engine.Graph;
-using Flyback.Engine.Render;
 using Flyback.Host;
 using Flyback.Plugins.Hosting;
 using Flyback.Ui.Controls;
@@ -20,33 +16,29 @@ using Flyback.Ui.Controls;
 namespace Flyback.Editor.Gallery;
 
 /// <summary>
-/// The preset slot at the head of the toolbar, and everything the gallery it opens
-/// does: switching the patch to a preset, keeping and deleting saved ones, and
-/// opening one shared on the preset site (ADR-0148).
+/// The preset slot at the head of the toolbar: which preset is on the canvas, the
+/// gallery that changes it, and switching the patch to one (ADR-0148).
 /// </summary>
 /// <remarks>
 /// Saved presets are listed after every preset the program and its plugins offer,
-/// so the rows those are on stay put however many are saved. Saving one keeps a copy
-/// and nothing else: the patch on the canvas is still whatever document it was.
+/// so the rows those are on stay put however many are saved. Keeping and deleting
+/// those is <see cref="SavedPresets"/>', and opening a shared one <see cref="SharedPresets"/>'.
 /// </remarks>
 internal sealed class PresetSlot
-    : IReactTo<DocumentSaved>, IReactTo<TakeMarked>, IReactTo<PatchShowing>, IReactTo<HistoryChanged>, IReactTo<StartupPatchAsked>, IReactTo<ReopenAsked>
+    : IReactTo<DocumentSaved>, IReactTo<TakeMarked>, IReactTo<PatchShowing>, IReactTo<HistoryChanged>, IReactTo<StartupPatchAsked>, IReactTo<SavedPresetsChanged>
 {
     private readonly IDialog dialog;
     private readonly NodeEditor editor;
-    private readonly Document document;
     private readonly PatchFiles files;
     private readonly PluginCatalog plugins;
     private readonly ReportLine report;
     private readonly Usage usage;
     private readonly PresetGallery gallery;
     private readonly PresetAudition audition;
-    private readonly PresetLibrary saved;
-    private readonly SiteAccess site;
-    private readonly AssistantConversation conversation;
+    private readonly PresetLibrary library;
+    private readonly SavedPresets saved;
+    private readonly SharedPresets shared;
     private readonly UnsavedWork unsaved;
-    private readonly Playback playback;
-    private readonly PluginInstalls installs;
     private readonly RecordingState recording;
     private readonly AssistantPanel assistant;
     private readonly Reactions reactions;
@@ -75,32 +67,28 @@ internal sealed class PresetSlot
     /// <summary>Set while the picker is put back, whose own handler would otherwise rebuild the patch.</summary>
     private bool restoring;
 
-    /// <param name="saved">
+    /// <param name="library">
     /// The presets somebody saved, or null for a window that keeps none — every test
     /// that did not ask for a folder, which must not see the ones on the machine
     /// running it.
     /// </param>
-    /// <param name="site">Where the gallery asks for shared presets.</param>
+    /// <param name="saved">Keeps the patch on the canvas as a preset, and deletes one.</param>
+    /// <param name="shared">Opens a preset from the preset site, and says where the gallery asks for them.</param>
     /// <param name="unsaved">The question every route out of a patch asks first.</param>
-    /// <param name="playback">Puts a patch that has just arrived on the canvas, from its beginning.</param>
-    /// <param name="installs">Offers the plugins a shared preset that could not be opened is short of.</param>
     /// <param name="assistant">Writes out a prompt typed in the gallery, and is sent it once the patch is empty.</param>
     /// <param name="reactions">Asks for the assistant's column, which a prompt sent from the gallery needs open.</param>
     public PresetSlot(
         NodeEditor editor,
-        Document document,
         PluginCatalog plugins,
         ReportLine report,
         Usage usage,
-        AssistantConversation conversation,
         PatchFiles files,
         PresetGallery gallery,
         PresetAudition audition,
-        PresetLibrary saved,
-        SiteAccess site,
+        PresetLibrary library,
+        SavedPresets saved,
+        SharedPresets shared,
         UnsavedWork unsaved,
-        Playback playback,
-        PluginInstalls installs,
         RecordingState recording,
         AssistantPanel assistant,
         Reactions reactions,
@@ -110,19 +98,16 @@ internal sealed class PresetSlot
         this.reactions = reactions;
         this.dialog = dialog;
         this.editor = editor;
-        this.document = document;
         this.files = files;
         this.plugins = plugins;
         this.report = report;
         this.usage = usage;
         this.gallery = gallery;
         this.audition = audition;
+        this.library = library;
         this.saved = saved;
-        this.site = site;
-        this.conversation = conversation;
+        this.shared = shared;
         this.unsaved = unsaved;
-        this.playback = playback;
-        this.installs = installs;
         this.recording = recording;
 
         offered = Ordered();
@@ -198,7 +183,7 @@ internal sealed class PresetSlot
     public PatchPreset? Showing => offered.ElementAtOrDefault(showing);
 
     /// <summary>Every preset the gallery and the "Startup patch" list offer, in <see cref="PresetLibrary.Ordered"/>'s order.</summary>
-    public List<PatchPreset> Ordered() => PresetLibrary.Ordered(plugins.Presets, saved);
+    public List<PatchPreset> Ordered() => PresetLibrary.Ordered(plugins.Presets, library);
 
     /// <summary>
     /// Picks the startup patch from the same gallery, with nothing in it to save or
@@ -214,7 +199,7 @@ internal sealed class PresetSlot
             [.. plugins.Presets],
             named,
             pointedAt: audition.PointedAt,
-            yours: Yours()?.ToPickFrom(),
+            yours: saved.Yours()?.ToPickFrom(),
             use: "Open on this one");
 
         var chosen = await dialog.Show("Startup patch", built.Tiles, fill: true, wide: true);
@@ -243,11 +228,11 @@ internal sealed class PresetSlot
     {
         var at = PresetLibrary.Opening(offered, chosen);
 
-        Patch opened;
+        ArrivingPatch opened;
 
         try
         {
-            opened = Arrive(offered[at]);
+            opened = Read(offered[at]);
         }
         catch (Exception ex)
         {
@@ -257,8 +242,10 @@ internal sealed class PresetSlot
             report.Say($"Could not open the '{offered[at].Name}' preset: {ex.Message}");
 
             at = PresetLibrary.Opening(offered, "");
-            opened = Arrive(offered[at]);
+            opened = Read(offered[at]);
         }
+
+        files.Became(opened);
 
         // Set before the patch, whose first play says which preset it is, and
         // before the picker's own index, so its handler — which rebuilds the
@@ -266,66 +253,8 @@ internal sealed class PresetSlot
         // nothing: the patch below is already built.
         showing = at;
 
-        editor.History.Open(opened);
+        editor.History.Open(opened.Patch);
         picker.SelectedIndex = at;
-    }
-
-    /// <summary>What the gallery is told about the saved run, or null where there is none.</summary>
-    public YourPresets? Yours() => !saved.Keeps
-        ? null
-        : new YourPresets(
-            () => [.. saved.All.Select(entry => entry.Preset)],
-            CheckName,
-            name => saved.Named(name) is not null,
-            Keep,
-            Remove);
-
-    /// <summary>Opens a shared preset again once what it was refused for is in.</summary>
-    public Task On(ReopenAsked notice) =>
-        notice.Reopen.Shared is { Length: > 0 } id ? OpenSharedAgainAsync(id) : Task.CompletedTask;
-
-    /// <summary>
-    /// Opens the shared preset a restart was carrying, found on the site again by its id,
-    /// or as it was kept where the site does not answer.
-    /// </summary>
-    public async Task OpenSharedAgainAsync(string id)
-    {
-        if (site.Presets() is not { } at) return;
-
-        SitePreset? shared;
-
-        try
-        {
-            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-            shared = await at.FindAsync(id, cancel.Token);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
-        {
-            if (site.Kept.Find(at.Root, id) is { } kept)
-            {
-                await OpenKeptAsync(kept);
-                return;
-            }
-
-            report.Say("The preset this was restarted for could not be fetched from the preset site again.");
-            return;
-        }
-
-        if (shared is null)
-        {
-            TakenDown(at, id, site.Kept.Find(at.Root, id)?.Name);
-            return;
-        }
-
-        await OpenSharedAsync(shared);
-    }
-
-    /// <summary>Forgets a preset the site answered it no longer has, and says so.</summary>
-    private void TakenDown(PresetSite at, string id, string? name)
-    {
-        site.Kept.Forget(at.Root, id);
-        report.Say(name is null ? "The preset this was restarted for has been taken off the preset site." : $"“{name}” has been taken off the preset site.");
     }
 
     /// <summary>Opens the gallery as the Presets button does, finishing when it is closed.</summary>
@@ -342,9 +271,9 @@ internal sealed class PresetSlot
             [.. plugins.Presets],
             current,
             pointedAt: audition.PointedAt,
-            yours: Yours(),
-            site: site.Presets(),
-            kept: site.Kept,
+            yours: saved.Yours(),
+            site: shared.Site(),
+            kept: shared.Kept,
             prompting: assistant.Ready);
         var chosen = await dialog.Show("Start from a preset", parts.Tiles, fill: true, wide: true);
 
@@ -359,12 +288,12 @@ internal sealed class PresetSlot
                 picker.SelectedIndex = offered.IndexOf(preset);
                 break;
 
-            case SitePreset shared:
-                await OpenSharedAsync(shared);
+            case SitePreset picked:
+                await shared.OpenAsync(picked);
                 break;
 
             case KeptPreset kept:
-                if (await unsaved.MayReplaceThePatchAsync()) await OpenKeptAsync(kept);
+                await shared.OpenAsync(kept);
                 break;
 
             case PromptedStart prompted:
@@ -441,20 +370,7 @@ internal sealed class PresetSlot
             // A preset from a plugin is built here, not when it was registered,
             // so this is where a plugin that offered a patch using modules it
             // failed to add finally shows up.
-            playback.Show(Arrive(preset));
-
-            // A preset has no file to have saved a conversation with, so it
-            // arrives with none — ADR-0072.
-            conversation.Open(null);
-
-            // A preset arrives as a graph and no text describes it, so the
-            // canvas owns it — ADR-0068.
-            document.DropSource();
-
-            // Unless it was picked from the text view, where it is read into
-            // text there and then: which view somebody picks a preset from
-            // says which of the two they mean to work in.
-            if (document.ShowingCode) document.ReadIntoText();
+            files.Arrive(Read(preset), intoText: true);
 
             showing = wanted;
 
@@ -484,114 +400,31 @@ internal sealed class PresetSlot
         restoring = false;
     }
 
-    private bool RefuseWhileRecording()
-    {
-        if (!recording.Running) return false;
+    private bool RefuseWhileRecording() => recording.Refuses(report, "a preset");
 
-        report.Say("Stop the recording before opening a preset.");
-        return true;
-    }
-
-    /// <summary>The patch a preset is, said to be the document on its way to the canvas.</summary>
+    /// <summary>The patch a preset is, as the document it arrives as.</summary>
     /// <remarks>
-    /// Built before it is named, so a preset that will not build leaves the title
-    /// alone. Named at all because a preset is one of the ways a patch arrives and
-    /// the only one with no file to be named after; it has no folder either. A saved
-    /// one carries what it plays, as the bundle it is, and a built one what its
-    /// assembly holds.
+    /// Named after the preset, the only way a patch arrives with no file to be named
+    /// after; it has no folder and no conversation either. A saved one carries what it
+    /// plays, as the bundle it is, and a built one what its assembly holds.
     /// </remarks>
-    private Patch Arrive(PatchPreset preset)
+    private ArrivingPatch Read(PatchPreset preset)
     {
-        if (saved.Holding(preset) is { } kept)
-        {
-            var bundle = kept.Open(plugins.Modules);
+        if (library.Holding(preset) is not { } kept)
+            return new ArrivingPatch(preset.Build(plugins.Modules), preset.Name, Files: preset.Files?.Invoke());
 
-            if (bundle.Modules is { } packed) plugins.Take(packed);
+        var bundle = kept.Open(plugins.Modules);
 
-            files.Became(
-                preset.Name,
-                beside: null,
-                bundle.Files.Count > 0 ? new BundleFiles(bundle.Files, files.SoundFolder, files.PictureFolder) : null);
+        if (bundle.Modules is { } packed) plugins.Take(packed);
 
-            return bundle.Patch;
-        }
-
-        var built = preset.Build(plugins.Modules);
-
-        files.Became(
-            preset.Name,
-            beside: null,
-            preset.Files is { } carried ? new BundleFiles(carried(), files.SoundFolder, files.PictureFolder) : null);
-
-        return built;
-    }
-
-    private (bool Allowed, string Hint) CheckName(string name)
-    {
-        if (!saved.Keeps) return (false, "");
-
-        if (name.Trim().Length == 0) return (false, "");
-
-        if (PresetLibrary.Refusal(name) is { } refused) return (false, refused);
-
-        // One name, one row: the Startup patch setting and the title both know a
-        // preset by its name alone.
-        if (plugins.Presets.Any(preset => string.Equals(preset.Name, name.Trim(), StringComparison.CurrentCultureIgnoreCase)))
-            return (false, "A built-in preset is already called that.");
-
-        return saved.Named(name) is { } already
-            ? (true, $"Replaces the “{already.Name}” saved already. It will ask first.")
-            : (true, "");
-    }
-
-    private async Task<bool> Keep(string name)
-    {
-        if (!saved.Keeps) return false;
-
-        var replacing = saved.Named(name) is not null;
-
-        try
-        {
-            var kept = await saved.SaveAsync(name, editor.History.Patch, files.Bytes(), plugins.Modules);
-
-            Refresh();
-            usage.Count(Used.KeptPreset);
-
-            report.Say(
-                replacing ? $"Replaced the preset “{kept.Name}”." : $"Saved “{kept.Name}” under Your presets.",
-                $"Saved as {kept.Path}");
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            report.Say($"Could not save the preset “{name.Trim()}”: {ex.Message}", saved.Folder);
-            return false;
-        }
-    }
-
-    private void Remove(PatchPreset preset)
-    {
-        if (saved.Holding(preset) is not { } kept) return;
-
-        try
-        {
-            saved.Remove(kept);
-            report.Say($"Deleted the preset “{kept.Name}”.");
-        }
-        catch (Exception ex)
-        {
-            report.Say($"Could not delete the preset “{kept.Name}”: {ex.Message}", kept.Path);
-        }
-
-        Refresh();
+        return new ArrivingPatch(bundle.Patch, preset.Name, Files: bundle.Files.Count > 0 ? bundle.Files : null);
     }
 
     /// <summary>
     /// Lists the presets again after one was saved or deleted, keeping the one on
     /// the canvas selected — or none, where the one on the canvas was deleted.
     /// </summary>
-    private void Refresh()
+    public Task On(SavedPresetsChanged notice)
     {
         var current = Showing;
 
@@ -603,159 +436,7 @@ internal sealed class PresetSlot
 
         picker.ItemsSource = offered;
         picker.SelectedIndex = showing;
-    }
 
-    /// <summary>
-    /// Opens a shared preset as a document named after it, with no folder of its own, as a
-    /// preset is: the kept copy where there is one, a shared file never changing, and
-    /// otherwise downloaded and kept. Asks about unsaved work first.
-    /// </summary>
-    private async Task OpenSharedAsync(SitePreset shared)
-    {
-        if (RefuseWhileRecording()) return;
-
-        if (site.Presets() is not { } at || !await unsaved.MayReplaceThePatchAsync()) return;
-
-        if (await Task.Run(() => KeptFile(at, shared)) is { } same)
-        {
-            await OpenSharedAsync(shared.Name, shared.FileName, same, new Reopen(Shared: shared.Id), $"Opened “{shared.Name}” from the preset site, as kept on this machine.");
-            return;
-        }
-
-        report.Say($"Downloading “{shared.Name}” from the preset site…");
-
-        byte[] bytes;
-        var still = StillAsync(at, shared);
-
-        try
-        {
-            bytes = await at.DownloadAsync(shared, CancellationToken.None);
-        }
-        catch (HttpRequestException ex) when (PresetSite.Gone(ex.StatusCode))
-        {
-            TakenDown(at, shared.Id, shared.Name);
-            return;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            report.Say($"Could not download “{shared.Name}”: {ex.Message}", at.Root.ToString());
-            return;
-        }
-
-        var stillBytes = await still;
-
-        await Task.Run(() => site.Kept.Keep(at.Root, shared, bytes, stillBytes));
-
-        await OpenSharedAsync(shared.Name, shared.FileName, bytes, new Reopen(Shared: shared.Id));
-    }
-
-    /// <summary>The kept copy's file, or null where there is none. The kept copy takes what the site says of it now.</summary>
-    private byte[]? KeptFile(PresetSite at, SitePreset shared)
-    {
-        if (site.Kept.Find(at.Root, shared.Id) is not { } kept || site.Kept.File(kept) is not { } bytes) return null;
-
-        site.Kept.Refresh(at.Root, shared);
-
-        return bytes;
-    }
-
-    private static async Task<byte[]?> StillAsync(PresetSite at, SitePreset shared)
-    {
-        try
-        {
-            return await at.StillAsync(shared, CancellationToken.None);
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Opens a shared preset as it was kept when it was last opened from the site.</summary>
-    private async Task OpenKeptAsync(KeptPreset kept)
-    {
-        if (await Task.Run(() => site.Kept.File(kept)) is not { } bytes)
-        {
-            report.Say($"Could not open “{kept.Name}”: what was kept of it cannot be read.");
-            return;
-        }
-
-        await OpenSharedAsync(kept.Name, kept.Preset.FileName, bytes, new Reopen(Shared: kept.Preset.Id), $"Opened “{kept.Name}” as it was kept, the preset site not answering.");
-    }
-
-    /// <summary>
-    /// Opens a shared preset's file already fetched from the preset site, as a page that
-    /// was sent one does, asking first where there is unsaved work. Answers whether it opened.
-    /// </summary>
-    public async Task<bool> OpenSharedAsync(string name, string fileName, byte[] bytes)
-    {
-        if (RefuseWhileRecording() || !await unsaved.MayReplaceThePatchAsync()) return false;
-
-        return await OpenSharedAsync(name, fileName, bytes, new Reopen());
-    }
-
-    /// <summary>What a restart opens to bring a shared preset back: it again, where the site named it.</summary>
-    private static Reopen? Shared(Reopen reopen) => reopen.Shared is { Length: > 0 } ? reopen : null;
-
-    /// <param name="opened">What the status bar says once it is open, where it is not the usual.</param>
-    private async Task<bool> OpenSharedAsync(string name, string fileName, byte[] bytes, Reopen reopen, string? opened = null)
-    {
-        if (RefuseWhileRecording()) return false;
-
-        try
-        {
-            Patch patch;
-            string? savedConversation = null;
-
-            if (PatchFileKinds.Bundled(fileName))
-            {
-                var bundle = PatchBundle.Read(new MemoryStream(bytes, writable: false), plugins.Modules);
-
-                if (bundle.Load is { IsComplete: false } lacking)
-                {
-                    report.Say($"Not opened. {lacking.Summary}", lacking.Detail);
-                    await installs.OfferMissingAsync(lacking, reopen);
-                    return false;
-                }
-
-                if (bundle.Modules is { } carried) plugins.Take(carried);
-
-                files.Became(name, beside: null, new BundleFiles(bundle.Files, files.SoundFolder, files.PictureFolder), Shared(reopen));
-                patch = bundle.Patch;
-                savedConversation = bundle.Conversation;
-            }
-            else
-            {
-                var loaded = PatchIO.Read(Encoding.UTF8.GetString(bytes), plugins.Modules);
-
-                if (!loaded.IsComplete)
-                {
-                    report.Say($"Not opened. {loaded.Summary}", loaded.Detail);
-                    await installs.OfferMissingAsync(loaded, reopen);
-                    return false;
-                }
-
-                files.Became(name, beside: null, reopen: Shared(reopen));
-                patch = loaded.Patch;
-            }
-
-            usage.Count(Used.Opened);
-            usage.Count(Used.Shared);
-
-            playback.Show(patch);
-            document.DropSource();
-            this.conversation.Open(savedConversation);
-
-            // Read into text where it was picked from the text view, as a preset is.
-            if (document.ShowingCode) document.ReadIntoText();
-
-            report.Say(opened ?? $"Opened “{name}” from the preset site.");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            report.Say($"Could not open “{name}”: {ex.Message}");
-            return false;
-        }
+        return Task.CompletedTask;
     }
 }

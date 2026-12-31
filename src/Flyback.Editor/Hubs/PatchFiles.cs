@@ -178,7 +178,7 @@ internal sealed class PatchFiles
     /// document now.
     /// </summary>
     /// <remarks>
-    /// Deliberately smaller than <see cref="Became"/>: a save changes what the
+    /// Deliberately smaller than <see cref="Became(string?, string?, BundleFiles?, Reopen?)"/>: a save changes what the
     /// patch is called and which kind of file it is and nothing else — what it
     /// carries is still the only copy of those files.
     /// </remarks>
@@ -203,8 +203,8 @@ internal sealed class PatchFiles
     /// <paramref name="text"/>, or null — including for a file with no path on this
     /// machine, which has nothing to be found by.
     /// </summary>
-    private string? ConversationFor(IStorageFile file, string text) =>
-        file.TryGetLocalPath() is { } path ? conversations.Find(path, text) : null;
+    private string? ConversationFor(string? path, string text) =>
+        path is null ? null : conversations.Find(path, text);
 
     /// <summary>
     /// Puts the conversation about this patch beside the file it has just been
@@ -252,62 +252,138 @@ internal sealed class PatchFiles
     /// </summary>
     public async Task OpenFileAsync(IStorageFile file)
     {
-        // A pack added since the module list was built is one the file may use.
-        packs.Refresh();
-
-        if (PatchFileKinds.Bundled(file.Name))
-        {
-            await OpenBundleAsync(file);
-            return;
-        }
-
         if (PatchFileKinds.Sourced(file.Name))
         {
             await OpenSourceAsync(file);
             return;
         }
 
+        var bundle = PatchFileKinds.Bundled(file.Name);
+
         try
         {
-            await using var stream = await file.OpenReadAsync();
-            using var reader = new StreamReader(stream);
-            var text = await reader.ReadToEndAsync();
-            var loaded = PatchIO.Read(text, plugins.Modules);
+            using var bytes = new MemoryStream();
 
-            // A patch short of a module would open with holes in it and compile
-            // to something that is not what was saved. Better to refuse it and
-            // say what is missing, leaving what is open where it was.
-            if (!loaded.IsComplete)
-            {
-                report.Say($"Not opened. {loaded.Summary}", loaded.Detail);
-                await reactions.RaiseAsync(new PluginsMissing(loaded, new Reopen(Path: file.TryGetLocalPath())));
-                return;
-            }
+            await using (var stream = await file.OpenReadAsync()) await stream.CopyToAsync(bytes);
 
-            // Everything that says which document this is, before the patch it is
-            // about — see Became.
-            Became(
+            var opened = await OpenAsync(new PatchBytes(
                 Path.GetFileNameWithoutExtension(file.Name),
-                Path.GetDirectoryName(file.TryGetLocalPath()),
-                reopen: Opened(file));
+                file.Name,
+                bytes.ToArray(),
+                file.TryGetLocalPath(),
+                Opened(file)));
 
-            usage.Count(Used.Opened);
-
-            // Whatever preset the list still showed is not this patch.
-            playback.Show(loaded.Patch);
-
-            // Whatever was said about this patch was kept beside it, if anything
-            // was and the file is still what it was saved as — ADR-0072.
-            conversation.Open(ConversationFor(file, text));
-
-            // A patch file is the document, so the graph owns it — ADR-0068.
-            document.DropSource();
+            if (bundle && opened is { } held) report.Say(Carrying(file.Name, held));
         }
         catch (Exception ex)
         {
-            report.Say($"Could not open patch: {ex.Message}");
+            report.Say($"Could not open {(bundle ? "bundle" : "patch")}: {ex.Message}");
         }
     }
+
+    /// <summary>What opening the bundle <paramref name="file"/> says it brought.</summary>
+    private static string Carrying(string file, LoadedBundle bundle)
+    {
+        var packs = bundle.Packs is [_, ..] carried
+            ? $" Using {string.Join(", ", carried.Select(p => $"{p.Id} {p.Version}"))} from the bundle, not installed here."
+            : "";
+
+        return (bundle.Files.Count == 0
+            ? $"Opened {file}."
+            : $"Opened {file}, carrying {bundle.Files.Count} file(s).") + packs;
+    }
+
+    /// <summary>
+    /// Opens a patch or a bundle already read, whichever its file name says, as the
+    /// document: a file from this machine and one the preset site shared alike.
+    /// </summary>
+    /// <remarks>
+    /// Refused whole where it is short of a module, before anything says this is the
+    /// document: opened with holes in it, the next save would write those over the real
+    /// one. What is missing is said, and offered. Throws where the bytes do not read,
+    /// since what to call the file is the caller's to word.
+    /// <para>
+    /// A bundle's files are held as they came and written nowhere until a save, see
+    /// <see cref="Carried"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="intoText">Whether a patch opened from the text view is read into text there, as <see cref="Arrive"/> says.</param>
+    /// <returns>What was opened, or null where it was refused.</returns>
+    public async Task<LoadedBundle?> OpenAsync(PatchBytes file, bool intoText = false)
+    {
+        // A pack added since the module list was built is one the file may use.
+        packs.Refresh();
+
+        var bundled = PatchFileKinds.Bundled(file.FileName);
+        var text = bundled ? null : file.Text();
+        LoadedBundle read;
+
+        if (text is null)
+        {
+            read = PatchBundle.Read(new MemoryStream(file.Bytes, writable: false), plugins.Modules);
+        }
+        else
+        {
+            var load = PatchIO.Read(text, plugins.Modules);
+            read = new LoadedBundle(load.Patch, new Dictionary<string, byte[]>(), Load: load);
+        }
+
+        if (read.Load is { IsComplete: false } lacking)
+        {
+            report.Say($"Not opened. {lacking.Summary}", lacking.Detail);
+            await reactions.RaiseAsync(new PluginsMissing(lacking, file.Reopen ?? new Reopen()));
+            return null;
+        }
+
+        // Packs the bundle carries that are not installed join the module list for this run.
+        if (read.Modules is { } carried) plugins.Take(carried);
+
+        usage.Count(Used.Opened);
+
+        Arrive(
+            new ArrivingPatch(
+                read.Patch,
+                file.Name,
+                Path.GetDirectoryName(file.Path),
+                bundled ? read.Files : null,
+                file.Reopen,
+                // A bundle carries its conversation inside it; a patch file's was kept
+                // beside it, if the file is still what it was saved as (ADR-0072).
+                text is null ? read.Conversation : ConversationFor(file.Path, text)),
+            intoText);
+
+        return read;
+    }
+
+    /// <summary>
+    /// Puts a patch that has just been read or built on the canvas from its beginning, as
+    /// the document: its name and files, then the patch, then what was said about it.
+    /// </summary>
+    /// <remarks>It arrives as a graph and no text describes it, so the canvas owns it (ADR-0068).</remarks>
+    /// <param name="intoText">
+    /// Whether it is read into text there and then where the text view is showing: which view a
+    /// preset is picked from says which of the two somebody means to work in.
+    /// </param>
+    public void Arrive(ArrivingPatch arriving, bool intoText = false)
+    {
+        Became(arriving);
+        playback.Show(arriving.Patch);
+        document.DropSource();
+        conversation.Open(arriving.Conversation);
+
+        if (intoText && document.ShowingCode) document.ReadIntoText();
+    }
+
+    /// <summary>
+    /// The document is <paramref name="arriving"/> from here on, for whoever puts its patch on
+    /// the canvas themselves. A bundle answers for its own files first and falls through to the
+    /// folder it was opened from.
+    /// </summary>
+    public void Became(ArrivingPatch arriving) => Became(
+        arriving.Name,
+        arriving.Beside,
+        arriving.Files is { } files ? new BundleFiles(files, SoundFolder, PictureFolder) : null,
+        arriving.Reopen);
 
     /// <summary>
     /// Writes the patch and everything it names into one file, which is a save like
@@ -568,6 +644,10 @@ internal sealed class PatchFiles
             using var reader = new StreamReader(stream);
 
             var text = await reader.ReadToEndAsync();
+
+            // A pack added since the module list was built is one the text may use.
+            packs.Refresh();
+
             var load = PatchLanguage.Build(text);
 
             // A pack is installed rather than opened: it holds modules, not a patch.
@@ -604,90 +684,13 @@ internal sealed class PatchFiles
             document.TakeSource(text);
 
             // Kept beside the file, as for a patch file — ADR-0072.
-            conversation.Open(ConversationFor(file, text));
+            conversation.Open(ConversationFor(file.TryGetLocalPath(), text));
 
             report.Say($"Opened {file.Name}. The text is the document; the canvas shows what it builds.");
         }
         catch (Exception ex)
         {
             report.Say($"Could not open the text: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Opens a bundle by unpacking it into a folder beside itself and opening what
-    /// comes out.
-    /// </summary>
-    /// <remarks>
-    /// Unpacked rather than read where it lies, which the command line does
-    /// instead: that draws a bundle and writes nothing, where this is somebody
-    /// about to change the patch, so the files it names have to be files they can
-    /// find and save beside. Nothing is written until they save — the files are
-    /// held as they came, see <see cref="Carried"/>. Where a loose patch is opened
-    /// from is left alone, because a bundle has no folder to measure from.
-    /// </remarks>
-    private async Task OpenBundleAsync(IStorageFile file)
-    {
-        try
-        {
-            LoadedBundle bundle;
-
-            await using (var reading = await file.OpenReadAsync())
-            {
-                // Copied out of the stream first, because a zip is read by
-                // seeking about in it and what a picker hands back is not always
-                // something that can be.
-                using var whole = new MemoryStream();
-
-                await reading.CopyToAsync(whole);
-                whole.Position = 0;
-
-                bundle = PatchBundle.Read(whole, plugins.Modules);
-            }
-
-            // Refused for the reason a loose patch is, and before anything says
-            // this is the document: opened with holes in it — or empty, which is
-            // how a later version's reads — it would take the bundle's name, and
-            // the next save would write that over the real one.
-            if (bundle.Load is { IsComplete: false } lacking)
-            {
-                report.Say($"Not opened. {lacking.Summary}", lacking.Detail);
-                await reactions.RaiseAsync(new PluginsMissing(lacking, new Reopen(Path: file.TryGetLocalPath())));
-                return;
-            }
-
-            // Packs the bundle carries that are not installed join the module list for this run.
-            if (bundle.Modules is { } carried) plugins.Take(carried);
-
-            // A bundle answers for its own files first and falls through to the folder
-            // it was opened from, which is why that folder is this one's rather than
-            // whatever the last document left behind.
-            Became(
-                Path.GetFileNameWithoutExtension(file.Name),
-                Path.GetDirectoryName(file.TryGetLocalPath()),
-                new BundleFiles(bundle.Files, SoundFolder, PictureFolder),
-                reopen: Opened(file));
-
-            usage.Count(Used.Opened);
-
-            // Whatever preset the list still showed is not this patch.
-            playback.Show(bundle.Patch);
-            document.DropSource();
-
-            // A bundle carries its conversation inside it — ADR-0072.
-            conversation.Open(bundle.Conversation);
-
-            var packs = bundle.Packs is [_, ..] carriedPacks
-                ? $" Using {string.Join(", ", carriedPacks.Select(p => $"{p.Id} {p.Version}"))} from the bundle, not installed here."
-                : "";
-
-            report.Say((bundle.Files.Count == 0
-                ? $"Opened {file.Name}."
-                : $"Opened {file.Name}, carrying {bundle.Files.Count} file(s).") + packs);
-        }
-        catch (Exception ex)
-        {
-            report.Say($"Could not open bundle: {ex.Message}");
         }
     }
 
