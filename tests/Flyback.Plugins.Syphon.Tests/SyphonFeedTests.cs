@@ -17,14 +17,14 @@ public sealed class SyphonFeedTests
         var pixels = new byte[stride * height];
 
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-        {
-            var at = y * stride + x * 4;
-            pixels[at] = (byte)x;
-            pixels[at + 1] = (byte)y;
-            pixels[at + 2] = 200;
-            pixels[at + 3] = 255;
-        }
+            for (var x = 0; x < width; x++)
+            {
+                var at = y * stride + x * 4;
+                pixels[at] = (byte)x;
+                pixels[at + 1] = (byte)y;
+                pixels[at + 2] = 200;
+                pixels[at + 3] = 255;
+            }
 
         return pixels;
     }

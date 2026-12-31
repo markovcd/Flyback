@@ -72,11 +72,11 @@ public sealed unsafe class SpoutFeedTests
         var drawn = new byte[stride * height];
 
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-        {
-            var at = y * stride + x * 4;
-            (drawn[at], drawn[at + 1], drawn[at + 2], drawn[at + 3]) = ((byte)x, (byte)y, 200, 255);
-        }
+            for (var x = 0; x < width; x++)
+            {
+                var at = y * stride + x * 4;
+                (drawn[at], drawn[at + 1], drawn[at + 2], drawn[at + 3]) = ((byte)x, (byte)y, 200, 255);
+            }
 
         var name = $"Test {Guid.NewGuid():N}";
         using var feed = (SpoutFeed)new SpoutVideoOutput().Create(new VideoFormat(width, height, 30), Named(name));
