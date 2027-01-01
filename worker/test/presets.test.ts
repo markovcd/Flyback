@@ -170,6 +170,13 @@ describe("a shared preset", () => {
     expect((await askJson("/api/v1/presets?q=_")).total).toBe(0);
   });
 
+  it("is looked for by a word as long as anyone types", async () => {
+    await published("Drone", { description: "\u96e8".repeat(40) });
+
+    expect((await askJson("/api/v1/presets?q=" + encodeURIComponent("\u96e8".repeat(40)))).total).toBe(1);
+    expect((await askJson("/api/v1/presets?q=" + "a".repeat(200))).total).toBe(0);
+  });
+
   it("lists newest first, a page at a time, and a page far past the last is empty", async () => {
     for (const name of ["One", "Two", "Three"]) await published(name);
 

@@ -70,6 +70,14 @@ export async function serveMedia(env: Env, request: Request, url: URL, name: str
 
   if (!("body" in object)) return new Response(null, { status: 304, headers });
 
+  // R2 hands over the whole file for a range that starts past its end.
+  const from = /^bytes=(\d+)-/.exec(request.headers.get("Range") ?? "")?.[1];
+  if (from !== undefined && Number(from) >= object.size) {
+    await object.body.cancel();
+    headers.set("Content-Range", `bytes */${object.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+
   const range = object.range as { offset?: number; length?: number } | undefined;
   if (request.headers.has("Range") && range && range.offset !== undefined && range.length !== undefined) {
     headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${object.size}`);

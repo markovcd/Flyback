@@ -2,7 +2,7 @@ import type { Env } from "./env";
 import { attachment, badRequest, flag, json, noContent, notFound, refused, whole } from "./http";
 import { forgetRatings, type Kind, NO_RATING, type Rating, ratingOf, ratingsOf } from "./ratings";
 import { forgetReports } from "./reports";
-import { anywhere, words } from "./text";
+import { words } from "./text";
 
 const PAGE_SIZE = 24;
 
@@ -67,8 +67,8 @@ export async function page<Row extends StoredRow>(
   const bound = [...values];
 
   for (const word of words(url.searchParams.get("q"))) {
-    all.push("p.search LIKE ? ESCAPE '\\'");
-    bound.push(anywhere(word));
+    all.push("instr(p.search, ?) > 0");
+    bound.push(word);
   }
 
   const filter = "WHERE " + all.join(" AND ");

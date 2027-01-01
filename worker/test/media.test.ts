@@ -104,6 +104,20 @@ describe("a preset's render", () => {
     expect((await ask(`/media/${id}.mp3`, { headers: { "If-None-Match": etag } })).status).toBe(304);
   });
 
+  it("says how long it is to a player that asks past its end", async () => {
+    const id = await published("Drone");
+    await upload(id, "mp3", new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]));
+
+    const past = await ask(`/media/${id}.mp3`, { headers: { Range: "bytes=8-" } });
+    expect(past.status).toBe(416);
+    expect(past.headers.get("Content-Range")).toBe("bytes */8");
+
+    const last = await ask(`/media/${id}.mp3`, { headers: { Range: "bytes=-3" } });
+    expect(last.status).toBe(206);
+    expect(last.headers.get("Content-Range")).toBe("bytes 5-7/8");
+    expect(new Uint8Array(await last.arrayBuffer())).toEqual(new Uint8Array([5, 6, 7]));
+  });
+
   it("goes with the preset it is of", async () => {
     const id = await published("Drone");
     await upload(id, "webp", new Uint8Array([1]));

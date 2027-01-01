@@ -39,13 +39,9 @@ export function named(name: string | null | undefined): string | null {
 export const folded = (...parts: (string | null | undefined)[]): string =>
   parts.map((p) => (p ?? "").toLowerCase()).join("\u001f");
 
-/** The words of a search, at most eight. */
+/** The words of a search as folded keeps them, at most eight. */
 export const words = (search: string | null): string[] =>
-  (search ?? "").split(" ").map((w) => w.trim()).filter((w) => w.length > 0).slice(0, 8);
-
-/** A word to find anywhere, with LIKE's own characters escaped by a backslash. */
-export const anywhere = (word: string): string =>
-  "%" + word.toLowerCase().replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+  (search ?? "").toLowerCase().split(" ").map((w) => w.trim()).filter((w) => w.length > 0).slice(0, 8);
 
 export const SEPARATOR = "\u001f";
 export const PAIR = "\u001e";
