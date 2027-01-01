@@ -28,6 +28,13 @@ public abstract class HeadlessWindow(HeadlessTurn turn) : IDisposable
         return Headless.Run(act);
     }
 
+    /// <summary>Runs <paramref name="act"/> on the UI thread and waits for it to finish, not only to start.</summary>
+    protected void Run(Func<Task> act) => Run(async () =>
+    {
+        await act();
+        return true;
+    });
+
     protected T Run<T>(Func<Task<T>> act)
     {
         turn.Take(this);
