@@ -4,7 +4,7 @@ namespace Flyback.Engine.Tutorials;
 internal static class ShippedTutorials
 {
     /// <summary>Each tutorial's id, which is its file's name under <c>Tutorials/</c>.</summary>
-    internal static readonly string[] Order = ["first-patch", "first-sound", "seeing-a-sound", "draw-with-shapes", "beat", "play-it", "knobs-you-can-play", "music-that-writes-itself", "song-in-sections", "echo-and-space", "music-into-a-picture", "patch-as-text", "text-that-builds-itself"];
+    internal static readonly string[] Order = ["first-patch", "first-sound", "seeing-a-sound", "draw-with-shapes", "beat", "drum-machine", "play-it", "knobs-you-can-play", "switches-and-buttons", "music-that-writes-itself", "song-in-sections", "echo-and-space", "ring-a-bell", "tunnel", "music-into-a-picture", "patch-as-text", "text-that-builds-itself"];
 
     private const string Prefix = "tutorials/";
 
