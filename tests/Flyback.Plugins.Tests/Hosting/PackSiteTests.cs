@@ -83,6 +83,18 @@ public sealed class PackSiteTests
     }
 
     [Fact]
+    public async Task A_connection_lost_halfway_is_a_download_that_failed()
+    {
+        var (site, fake) = Serving(Listing(Hash(Echoes)), Encoding.UTF8.GetBytes(Echoes));
+        var cancel = TestContext.Current.CancellationToken;
+
+        var newest = (await site.NewestAsync("ada.echoes", cancel)).ShouldNotBeNull();
+        fake.Lost = true;
+
+        await Should.ThrowAsync<HttpRequestException>(() => site.DownloadAsync(newest, cancel));
+    }
+
+    [Fact]
     public async Task A_pack_whose_file_is_on_another_site_is_left_out()
     {
         var (site, _) = Serving(Listing(Hash(Echoes), "https://elsewhere.example.com/echoes.fbks"), []);
@@ -94,6 +106,9 @@ public sealed class PackSiteTests
     {
         public List<string> Asked { get; } = [];
 
+        /// <summary>Whether the connection goes halfway through a file.</summary>
+        public bool Lost { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Asked.Add(request.RequestUri!.PathAndQuery);
@@ -101,9 +116,16 @@ public sealed class PackSiteTests
             return Task.FromResult(request.RequestUri.AbsolutePath switch
             {
                 "/api/v1/packs" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(listing, Encoding.UTF8, "application/json") },
-                "/api/v1/packs/v2/file" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(file) },
+                "/api/v1/packs/v2/file" => new HttpResponseMessage(HttpStatusCode.OK) { Content = Lost ? new StreamContent(new Dropped(file[..(file.Length / 2)])) : new ByteArrayContent(file) },
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             });
         }
+    }
+
+    /// <summary>A body whose connection goes once <paramref name="came"/> has been read.</summary>
+    private sealed class Dropped(byte[] came) : MemoryStream(came)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            Position == Length ? throw new HttpIOException(HttpRequestError.ResponseEnded) : base.ReadAsync(buffer, cancellationToken);
     }
 }

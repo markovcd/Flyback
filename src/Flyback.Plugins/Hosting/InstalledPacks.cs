@@ -77,9 +77,9 @@ internal static class InstalledPacks
                 .Select(file => $"{file.Name}|{file.Length}|{file.LastWriteTimeUtc.Ticks}"));
 
     /// <summary>
-    /// Writes the pack in <paramref name="text"/> into <paramref name="folder"/> as
-    /// <c>&lt;id&gt;.fbks</c>, over any earlier version of it, once it reads cleanly against
-    /// <paramref name="modules"/>, the catalog without packs.
+    /// Writes the pack in <paramref name="text"/> into <paramref name="folder"/> over any earlier
+    /// version of it, whatever that file is called, or else as <c>&lt;id&gt;.fbks</c>, once it reads
+    /// cleanly against <paramref name="modules"/>, the catalog without packs.
     /// </summary>
     /// <returns>What was installed, or what stopped it.</returns>
     public static (PackInstalled? Installed, IReadOnlyList<string> Problems) Install(ModuleCatalog modules, string folder, string text)
@@ -88,10 +88,10 @@ internal static class InstalledPacks
 
         if (pack is null) return (null, problems);
 
-        var file = Path.Combine(folder, pack.Id + Extension);
-        var replaced = File.Exists(file) && ReadFile(file) is { } before ? VersionOf(modules, before) : null;
+        var before = Packs(modules, folder).FirstOrDefault(held => held.Id == pack.Id);
+        var file = before?.File ?? Path.Combine(folder, pack.Id + Extension);
 
-        if (replaced is null && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*" + Extension).Count() >= MostPacks)
+        if (before is null && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*" + Extension).Count() >= MostPacks)
             return (null, [$"the packs folder already holds {MostPacks}, the most it loads."]);
 
         try
@@ -104,7 +104,7 @@ internal static class InstalledPacks
             return (null, [$"it could not be written to the packs folder: {ex.Message}"]);
         }
 
-        return (new PackInstalled(pack.Id, pack.Version, replaced, [.. pack.Modules.Select(def => def.TypeId)], file), []);
+        return (new PackInstalled(pack.Id, pack.Version, before?.Version, [.. pack.Modules.Select(def => def.TypeId)], file), []);
     }
 
     /// <summary>Every pack file in <paramref name="folder"/> that reads cleanly against <paramref name="modules"/>, the catalog without packs, in file-name order.</summary>
@@ -161,13 +161,6 @@ internal static class InstalledPacks
         return offered.Count == 0 || PackModules.SourceOf(offered[0]) is not { } pack
             ? (null, ["its modules are already here."])
             : (new PackRead(pack.Id, pack.Version, offered), []);
-    }
-
-    private static string? VersionOf(ModuleCatalog modules, string text)
-    {
-        var (added, issues) = PackModules.Into(modules, text);
-
-        return issues.Count > 0 ? null : added.All.Select(PackModules.SourceOf).OfType<PackSource>().FirstOrDefault()?.Version;
     }
 
     private static PluginProblem Problem(string file, string folder, string message) =>

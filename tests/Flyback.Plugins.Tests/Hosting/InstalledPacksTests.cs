@@ -120,6 +120,19 @@ public sealed class InstalledPacksTests : IDisposable
     }
 
     [Fact]
+    public void Installing_a_new_version_replaces_the_old_whatever_its_file_is_called()
+    {
+        Write("ada.echoes (1).fbks", Echoes);
+
+        var (installed, _) = InstalledPacks.Install(Flyback.Core.Graph.NodeCatalog.BuiltIn, folder.FullName, Echoes.Replace("1.0.0", "1.1.0"));
+
+        installed.ShouldNotBeNull().Replaced.ShouldBe("1.0.0");
+        folder.GetFiles().ShouldHaveSingleItem().FullName.ShouldBe(installed.File);
+        Loaded().Problems.ShouldBeEmpty();
+        Loaded().Modules.ProviderOf("ada.echoes.wobble").ShouldBe(new("ada.echoes", "ada.echoes 1.1.0"));
+    }
+
+    [Fact]
     public void A_pack_with_a_mistake_is_not_written()
     {
         var (installed, problems) = InstalledPacks.Install(

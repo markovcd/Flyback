@@ -43,6 +43,8 @@
 - A float WAV file with a damaged sample in it plays, where every filter after it went silent.
 - A damaged patch file, or one saved with another version of a module, opens and shows as text with whatever in it still makes sense, where some stopped with an error.
 - `flyback-cli` given an empty path says so, where it stopped with a stack trace.
+- Installing a newer version of a module pack copied into the packs folder by hand replaces it, where the old one stayed in use.
+- A module pack whose download breaks off says so, where the editor stopped with an error.
 
 ## 0.15.0 — 2026-12-24
 

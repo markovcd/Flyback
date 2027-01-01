@@ -39,6 +39,7 @@ internal sealed class PackSite(HttpClient http, Uri root)
 
     /// <summary>The pack's text, refused unless it is the size and hash the site listed.</summary>
     /// <exception cref="InvalidDataException">The bytes are not the ones listed, or not text.</exception>
+    /// <exception cref="HttpRequestException">The site did not answer, or stopped halfway.</exception>
     public async Task<string> DownloadAsync(SitePack pack, CancellationToken cancel)
     {
         using var response = await http.GetAsync(pack.File, HttpCompletionOption.ResponseHeadersRead, cancel);
@@ -48,9 +49,17 @@ internal sealed class PackSite(HttpClient http, Uri root)
         if (response.Content.Headers.ContentLength is > InstalledPacks.MostBytes)
             throw new InvalidDataException($"The pack is over {InstalledPacks.MostBytes / 1024} KB.");
 
-        await using var body = await response.Content.ReadAsStreamAsync(cancel);
+        byte[] bytes;
 
-        var bytes = await PackText.ReadAsync(body, cancel);
+        try
+        {
+            await using var body = await response.Content.ReadAsStreamAsync(cancel);
+            bytes = await PackText.ReadAsync(body, cancel);
+        }
+        catch (IOException ex)
+        {
+            throw new HttpRequestException(ex.Message, ex);
+        }
 
         if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), pack.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("What was downloaded is not the pack the site lists.");
