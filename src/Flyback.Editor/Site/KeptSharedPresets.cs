@@ -29,10 +29,15 @@ internal sealed class KeptSharedPresets(string? folder)
         Write(root, preset.Id, preset.Listed, DateTimeOffset.UtcNow, still, file);
     }
 
-    /// <summary>Takes what the site says of a kept preset now, its rating above all; one not kept is left alone.</summary>
+    /// <summary>
+    /// Takes what the site says of a kept preset now, its rating above all. One not kept is left
+    /// alone, and so is one whose file the site has replaced: what it says is about another file.
+    /// </summary>
     public void Refresh(Uri root, SitePreset seen)
     {
         if (Read(PathOf(root, seen.Id), whole: false) is not { } kept || kept.Listed == seen.Listed) return;
+
+        if (Preset(kept)?.Preset.Revision != seen.Revision) return;
 
         if (Read(PathOf(root, seen.Id), whole: true) is { File: { } file } whole)
             Write(root, seen.Id, seen.Listed, whole.Opened, whole.Still, file);

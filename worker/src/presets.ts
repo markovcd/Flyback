@@ -30,6 +30,7 @@ export interface PresetRow {
   media_state: string;
   media: string;
   media_rev: number;
+  file_rev: number;
   peaks: string | null;
   tag_list: string | null;
   /** How many of the plugins it lacks are not module packs the site shares, which the pages fetch. */
@@ -50,6 +51,7 @@ export function presetView(row: PresetRow, rating: Rating) {
     tags: row.tag_list ? row.tag_list.split(SEPARATOR).sort() : [],
     fileName: row.file_name,
     size: row.size,
+    revision: row.file_rev,
     submitted: row.submitted_at,
     downloads: row.downloads,
     published: row.published !== 0,

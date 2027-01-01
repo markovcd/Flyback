@@ -68,7 +68,7 @@ internal sealed class SharedPresets(
 
     /// <summary>
     /// Opens a shared preset as a document named after it, with no folder of its own, as a
-    /// preset is: the kept copy where there is one, a shared file never changing, and
+    /// preset is: the kept copy where there is one and the site has not replaced its file, and
     /// otherwise downloaded and kept. Asks about unsaved work first.
     /// </summary>
     public async Task OpenAsync(SitePreset shared)
@@ -134,10 +134,10 @@ internal sealed class SharedPresets(
         report.Say(name is null ? "The preset this was restarted for has been taken off the preset site." : $"“{name}” has been taken off the preset site.");
     }
 
-    /// <summary>The kept copy's file, or null where there is none. The kept copy takes what the site says of it now.</summary>
+    /// <summary>The kept copy's file, or null where there is none or the site has replaced it. The kept copy takes what the site says of it now.</summary>
     private byte[]? KeptFile(PresetSite at, SitePreset shared)
     {
-        if (site.Kept.Find(at.Root, shared.Id) is not { } kept || site.Kept.File(kept) is not { } bytes) return null;
+        if (site.Kept.Find(at.Root, shared.Id) is not { } kept || kept.Preset.Revision != shared.Revision || site.Kept.File(kept) is not { } bytes) return null;
 
         site.Kept.Refresh(at.Root, shared);
 

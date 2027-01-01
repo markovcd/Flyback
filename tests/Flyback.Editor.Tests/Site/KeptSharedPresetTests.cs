@@ -256,6 +256,29 @@ public sealed class KeptSharedPresetTests : EditorTest
     }
 
     [AvaloniaFact]
+    public void A_preset_the_site_replaced_is_downloaded_again()
+    {
+        using var site = Nebula();
+        var window = Window(site);
+
+        ShowGallery(window);
+        Pick(window, "Nebula");
+
+        var files = Asked(site, "/api/v1/presets/n1/file");
+        site.Presets[0] = site.Presets[0] with { Revision = 1 };
+
+        ShowGallery(window);
+        Pick(window, "Nebula");
+
+        Asked(site, "/api/v1/presets/n1/file").ShouldBe(files + 1);
+
+        ShowGallery(window);
+        Pick(window, "Nebula");
+
+        Asked(site, "/api/v1/presets/n1/file").ShouldBe(files + 1, "the new file is the one kept");
+    }
+
+    [AvaloniaFact]
     public void A_preset_a_restart_was_carrying_opens_as_kept_without_downloading_it()
     {
         using (var site = Nebula())

@@ -29,12 +29,13 @@ describe("a default preset", () => {
   it("is replaced under its id when the file changes, keeping the name the admin gave it", async () => {
     const { said: first } = await seed("Drone.fbk", PATCH, said("Drone"));
     await admin(`/api/v1/admin/presets/${first!.id}`, "PATCH", { name: "Renamed" });
+    const before = (await askJson(`/api/v1/presets/${first!.id}`)).revision;
 
     const changed = PATCH.replace("Oscillator", "Noise");
     const { said: second } = await seed("Drone.fbk", changed, said("Drone", { description: "Noisier." }));
 
     expect(second).toEqual({ id: first!.id, state: "replaced" });
-    expect(await askJson(`/api/v1/presets/${first!.id}`)).toMatchObject({ name: "Renamed", description: "Noisier." });
+    expect(await askJson(`/api/v1/presets/${first!.id}`)).toMatchObject({ name: "Renamed", description: "Noisier.", revision: before + 1 });
     expect(new TextDecoder().decode(await (await ask(`/api/v1/presets/${first!.id}/file`)).arrayBuffer())).toBe(changed);
   });
 

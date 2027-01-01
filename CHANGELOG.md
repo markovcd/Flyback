@@ -45,6 +45,7 @@
 - `flyback-cli` given an empty path says so, where it stopped with a stack trace.
 - Installing a newer version of a module pack copied into the packs folder by hand replaces it, where the old one stayed in use.
 - A module pack whose download breaks off says so, where the editor stopped with an error.
+- A shared preset replaced on the site opens as it is now, not as the copy kept from an earlier look.
 
 ## 0.15.0 — 2026-12-24
 

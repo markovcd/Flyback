@@ -124,6 +124,7 @@ internal sealed class FakePresetSite(params Posted[] presets) : HttpMessageHandl
         tags = p.Tags ?? [],
         fileName = p.FileName.Length > 0 ? p.FileName : p.Name + ".fbk",
         downloads = DownloadsSaid,
+        revision = p.Revision,
         file = $"/api/v1/presets/{p.Id}/file",
         media = new { still = p.Still is null ? null : $"/media/{p.Id}.webp", state = p.Still is null ? "pending" : "ready" },
         rating = new { average = p.Average, count = p.Ratings },

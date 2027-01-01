@@ -126,6 +126,7 @@ internal sealed class PresetSite(HttpClient http, Uri root)
             still,
             SiteRating.Read(item),
             item.GetRawText(),
+            Number(item, "revision"),
             Lacking(item));
     }
 

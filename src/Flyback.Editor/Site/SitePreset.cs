@@ -7,6 +7,7 @@ namespace Flyback.Editor.Site;
 /// <param name="Still">A frame of it, once the site has rendered one.</param>
 /// <param name="Rating">Its stars on the site, which only the site gives.</param>
 /// <param name="Listed">Everything the site said of it, as the JSON it said it in.</param>
+/// <param name="Revision">How many times the site has replaced the file, so a copy of an earlier one is known for what it is.</param>
 /// <param name="PageLacks">What the editor in a page lacks to open it, in a few words, or null where a page opens it.</param>
 internal sealed record SitePreset(
     string Id,
@@ -19,4 +20,5 @@ internal sealed record SitePreset(
     Uri? Still,
     SiteRating Rating,
     string Listed,
+    int Revision = 0,
     string? PageLacks = null) : IPreset;

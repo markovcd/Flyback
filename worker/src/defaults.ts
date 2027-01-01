@@ -60,7 +60,7 @@ async function presetDefault(env: Env, fileName: string, bytes: Uint8Array, hash
       .run();
     state = "added";
   } else {
-    const { meta } = await env.DB.prepare("UPDATE presets SET size = ? WHERE id = ?").bind(bytes.length, id).run();
+    const { meta } = await env.DB.prepare("UPDATE presets SET size = ?, file_rev = file_rev + 1 WHERE id = ?").bind(bytes.length, id).run();
     state = meta.changes > 0 ? "replaced" : "deleted";
   }
 
