@@ -88,7 +88,7 @@ internal static class ArrangementNotation
         var number = glides ? word[1..] : word;
 
         return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-               && double.IsFinite(value)
+               && float.IsFinite((float)value)
             ? new PartLevel((float)value, glides)
             : null;
     }

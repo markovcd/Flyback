@@ -442,7 +442,14 @@ public static class StepNotation
                 return null;
             }
 
-            return (float?)Figure();
+            var number = at;
+
+            if (Figure() is not { } figure) return null;
+            if (float.IsFinite((float)figure)) return (float)figure;
+
+            Say(IssueCode.NumberTooLarge, number, Formulas.TooLarge);
+            said = true;
+            return null;
         }
 
         /// <summary>The number after <paramref name="sign"/>, said as missing where there is none.</summary>

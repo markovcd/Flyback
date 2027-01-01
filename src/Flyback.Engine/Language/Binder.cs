@@ -1125,6 +1125,12 @@ public sealed class Binder
     /// </summary>
     private bool PipeLands(CallExpr expr, NodeDef def, Value? piped, CallArguments arguments)
     {
+        if (piped is Several { Items.Count: 0 })
+        {
+            issues.Complain(IssueCode.NotASignal, expr.Line, expr.Column, $"there is nothing in this list to pipe into '{def.Name}'.");
+            return false;
+        }
+
         if (arguments.Landing is { } at)
         {
             arguments.Piping.Add((at, piped!.Part(0)));

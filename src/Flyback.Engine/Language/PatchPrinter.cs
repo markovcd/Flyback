@@ -126,11 +126,6 @@ public static class PatchPrinter
     /// The tune, the scale or the parts a module carries, written as the block that
     /// says them — or null where the module carries none.
     /// </summary>
-    /// <remarks>
-    /// Null also for an empty block, because a printing is for reading. A caller
-    /// putting one back into a file somebody has open wants <c>[ ]</c> instead,
-    /// since there it has to say what changed.
-    /// </remarks>
     public static string? Carried(NodeInstance node, NodeDef def) => PatchValueWriter.Carried(node, def);
 
     /// <summary>

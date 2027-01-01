@@ -389,6 +389,21 @@ public class PrinterTests
     public void A_step_below_the_named_octaves_reads_back_as_the_same_instrument() =>
         ReadsBackAsTheSameInstrument("let n = notes() [ -990 ]\nn |> out.left");
 
+    /// <summary>A Note Sequencer's step between two notes is written as the number it is.</summary>
+    [Fact]
+    public void A_step_between_two_notes_reads_back_as_the_same_instrument() =>
+        ReadsBackAsTheSameInstrument("let n = notes() [ 60.5 C4 ]\nn |> out.left");
+
+    /// <summary>A block left out is the module's own notes, so one with nothing in it is written.</summary>
+    [Theory]
+    [InlineData("let n = notes() [ ]\nn |> out.left")]
+    [InlineData("let n = seq.values() [ ]\nn |> out.left")]
+    [InlineData("let n = quantiser(in: t) [ ]\nn |> out.left")]
+    [InlineData("let n = arrangement() [ ]\nn |> out.left")]
+    [InlineData("let n = song() [ ]\nn.part_1 |> out.left")]
+    public void An_empty_block_reads_back_as_the_same_instrument(string source) =>
+        ReadsBackAsTheSameInstrument(source);
+
     [Fact]
     public void A_short_name_a_plugin_shares_is_written_in_full()
     {

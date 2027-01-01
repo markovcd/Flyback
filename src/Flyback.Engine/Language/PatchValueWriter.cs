@@ -7,13 +7,16 @@ namespace Flyback.Engine.Language;
 /// <summary>Writes individual values and carried notes, scales and parts in language syntax.</summary>
 internal static class PatchValueWriter
 {
+    /// <summary>A block with nothing in it, which is not the same as no block: that is the module's own.</summary>
+    private const string Empty = "[ ]";
+
     internal static string? Carried(NodeInstance node, NodeDef def)
     {
         if (def.Extra<StepsExtra>() is { } steps)
         {
             var written = StepsExtra.Of(node);
 
-            if (written.Count == 0) return null;
+            if (written.Count == 0) return Empty;
 
             var note = steps.Spec.Display == PortDisplay.Note;
 
@@ -24,11 +27,11 @@ internal static class PatchValueWriter
         {
             var scale = ScaleExtra.Of(node);
 
-            return scale.Count == 0 ? null : "[ " + string.Join(' ', scale.Select(Pitch.ClassName)) + " ]";
+            return scale.Count == 0 ? Empty : "[ " + string.Join(' ', scale.Select(Pitch.ClassName)) + " ]";
         }
 
-        if (def.Extra<ArrangementExtra>() is not null) return ArrangementNotation.Write(ArrangementExtra.Of(node));
-        if (def.Extra<SongExtra>() is not null) return SongNotation.Write(SongExtra.Of(node));
+        if (def.Extra<ArrangementExtra>() is not null) return ArrangementNotation.Write(ArrangementExtra.Of(node)) ?? Empty;
+        if (def.Extra<SongExtra>() is not null) return SongNotation.Write(SongExtra.Of(node)) ?? Empty;
 
         return null;
     }
@@ -40,7 +43,7 @@ internal static class PatchValueWriter
         // ReSharper disable once CompareOfFloatsByEqualityOperator
         var head = step.Volume <= 0f && step.Value == 0f
             ? "~"
-            : note ? Pitch.Name(step.Value) : Number(step.Value);
+            : Value(step.Value, note ? PortDisplay.Note : PortDisplay.Number);
 
         if (step.Volume < 1f && head != "~") head += "%" + Number(step.Volume);
         if (Math.Abs(step.Length - 1f) > 1e-6f) head += "@" + Number(step.Length);

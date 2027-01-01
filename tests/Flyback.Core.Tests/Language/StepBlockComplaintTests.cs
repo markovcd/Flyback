@@ -36,6 +36,16 @@ public class StepBlockComplaintTests
     public void A_repeat_of_nothing_is_said() =>
         SyntaxComplaintTests.Says("notes() [ C4!0 ] |> out.left", 1, 13, IssueCode.StepSyntax, "once or more");
 
+    [Theory]
+    [InlineData("notes")]
+    [InlineData("seq.values")]
+    public void A_step_too_large_to_hold_is_said(string sequencer)
+    {
+        var huge = "1" + new string('0', 45);
+
+        SyntaxComplaintTests.Says($"{sequencer}() [ 1 {huge} ] |> out.left", 1, sequencer.Length + 8, IssueCode.NumberTooLarge, "too large to hold");
+    }
+
     [Fact]
     public void A_scale_complaint_points_at_the_word()
     {

@@ -69,6 +69,19 @@ public class ArrangementBlockTests
         load.Issues[0].Column.ShouldBe(19);
     }
 
+    /// <summary>A level past what a float holds is refused, as a knob's is.</summary>
+    [Theory]
+    [InlineData("arrangement() [ 1 1e41 ] |> out.left", 19)]
+    [InlineData("arrangement() [ 1 >-1e41 ] |> out.left", 19)]
+    [InlineData("song() [ a: 1 1e41 ].part_1 |> out.left", 15)]
+    public void A_level_too_large_to_hold_is_said_where_it_stands(string source, int column)
+    {
+        var load = PatchLanguage.Build(source, NodeCatalog.BuiltIn);
+
+        load.Issues.ShouldHaveSingleItem().Code.ShouldBe(IssueCode.LevelSyntax);
+        load.Issues[0].Column.ShouldBe(column);
+    }
+
     /// <summary>A rest belongs to a sequencer's block; here a level is always a number.</summary>
     [Fact]
     public void A_rest_is_not_a_level()

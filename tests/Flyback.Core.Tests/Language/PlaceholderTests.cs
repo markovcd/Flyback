@@ -255,4 +255,19 @@ public class PlaceholderTests
         printed.ShouldContain("let note = ");
         Build(printed).Issues.ShouldBeEmpty(printed);
     }
+
+    /// <summary>A list can be empty, as a loop of none or an if not taken leaves it, and then nothing arrives.</summary>
+    [Theory]
+    [InlineData("[] |> sine() |> out.left", 7)]
+    [InlineData("[] |> sine(phase: _) |> out.left", 7)]
+    [InlineData("let none = if 0 { 1 }\nnone |> sine() |> out.left", 9)]
+    public void Piping_an_empty_list_is_said(string source, int column)
+    {
+        var load = PatchLanguage.Build(source, NodeCatalog.BuiltIn);
+
+        var issue = load.Issues.ShouldHaveSingleItem(load.Report);
+        issue.Code.ShouldBe(IssueCode.NotASignal, load.Report);
+        issue.Column.ShouldBe(column, load.Report);
+        issue.Message.ShouldContain("nothing in this list", Case.Sensitive, load.Report);
+    }
 }
