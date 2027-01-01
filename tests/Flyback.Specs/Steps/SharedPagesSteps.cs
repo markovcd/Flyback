@@ -37,6 +37,10 @@ public sealed class SharedPagesSteps(IUnitTestRuntimeProvider runtime)
     [Given("no {shared} are shared")]
     public void GivenNone(SharedThing kind) => List(kind, 0);
 
+    [Given("the site is slow to find the {shared} with {string}")]
+    public void GivenSlow(SharedThing kind, string words) =>
+        answers[$"{Api}{kind.Kind}?q={words}"] = new JsonObject { ["$late"] = Listed(1, kind.Drift()) };
+
     [Given("the site fails to list its {word}")]
     public void GivenNoList(string things) =>
         answers[Api + (things is "reports" or "letters" ? "admin/" : "") + things] = Answering(500);
@@ -136,6 +140,13 @@ public sealed class SharedPagesSteps(IUnitTestRuntimeProvider runtime)
 
     [When("someone opens the second page of the {shared} shelf")]
     public void WhenTheSecondPageIsOpened(SharedThing kind) => Open(kind.Shelf, "?page=2");
+
+    [When("someone opens the {shared} shelf past its last page")]
+    public void WhenPastTheLast(SharedThing kind)
+    {
+        answers[$"{Api}{kind.Kind}?page=9"] = Listed(30, null);
+        Open(kind.Shelf, "?page=9");
+    }
 
     [When("they turn to the older ones")]
     public void WhenOlder() => Page.Press("Older");
@@ -251,6 +262,9 @@ public sealed class SharedPagesSteps(IUnitTestRuntimeProvider runtime)
         Page.Read.ShouldContain("Page 1 of 2");
         Cards().ShouldBe(1);
     }
+
+    [Then("the shelf is empty")]
+    public void ThenTheShelfIsEmpty() => Cards().ShouldBe(0);
 
     [Then("the address opens the shelf there again")]
     public void ThenTheAddressKeepsThePlace()

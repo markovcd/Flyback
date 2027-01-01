@@ -43,6 +43,35 @@ Feature: The shelves of shared presets, plugins and packs work alike
       | packs   |
 
   @node @hugo
+  Scenario Outline: A slow answer to an earlier search does not replace a later one
+    Given no <things> are shared
+    And the site is slow to find the <things> with "dr"
+    When someone opens the <things> shelf
+    And they search it for "dr"
+    And they search it for "driftwood"
+    Then the page says "No <things> match."
+    And the shelf is empty
+
+    Examples:
+      | things  |
+      | presets |
+      | plugins |
+      | packs   |
+
+  @node @hugo
+  Scenario Outline: A page past the last shows the last one
+    Given more <things> are shared than fit on a page
+    When someone opens the <things> shelf past its last page
+    Then the second page of <things> is shown
+    And the address opens the shelf there again
+
+    Examples:
+      | things  |
+      | presets |
+      | plugins |
+      | packs   |
+
+  @node @hugo
   Scenario Outline: A shelf that cannot be read says so
     Given the site fails to list its <things>
     When someone opens the <things> shelf

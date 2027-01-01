@@ -160,34 +160,33 @@ window.FlybackShared = (function () {
   function shelf(page) {
     var params = new URLSearchParams(location.search);
     var narrowed = ["q"].concat(page.filters || []);
-    var state = { page: +params.get("page") || 1 };
+    var state = { page: Math.max(1, parseInt(params.get("page"), 10) || 1) };
     var search = document.getElementById("search");
     var grid = document.getElementById("shelf");
     var pager = document.getElementById("pager");
     var previous = document.getElementById("previous");
     var next = document.getElementById("next");
     var timer = 0;
+    var asked = 0;
 
     narrowed.forEach(function (name) { state[name] = params.get(name) || ""; });
     search.value = state.q;
 
     function query() {
-      var asked = new URLSearchParams();
-      narrowed.forEach(function (name) { if (state[name]) asked.set(name, state[name]); });
-      if (state.page > 1) asked.set("page", state.page);
-      var text = asked.toString();
+      var wanted = new URLSearchParams();
+      narrowed.forEach(function (name) { if (state[name]) wanted.set(name, state[name]); });
+      if (state.page > 1) wanted.set("page", state.page);
+      var text = wanted.toString();
       return text ? "?" + text : "";
     }
 
-    function show(found) {
+    function show(found, pages) {
       grid.replaceChildren.apply(grid, found.items.map(page.card));
 
-      var pages = Math.max(1, Math.ceil(found.total / found.pageSize));
       pager.hidden = pages < 2;
       document.getElementById("where").textContent = "Page " + state.page + " of " + pages;
       previous.disabled = state.page <= 1;
       next.disabled = state.page >= pages;
-      return found;
     }
 
     function settled(found) {
@@ -199,9 +198,23 @@ window.FlybackShared = (function () {
       grid.replaceChildren(make("p", { class: "empty status bad" }, "The " + page.kind + " could not be read."));
     }
 
+    /** Reads the shelf; an answer that comes after a later reading began is dropped, and a page past the last is the last. */
     function load() {
+      var mine = ++asked;
       history.replaceState(null, "", query() || page.address);
-      read(page.kind + query()).then(show).catch(function () { return null; }).then(settled);
+
+      read(page.kind + query()).catch(function () { return null; }).then(function (found) {
+        if (mine !== asked) return;
+
+        var pages = found ? Math.max(1, Math.ceil(found.total / found.pageSize)) : 1;
+        if (found && state.page > pages) {
+          state.page = pages;
+          return load();
+        }
+
+        if (found) show(found, pages);
+        settled(found);
+      });
     }
 
     function restart() {

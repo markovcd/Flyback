@@ -6,7 +6,8 @@
 // <visit.json> is { search, answers, acts }:
 //   answers  each address the page asks, with or without its query and after its method where that is not GET
 //            ("PATCH api/v1/admin/packs/p1"), to the JSON it is answered with. { "$status": 429, "$body": ... } answers
-//            with that status, and { "$then": [...] } with each in turn, the last from then on. Any other address answers 404.
+//            with that status, and { "$then": [...] } with each in turn, the last from then on. { "$late": ... }
+//            comes only once the visitor has done everything. Any other address answers 404.
 //   acts     in order: { "press": "Older" } a button by its words, { "type": "search", "value": "drift" } into an element,
 //            { "pick": { "name": "a.fbks", "size": 9, "text": "..." } } a file.
 //
@@ -159,6 +160,7 @@ const document = {
 const asked = [];
 const alerts = [];
 const waits = [];
+const late = [];
 let reloaded = false;
 
 function answered(key) {
@@ -172,15 +174,18 @@ function fetch(address, init) {
   const method = init?.method ?? 'GET';
   asked.push({ method, address, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
 
-  const answer = answered(method === 'GET' ? address : `${method} ${address}`) ?? { $status: 404 };
+  const found = answered(method === 'GET' ? address : `${method} ${address}`) ?? { $status: 404 };
+  const answer = found.$late ?? found;
   const status = answer.$status ?? 200;
   const said = answer.$status ? answer.$body : answer;
 
-  return Promise.resolve({
+  const response = {
     ok: status < 400,
     status,
     json: () => said === undefined ? Promise.reject(new SyntaxError('Unexpected token < in JSON')) : Promise.resolve(said),
-  });
+  };
+
+  return found.$late ? new Promise(resolve => late.push(() => resolve(response))) : Promise.resolve(response);
 }
 
 const location = { search, href: page + search, reload() { reloaded = true; } };
@@ -256,5 +261,8 @@ for (const act of acts) {
   }
   await settle();
 }
+
+late.forEach(come => come());
+await settle();
 
 process.stdout.write(JSON.stringify({ body, asked, alerts, waits, address: location.href, reloaded, title: document.title }));
