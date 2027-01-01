@@ -51,6 +51,7 @@
 - In a patch kept as text, a change to what a panel knob does to a socket, or a knob removed, is written into the text, where the next edit lost it.
 - "A song in sections" no longer needs the Easy plugin from the preset site.
 - "Strike each note" in "Music that writes itself" is ticked off once done, where no patch built on the canvas passed it.
+- `flyback-cli info` names the plugins a patch written in text needs.
 
 ## 0.15.0 — 2026-12-24
 

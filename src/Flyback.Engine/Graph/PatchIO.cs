@@ -231,7 +231,7 @@ public static class PatchIO
     /// listing that would be noise on every file ever saved. Null when there is
     /// nothing to say.
     /// </summary>
-    private static List<ModuleProvider>? RequirementsOf(Patch patch, ModuleCatalog catalog)
+    internal static List<ModuleProvider>? RequirementsOf(Patch patch, ModuleCatalog catalog)
     {
         var providers = patch.Nodes
             .Select(n => catalog.ProviderOf(n.TypeId))

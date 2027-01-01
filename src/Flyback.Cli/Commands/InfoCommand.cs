@@ -93,8 +93,13 @@ internal static class InfoCommand
 
         var used = PatchBundle.Packs(patch);
         var packs = used.Select(pack => $"{pack.Id} {pack.Version}").ToArray();
+
+        // A patch written as text or built in carries no stamp, so its modules are asked as well.
         var requires = (patch.Requires ?? [])
+            .Concat(PatchIO.RequirementsOf(patch, NodeCatalog.Current) ?? [])
             .Select(r => r.Id)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
             .Where(id => used.All(pack => pack.Id != id))
             .DefaultIfEmpty(NodeCatalog.BuiltInProvider.Id)
             .ToArray();

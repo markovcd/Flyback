@@ -456,7 +456,7 @@ public sealed class CliSteps(PatchContext context, IUnitTestRuntimeProvider runt
     public void WhenPacksListed(string packs) => Run("packs", "list", "--folder", Path(packs));
 
     [When("flyback-cli describes the preset {string}")]
-    public void WhenDescribed(string name) => Run("info", "--preset", name);
+    public void WhenDescribed(string name) => RunShipped("info", "--preset", name);
 
     [When("flyback-cli describes {string}")]
     public void WhenFileDescribed(string name) => Run("info", Path(name));
@@ -658,6 +658,9 @@ public sealed class CliSteps(PatchContext context, IUnitTestRuntimeProvider runt
     [Then("it says the patch plays for {word}")]
     public void ThenPlaysFor(string length) =>
         Regex.IsMatch(said, $@"length\s+{Regex.Escape(length)}\r?$", RegexOptions.Multiline).ShouldBeTrue(said);
+
+    [Then("it says the patch requires {string}")]
+    public void ThenRequires(string plugins) => said.Split('\n').Single(l => l.Contains("requires")).ShouldContain(plugins);
 
     [Then("it says the patch sets no length")]
     public void ThenNoLength() => said.ShouldMatch(@"length\s+not set");

@@ -97,6 +97,10 @@ Feature: The command line says whether a patch works, and whether two are the sa
     Then the command succeeds
     And it says the patch sets no length
 
+  Scenario: Describing a patch written in text names the plugins its modules come from
+    When flyback-cli describes the preset "Acid"
+    Then it says the patch requires "flyback.voice"
+
   Scenario: A shipped preset packs into a bundle with the files it carries
     When flyback-cli packs the preset "Mycelium"
     Then the command succeeds
