@@ -98,6 +98,8 @@ internal sealed class LineIn : IDisposable
             return;
         }
 
+        IAudioCapture? opened = null;
+
         try
         {
             var format = AudioFormat.Default with
@@ -106,7 +108,7 @@ internal sealed class LineIn : IDisposable
                 LatencyMilliseconds = settings().LatencyMilliseconds,
             };
 
-            var opened = input.Create(format, settings().SoundInOf(input.Id));
+            opened = input.Create(format, settings().SoundInOf(input.Id));
 
             feed.Clear();
             opened.Start(heard => feed.Write(heard, opened.Channels));
@@ -114,8 +116,7 @@ internal sealed class LineIn : IDisposable
             // The feed is played at the sound's rate as it stands, so any other would change its pitch.
             if (opened.SampleRate != format.SampleRate)
             {
-                opened.Dispose();
-                feed.Clear();
+                LetGo(opened);
                 Refuse($"{input.Name} listens at {opened.SampleRate} Hz, not the {format.SampleRate} Hz the sound plays at.");
                 return;
             }
@@ -124,6 +125,7 @@ internal sealed class LineIn : IDisposable
         }
         catch (Exception ex)
         {
+            if (opened is not null) LetGo(opened);
             Refuse($"{input.Name} could not listen — {ex.Message}");
         }
     }
@@ -134,8 +136,11 @@ internal sealed class LineIn : IDisposable
         capture = null;
         audio.HearsBeat = false;
 
-        if (closing is null) return;
+        if (closing is not null) LetGo(closing);
+    }
 
+    private void LetGo(IAudioCapture closing)
+    {
         try
         {
             closing.Dispose();

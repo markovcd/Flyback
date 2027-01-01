@@ -40,8 +40,13 @@ public class LineInTests
 
         public int Closed { get; private set; }
 
+        /// <summary>Whether it opens and then will not listen, as a device taken by another program does.</summary>
+        public bool Silent { get; init; }
+
         public void Start(AudioCaptureCallback callback)
         {
+            if (Silent) throw new InvalidOperationException("taken by another program");
+
             deliver = callback;
             IsRunning = true;
             Opened++;
@@ -265,6 +270,18 @@ public class LineInTests
 
         rig.Said.ShouldHaveSingleItem().ShouldContain("taken by another program");
         rig.Line.IsListening.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_microphone_that_opens_and_will_not_listen_is_let_go()
+    {
+        var microphone = new Microphone { Silent = true };
+        using var rig = new Rig(microphone);
+
+        rig.Play(ThroughLineIn());
+
+        rig.Said.ShouldHaveSingleItem().ShouldContain("taken by another program");
+        microphone.Closed.ShouldBe(1);
     }
 
     [Fact]
