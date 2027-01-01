@@ -51,3 +51,15 @@ when one is unmet.
   says so in its text. Where a panel knob rests is not checked either.
 - An Expression's formula is not compared, so goals keep to modules.
 - Progress is not saved: closing the column or the editor starts a tutorial over.
+
+## Amendment, 2027-01-01
+
+- A goal's panel knob played as a switch or a button has to be one in the patch.
+- A tutorial uses only the engine's modules and those of the plugins every editor
+  arrives with. Plugins from the preset site are on few machines, and a goal that
+  names one cannot be met there. Where a plugin is switched off or taken out, the
+  step says which module is missing.
+- A small Maths module is placed on the canvas as an Expression
+  ([0109](0109-the-expression-stands-for-the-small-maths-modules.md)), so a step
+  asks for an Expression and gives its formula, which is still not compared.
+  Tests hold a step to naming every module it adds.

@@ -14,7 +14,7 @@ wander(low: 50, high: 76) |> note(note: _) |> triangle(freq: _) |> out.left
 
 ## One note a beat
 
-Add a Tempo, turn its bpm to 300, and add a Floor. Wire the Tempo's beats into the Floor's in, and the Floor's out into the Wander's in. The Wander now walks across whole beats instead of time, so it holds one value for each beat and steps to the next.
+Add a Tempo and turn its bpm to 300. Add a Floor, which comes as an Expression: a formula over its sockets, here `floor(a)`, the whole number under a. Wire the Tempo's beats into its a, and its out into the Wander's in. The Wander now walks across whole beats instead of time, so it holds one value for each beat and steps to the next.
 
 ```fbks
 let tempo = tempo(bpm: 300)
@@ -33,7 +33,7 @@ floor(tempo.beats) |> wander(low: 50, high: 76) |> quantiser() [ C D E G A ]
 
 ## Strike each note
 
-Add a Fraction, a Threshold and an ADSR. Wire the Tempo's beats into the Fraction's in, the Fraction's out into the Threshold's edge, the Threshold's out into the ADSR's gate, and the ADSR's out into the Triangle's amp. Turn the Threshold's in to 0.5, the ADSR's decay to 150 ms and its sustain to 0.6. The Fraction climbs from 0 to 1 across each beat, and the gate is open while it is under the Threshold's in: every note lasts the first half of its beat.
+Add a second Expression and an ADSR. In the Expression's inspector, type the formula `step(fract(a), 0.5)`. Wire the Tempo's beats into its a, its out into the ADSR's gate, and the ADSR's out into the Triangle's amp. Turn the ADSR's decay to 150 ms and its sustain to 0.6. The fraction climbs from 0 to 1 across each beat, and the step is 1 while it is under 0.5: every note lasts the first half of its beat.
 
 ```fbks
 let tempo = tempo(bpm: 300)
@@ -44,7 +44,7 @@ floor(tempo.beats) |> wander(low: 50, high: 76) |> quantiser() [ C D E G A ]
 
 ## Each note its own length
 
-Add a second Wander, with its rate at 3.1, its seed at 11, its low at -0.4 and its high at 0.8. Wire the Floor's out into its in, and its out into the Threshold's in in place of the 0.5. Each beat it picks how much of the beat the note lasts; below 0 the gate never opens, and the beat is a rest.
+Add a second Wander, with its rate at 3.1, its seed at 11, its low at -0.4 and its high at 0.8. Wire the first Expression's out into its in. Change the second Expression's formula to `step(fract(a), b)` and wire the new Wander's out into its b. Each beat it picks how much of the beat the note lasts; below 0 the gate never opens, and the beat is a rest.
 
 ```fbks
 let tempo = tempo(bpm: 300)

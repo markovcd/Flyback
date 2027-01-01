@@ -25,6 +25,10 @@ internal static class StepCheck
     {
         var load = PatchLanguage.Build(goal, catalog);
 
+        // Shipped goals build on the plugins Flyback comes with, and somebody may have taken one out.
+        if (load.Issues.FirstOrDefault(issue => issue.Code == IssueCode.UnknownModule) is { } missing)
+            return StepVerdict.Unmet($"This step needs a module this Flyback does not have: {missing.Message} Its plugin is switched off or not installed.");
+
         if (load.Issues.Count > 0) throw new FormatException($"A tutorial goal does not build: {load.Report}");
 
         return Against(patch, load.Patch, catalog);
@@ -119,7 +123,9 @@ internal static class StepCheck
                 (int Node, int Port)? sameAs = firstOnKnob.TryGetValue(link.Control, out var first) ? first : null;
 
                 firstOnKnob.TryAdd(link.Control, (i, port));
-                needs.Add(new LinkNeed(i, port, ownRange ? null : link, sameAs));
+                var played = goal.Control(link.Control)?.Kind ?? ControlKind.Knob;
+
+                needs.Add(new LinkNeed(i, port, ownRange ? null : link, sameAs, played == ControlKind.Knob ? null : played));
             }
         }
 
@@ -212,12 +218,13 @@ internal static class StepCheck
         }
     }
 
-    /// <summary>A socket following a panel knob: over <paramref name="Range"/> where the goal gives one, and on the same knob as <paramref name="SameAs"/> where it shares one.</summary>
-    private sealed record LinkNeed(int Node, int Port, ControlLink? Range, (int Node, int Port)? SameAs) : Need
+    /// <summary>A socket following a panel knob: over <paramref name="Range"/> where the goal gives one, on the same knob as <paramref name="SameAs"/> where it shares one, and played as <paramref name="Played"/> where the goal has a switch or a button.</summary>
+    private sealed record LinkNeed(int Node, int Port, ControlLink? Range, (int Node, int Port)? SameAs, ControlKind? Played) : Need
     {
         public override bool MetBy(Patch patch, NodeInstance[] pairing) =>
             ControlMap.KnobOn(patch, pairing[Node], Port) is var (knob, link)
             && (Range is not { } range || (Close(link.Min, range.Min) && Close(link.Max, range.Max)))
+            && (Played is not { } kind || knob.Kind == kind)
             && (SameAs is not { } other || ControlMap.KnobOn(patch, pairing[other.Node], other.Port)?.Knob == knob);
 
         public override string Hint(Patch patch, NodeInstance[] pairing, ModuleCatalog catalog)
@@ -226,10 +233,13 @@ internal static class StepCheck
             var spec = catalog.Get(node.TypeId)!.Inputs[Port];
             var socket = $"{Whose(catalog, node)} {spec.Name}";
 
-            if (ControlMap.KnobOn(patch, node, Port) is not var (_, link))
+            if (ControlMap.KnobOn(patch, node, Port) is not var (knob, link))
                 return SameAs is { } shared
                     ? $"Put {socket} on the same knob as {Whose(catalog, pairing[shared.Node])} {catalog.Get(pairing[shared.Node].TypeId)!.Inputs[shared.Port].Name}."
                     : $"Put {socket} on a knob on the knob panel.";
+
+            if (Played is { } kind && knob.Kind != kind)
+                return $"Play the knob {socket} follows as a {PanelDeclaration.Word(kind)}.";
 
             if (Range is { } range && !(Close(link.Min, range.Min) && Close(link.Max, range.Max)))
                 return $"Have {socket} follow its knob from {spec.Format(range.Min)} to {spec.Format(range.Max)}.";

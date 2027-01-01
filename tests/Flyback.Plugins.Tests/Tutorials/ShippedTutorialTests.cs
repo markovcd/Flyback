@@ -1,6 +1,9 @@
+using System.Xml.Linq;
+using Flyback.Core.Graph;
 using Flyback.Engine.Language;
 using Flyback.Engine.Tutorials;
 using Flyback.Plugins.Hosting;
+using Flyback.Tests;
 using Shouldly;
 using Xunit;
 
@@ -49,6 +52,49 @@ public class ShippedTutorialTests
             StepCheck.Against(before, step.Goal!, Loaded.Modules).Done.ShouldBeFalse($"{id}, '{step.Title}'");
             before = PatchLanguage.Build(step.Goal!, Loaded.Modules).Patch;
         }
+    }
+
+    /// <summary>The plugins an editor arrives with: the ones its project lists for every build, not the ones the preset site offers.</summary>
+    private static readonly HashSet<string> InTheBox =
+    [
+        .. XDocument.Load(Repository.Path("src", "Flyback.Editor.Desktop", "Flyback.Editor.Desktop.csproj")).Root!.Elements("ItemGroup")
+            .Where(group => group.Attribute("Condition") is null)
+            .Elements("PluginProject")
+            .Select(plugin => $"flyback.{plugin.Attribute("FolderName")!.Value.ToLowerInvariant()}"),
+        "flyback",
+    ];
+
+    [Theory]
+    [MemberData(nameof(Ids))]
+    public void A_tutorial_uses_only_modules_an_editor_arrives_with(string id)
+    {
+        foreach (var step in ShippedTutorials.Find(id)!.Steps.Where(s => s.Goal is not null))
+            foreach (var node in PatchLanguage.Build(step.Goal!, Loaded.Modules).Patch.Nodes)
+                InTheBox.ShouldContain(Loaded.Modules.ProviderOf(node.TypeId)!.Id, $"{id}, '{step.Title}': {node.TypeId}");
+    }
+
+    /// <summary>A module the step before did not have is one the person is told to add, by the name the canvas gives it.</summary>
+    [Theory]
+    [MemberData(nameof(Ids))]
+    public void A_step_names_every_module_it_adds(string id)
+    {
+        var tutorial = ShippedTutorials.Find(id)!;
+        var had = Count(Loaded.Presets.Single(p => p.Name == tutorial.From).Build(Loaded.Modules));
+
+        foreach (var step in tutorial.Steps.Where(s => s.Goal is not null))
+        {
+            var now = Count(PatchLanguage.Build(step.Goal!, Loaded.Modules).Patch);
+
+            // What is typed into the text is named by the code the step gives.
+            if (!step.Text.Contains("pply it", StringComparison.Ordinal))
+                foreach (var (type, count) in now.Where(n => n.Value > had.GetValueOrDefault(n.Key)))
+                    $"{step.Title}. {step.Text}".ShouldContain(Loaded.Modules.Get(type)!.Name, Case.Sensitive, $"{id}, '{step.Title}' adds {count} {type}");
+
+            // A goal says only what its step is about, so what an earlier one added is still there.
+            foreach (var (type, count) in now) had[type] = Math.Max(count, had.GetValueOrDefault(type));
+        }
+
+        static Dictionary<string, int> Count(Patch patch) => patch.Nodes.GroupBy(n => n.TypeId).ToDictionary(g => g.Key, g => g.Count());
     }
 
     [Fact]

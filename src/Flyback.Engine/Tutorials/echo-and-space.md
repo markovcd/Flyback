@@ -6,7 +6,7 @@ A tune given echoes, a room to ring in, and a trail on the picture, with a knob 
 
 ## An echo
 
-Add a Delay between the Multiply and the Output: wire the Multiply's out into the Delay's in, and the Delay's out into the Output's left. Each note comes back fainter, a quarter of a second later.
+The tune is a Sine times its sequencer's gate, in an Expression that reads a * b. Add a Delay between that Expression and the Output: wire the Expression's out into the Delay's in, and the Delay's out into the Output's left. Each note comes back fainter, a quarter of a second later.
 
 ```fbks
 let voice = sine() * notes().gate

@@ -48,6 +48,8 @@
 - A shared preset replaced on the site opens as it is now, not as the copy kept from an earlier look.
 - Saving a patch on a phone says when a sound or picture chosen for it is left out, and that a bundle keeps it.
 - In a patch kept as text, a change to what a panel knob does to a socket, or a knob removed, is written into the text, where the next edit lost it.
+- "A song in sections" no longer needs the Easy plugin from the preset site.
+- "Strike each note" in "Music that writes itself" is ticked off once done, where no patch built on the canvas passed it.
 
 ## 0.15.0 — 2026-12-24
 

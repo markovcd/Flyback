@@ -74,6 +74,12 @@ public class StepCheckTests
         StepCheck.Against(patch, "sine() |> out.color", NodeCatalog.BuiltIn).Hint.ShouldBe("Add a Sine.");
     }
 
+    /// <summary>A plugin can be switched off, and the tutorials that use it still open.</summary>
+    [Fact]
+    public void A_goal_with_a_module_that_is_not_installed_says_which() =>
+        Check("sine() |> out.color", "circle() |> out.color")
+            .ShouldBe(StepVerdict.Unmet("This step needs a module this Flyback does not have: there is no module called 'circle'. Its plugin is switched off or not installed."));
+
     [Fact]
     public void A_goal_that_does_not_build_is_refused() =>
         Should.Throw<FormatException>(() => Check("sine() |> out.color", "sine( |> out.color"));
@@ -109,6 +115,13 @@ public class StepCheckTests
         verdict.Done.ShouldBe(hint is null);
         verdict.Hint.ShouldBe(hint);
     }
+
+    [Theory]
+    [InlineData("panel on = 0\n", "Play the knob the Sine's amp follows as a switch.")]
+    [InlineData("panel on = 0, button\n", "Play the knob the Sine's amp follows as a switch.")]
+    [InlineData("panel on = 0, switch\n", null)]
+    public void A_switch_in_the_goal_is_asked_for_as_one(string panel, string? hint) =>
+        Check(panel + "sine(amp: on) |> out.left", "panel on = 0, switch\nsine(amp: on) |> out.left").Hint.ShouldBe(hint);
 
     [Fact]
     public void A_range_the_goal_gives_is_checked() =>
