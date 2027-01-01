@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Reflection;
 using Flyback.Cli.Commands;
+using Flyback.Cli.Common;
 using Flyback.Host;
 using Flyback.Plugins.Hosting;
 using PluginRegistry = Flyback.Cli.Plugins;
@@ -37,6 +38,35 @@ public sealed class CommandRegistrationTests
 
     [Fact]
     public void Every_command_class_is_found() => Built().Count().ShouldBeGreaterThan(10);
+
+    /// <summary>Every place a command takes a file or a folder: the command, and the words that come before the path.</summary>
+    public static TheoryData<string, string> Paths =>
+    [
+        .. All(Program.Commands(Registry, new OutputSettings()), "")
+            .SelectMany(c => c.Command.Arguments.Select((a, at) => (a.ValueType, Before: at == 0 ? "" : "x")).Where(a => TakesPath(a.ValueType)).Select(a => a.Before)
+                .Concat(c.Command.Options.Where(o => TakesPath(o.ValueType)).Select(o => o.Name))
+                .Distinct()
+                .Select(taken => new TheoryDataRow<string, string>(c.Path.Trim(), taken))),
+    ];
+
+    /// <summary>What a script passes when the variable holding the path was never set.</summary>
+    [Theory]
+    [MemberData(nameof(Paths))]
+    public void An_empty_path_is_refused_rather_than_thrown_at(string command, string before)
+    {
+        using var error = new StringWriter();
+        string[] args = [.. $"{command} {before}".Split(' ', StringSplitOptions.RemoveEmptyEntries), ""];
+
+        Program.Run(args, Registry, new InvocationConfiguration { Output = TextWriter.Null, Error = error }).ShouldBe(Exit.Failed);
+
+        error.ToString().ShouldContain("is an empty path.");
+    }
+
+    private static bool TakesPath(Type type) => typeof(FileSystemInfo).IsAssignableFrom(type);
+
+    /// <summary>Every command below <paramref name="command"/>, at any depth, with the words that reach it.</summary>
+    private static IEnumerable<(string Path, Command Command)> All(Command command, string path) =>
+        command.Subcommands.SelectMany(c => ((string, Command)[])[($"{path} {c.Name}", c), .. All(c, $"{path} {c.Name}")]);
 
     /// <summary>Each class under <c>Flyback.Cli.Commands</c> with a static <c>Build</c> that returns a command, and what it builds.</summary>
     private static IEnumerable<(Type Type, Command Command)> Built() =>

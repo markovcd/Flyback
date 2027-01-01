@@ -86,7 +86,7 @@ internal static class Program
     {
         var json = new Option<bool>("--json") { Description = "Write the answer as JSON instead of prose." };
 
-        return new RootCommand($"{GlobalConstants.ApplicationName} — a patchable synthesiser, from the command line.")
+        var root = new RootCommand($"{GlobalConstants.ApplicationName} — a patchable synthesiser, from the command line.")
         {
             RenderCommand.Build(plugins, settings),
             CheckCommand.Build(plugins, json),
@@ -119,5 +119,9 @@ internal static class Program
             BeatsCommand.Build(json),
             SendCommand.Build(plugins, settings, json),
         };
+
+        EmptyPaths.Refuse(root);
+
+        return root;
     }
 }

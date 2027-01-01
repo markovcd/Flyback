@@ -41,6 +41,7 @@
 - A sequencer, scale, Arrangement or Song emptied of everything stays empty in the text, and a step between two notes keeps its pitch.
 - A WAV file written by a program to a pipe is read, where it was refused as not a sound.
 - A float WAV file with a damaged sample in it plays, where every filter after it went silent.
+- `flyback-cli` given an empty path says so, where it stopped with a stack trace.
 
 ## 0.15.0 — 2026-12-24
 
