@@ -5,7 +5,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Flyback.Core.Graph;
 using Flyback.Editor.Composition;
+using Flyback.Editor.Hubs;
 using Flyback.Editor.Knobs;
+using Flyback.Editor.Notices;
 using Flyback.Engine.Language;
 using Flyback.Ui.Controls;
 using Shouldly;
@@ -52,6 +54,93 @@ public class SourceViewKnobsTests : SourceViewTest
         history.Locked.ShouldBeTrue();
         history.Turnable(clamp.Id, inputs.IndexOf("low")).ShouldBeFalse();
         history.Turnable(clamp.Id, inputs.IndexOf("high")).ShouldBeTrue();
+    }
+
+    private const string Followed = "panel level = 0.5\nsine(freq: 220, amp: level(0..1)) |> out.left";
+
+    /// <summary>What a socket follows its knob over is said in the text, so a change of it is written there.</summary>
+    [AvaloniaFact]
+    public void A_range_a_socket_follows_its_knob_over_is_written_where_the_code_says_it()
+    {
+        var window = Open();
+
+        Evaluate(window, Followed);
+        Click(window, "sine");
+        All<NumericUpDown>(Inspector(window)).Single(box => box.Value == 1m).Value = 0.25m;
+        Settle(window);
+        Service<TextWriteBack>(window).HandCameOff();
+
+        Text(window).Text.Trim().ShouldBe("panel level = 0.5\nsine(freq: 220, amp: level(0..0.25)) |> out.left");
+    }
+
+    [AvaloniaFact]
+    public void A_socket_let_go_of_its_knob_in_the_panel_is_written_as_the_number_it_read()
+    {
+        var window = Open();
+
+        Evaluate(window, Followed);
+        Click(window, "sine");
+        Press(All<Button>(Inspector(window)).Single(b => b.Name == "unlink"));
+        Settle(window);
+
+        Text(window).Text.Trim().ShouldBe("panel level = 0.5\nsine(freq: 220, amp: 0.5) |> out.left");
+    }
+
+    [AvaloniaFact]
+    public void A_knob_swept_evenly_again_says_so_at_the_socket_that_follows_it()
+    {
+        var window = Open();
+
+        Evaluate(window, "panel level = 0.5\nsine(freq: level(20..2000)) |> out.left");
+        KnobMenu(window, 0, "Logarithmic");
+
+        Text(window).Text.Trim().ShouldBe("panel level = 0.0031681233\nsine(freq: level(20..2000, knee: 0)) |> out.left");
+    }
+
+    [AvaloniaFact]
+    public void A_knob_taken_off_the_panel_leaves_its_number_at_every_socket_that_followed_it()
+    {
+        var window = Open();
+
+        Evaluate(window, Followed);
+        KnobMenu(window, 0, "Remove knob");
+
+        Text(window).Text.Trim().ShouldBe("sine(freq: 220, amp: 0.5) |> out.left");
+    }
+
+    /// <summary>Linking is the text's to say while it owns the patch, from the canvas's list as from its sockets.</summary>
+    [AvaloniaFact]
+    public void The_knob_list_links_nothing_in_a_patch_the_text_owns()
+    {
+        var window = Open();
+
+        Evaluate(window, "panel level = 0.5\nsine(freq: 220) |> out.left");
+
+        var editor = Editor(window);
+        var sine = editor.History.Patch.Nodes.Single(n => n.TypeId == "osc.sine");
+
+        editor.KnobChoice.Open(new SocketPick(sine.Id, 0));
+        editor.KnobChoice.Choose(0);
+        Settle(window);
+
+        ControlMap.All(editor.History.Patch.Find(sine.Id)!).ShouldBeEmpty();
+        All<ReportLine>(window).Single().History.ShouldContain(said => said.StartsWith("The text owns this patch", StringComparison.Ordinal));
+    }
+
+    /// <summary>A panel knob read over one range by name twice is two sockets, so neither rewrites it.</summary>
+    [AvaloniaFact]
+    public void A_range_two_sockets_read_through_a_name_is_left_alone()
+    {
+        var window = Open();
+        const string source = "panel level = 0.5\nlet sweep = level(0..1)\nsine(amp: sweep, bias: sweep) |> out.left";
+
+        Evaluate(window, source);
+
+        var patch = Editor(window).History.Patch;
+        var sine = patch.Nodes.Single(n => n.TypeId == "osc.sine");
+
+        Service<Document>(window).Map.Knob(sine.Id, "amp", "level").ShouldBeNull();
+        ControlMap.All(sine).Count().ShouldBe(2);
     }
 
     /// <summary>

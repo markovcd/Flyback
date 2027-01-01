@@ -258,6 +258,8 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
         {
             ControlMap.LetGo(node, index, knob);
             editor.History.Record();
+            writeBack.Turned(node.Id, index);
+            writeBack.HandCameOff();
         };
 
         Grid.SetColumn(name, 1);
@@ -301,6 +303,7 @@ internal sealed class SocketRows(NodeEditor editor, TextWriteBack writeBack, Ins
                 Settled?.Invoke(this, EventArgs.Empty);
 
                 editor.History.Record($"{node.Id} range {index}");
+                writeBack.Turned(node.Id, index);
             };
 
             return Boxed.NeverBlank(box);

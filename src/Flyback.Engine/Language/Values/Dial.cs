@@ -7,4 +7,5 @@ namespace Flyback.Engine.Language.Values;
 /// one: <c>cutoff</c>, or <c>cutoff(200..4000, knee: 20)</c>.
 /// </summary>
 /// <param name="Word">What the text calls it.</param>
-internal sealed record Dial(PatchControl Control, string Word, Figure? Low = null, Figure? High = null, Figure? Knee = null) : Value;
+/// <param name="Where">Where the text has a socket follow it, so that can be changed where it is said.</param>
+internal sealed record Dial(PatchControl Control, string Word, Figure? Low = null, Figure? High = null, Figure? Knee = null, Site? Where = null) : Value;

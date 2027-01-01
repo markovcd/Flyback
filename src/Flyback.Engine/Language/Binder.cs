@@ -416,7 +416,8 @@ public sealed class Binder
     /// <summary>Notes that <paramref name="expr"/> is a word naming a module, or counts a number read through a name.</summary>
     private void Mention(Expr expr, Value value)
     {
-        if (value is Figure { Where: { } where }) sourceSites.ReadThrough(where);
+        if (value is Figure { Where: { } figure }) sourceSites.ReadThrough(figure);
+        if (value is Dial { Where: { } dial }) sourceSites.ReadThrough(dial);
 
         var id = value switch
         {
@@ -650,7 +651,7 @@ public sealed class Binder
                 $"a knee comes with the range it bends: '{dial.Word}(200..4000, knee: 20)'.");
         }
 
-        return dial with { Low = low, High = high, Knee = knee };
+        return dial with { Low = low, High = high, Knee = knee, Where = new Site(line, column) };
     }
 
     /// <summary>
@@ -780,7 +781,7 @@ public sealed class Binder
 
         Mention(expr, bound);
 
-        if (expr.Port is null) return bound;
+        if (expr.Port is null) return bound is Dial { Where: null } dial ? dial with { Where = new Site(expr.Line, expr.Column) } : bound;
 
         if (bound is not Placed)
             return Refuse(IssueCode.NotAModule, expr.Line, expr.Column, $"'{expr.Name}' is not a module, so it has no sockets.");
@@ -1590,7 +1591,8 @@ public sealed class Binder
         var item = list.Items[(int)position.Amount - 1];
 
         // Read through a position as through a name, so a knob reading it twice writes back to neither.
-        if (item is Figure { Where: { } where }) sourceSites.ReadThrough(where);
+        if (item is Figure { Where: { } figure }) sourceSites.ReadThrough(figure);
+        if (item is Dial { Where: { } dial }) sourceSites.ReadThrough(dial);
 
         return item;
     }

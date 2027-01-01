@@ -264,6 +264,28 @@ public static class PatchPrinter
     public static string PanelLine(PatchControl control, string word) => Writer.WritePanelLine(control, word);
 
     /// <summary>
+    /// The argument that has a socket follow the panel knob called <paramref name="word"/>:
+    /// the word alone where it reads the socket's own range, and the range and knee where
+    /// they are its own.
+    /// </summary>
+    public static string Link(ControlLink link, PortSpec spec, string word)
+    {
+        // What reading the word alone builds, which is the socket's range
+        // widened to take in its default.
+        var own = ControlLink.For(link.Control, spec, spec.Default);
+
+        // ReSharper disable CompareOfFloatsByEqualityOperator
+        if (link.Min == own.Min && link.Max == own.Max && link.Knee == own.Knee) return word;
+
+        var range = $"{PatchValueWriter.Value(link.Min, spec.Display)}..{PatchValueWriter.Value(link.Max, spec.Display)}";
+
+        return link.Knee == spec.Knee
+            ? $"{word}({range})"
+            : $"{word}({range}, knee: {PatchValueWriter.Number(link.Knee)})";
+        // ReSharper restore CompareOfFloatsByEqualityOperator
+    }
+
+    /// <summary>
     /// The word for a panel knob the text has none for yet: its label where that
     /// is one, spelled where not, and never a module's name.
     /// </summary>
@@ -1163,9 +1185,7 @@ public static class PatchPrinter
         }
 
         /// <summary>
-        /// The panel knob a socket follows, as the argument that says so: the
-        /// knob's word alone where it reads the socket's own range, and the
-        /// range and knee where they are its own.
+        /// The panel knob a socket follows, as the argument that says so.
         /// </summary>
         /// <remarks>
         /// Null where there is no knob to say, and where the socket is normalled,
@@ -1176,23 +1196,7 @@ public static class PatchPrinter
             if (port >= def.Inputs.Count || ControlMap.Of(node, port) is not { } link) return null;
             if (!plan.Panel.TryGetValue(link.Control, out var word)) return null;
 
-            var spec = def.Inputs[port];
-
-            if (modules.Driver(def, port) is not null) return null;
-
-            // What reading the word alone builds, which is the socket's range
-            // widened to take in its default.
-            var own = ControlLink.For(link.Control, spec, spec.Default);
-
-            // ReSharper disable CompareOfFloatsByEqualityOperator
-            if (link.Min == own.Min && link.Max == own.Max && link.Knee == own.Knee) return word;
-
-            var range = $"{PatchValueWriter.Value(link.Min, spec.Display)}..{PatchValueWriter.Value(link.Max, spec.Display)}";
-
-            return link.Knee == spec.Knee
-                ? $"{word}({range})"
-                : $"{word}({range}, knee: {PatchValueWriter.Number(link.Knee)})";
-            // ReSharper restore CompareOfFloatsByEqualityOperator
+            return modules.Driver(def, port) is null ? Link(link, def.Inputs[port], word) : null;
         }
 
         /// <summary>The path a player or a picture names, or null where it names none.</summary>

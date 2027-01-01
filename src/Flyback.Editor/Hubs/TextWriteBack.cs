@@ -145,7 +145,7 @@ internal sealed class TextWriteBack : IReactTo<InputTurned>, IReactTo<InputLetGo
         WriteBack();
     }
 
-    /// <summary>Notes a knob the panel has just turned, for the next write-back.</summary>
+    /// <summary>Notes a socket whose value, or the knob it follows, the panel has just changed, for the next write-back.</summary>
     public void Turned(Guid node, int port) => turned.Add((node, port));
 
     /// <summary>The hand has come off a panel knob: where it rests goes into its <c>panel</c> line.</summary>
@@ -316,10 +316,22 @@ internal sealed class TextWriteBack : IReactTo<InputTurned>, IReactTo<InputLetGo
         }
 
         var spec = def.Inputs[port];
-        var value = PatchPrinter.Knob(node.InputValues[port], spec.Display);
+        var value = Followed(node, port) is var (link, word)
+            ? PatchPrinter.Link(link, spec, word)
+            : PatchPrinter.Knob(node.InputValues[port], spec.Display);
 
-        Put(document.Map.Knob(id, spec.Name.Replace(' ', '_'), value), id, ref lost);
+        var change = document.Map.Knob(id, spec.Name.Replace(' ', '_'), value);
+
+        if (change is null && document.IsPrinting) reprint = true;
+        else Put(change, id, ref lost);
     }
+
+    /// <summary>The panel knob a socket follows and the word the text calls it by, or null where it follows none.</summary>
+    private (ControlLink Link, string Word)? Followed(NodeInstance node, int port) =>
+        ControlMap.KnobOn(editor.History.Patch, node, port) is var (knob, link)
+        && (document.Map.PanelWords.TryGetValue(knob.Id, out var word) || given.TryGetValue(knob.Id, out word))
+            ? (link, word)
+            : null;
 
     /// <summary>
     /// Puts something a module carries that is not a knob back into the text: a

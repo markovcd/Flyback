@@ -200,6 +200,7 @@ internal sealed class Wiring(ModuleCatalog modules, Issues issues, SourceSites s
         node.InputValues[port] = link.Reads(dial.Control.Value, spec);
         ControlMap.Link(node, port, link);
         turned[(node.Id, port)] = line;
+        sites.Write(node.Id, spec.Name.Replace(' ', '_'), dial.Where);
     }
 
     /// <summary>Whether a socket's knob may be set here, said where it may not.</summary>

@@ -229,6 +229,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
 
             var swept = link.Swept(inDecades, def.Inputs[port]);
             ControlMap.Link(node, port, swept);
+            writeBack.Turned(node.Id, port);
 
             // One socket keeps reading what it read, so the switch is not heard.
             if (following.Count == 1)
@@ -239,6 +240,7 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
         }
 
         editor.History.Record();
+        writeBack.LetGoOfKnob(id);
     }
 
     void IKnobRequests.PlayAs(Guid id, ControlKind kind)
@@ -290,9 +292,14 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
         if (editor.Linking.Control == id) Link(null);
         if (View.Learning == id) learning.Cancel();
 
+        var followed = ControlMap.Following(editor.History.Patch, id).Select(f => (f.Node.Id, f.Port)).ToList();
+
         if (!editor.History.Patch.RemoveControl(id)) return;
 
         editor.History.Record();
+
+        foreach (var (node, port) in followed) writeBack.Turned(node, port);
+        writeBack.HandCameOff();
         writeBack.PanelEdited();
     }
 
@@ -416,6 +423,12 @@ internal sealed class PanelKnobs : IKnobRequests, IReactTo<PatchCompiled>, IReac
     public Task On(KnobChosen notice)
     {
         var patch = editor.History.Patch;
+
+        if (editor.History.Locked)
+        {
+            report.Say(TextOwns);
+            return Task.CompletedTask;
+        }
 
         if (patch.Find(notice.Pick.Node) is not { } node) return Task.CompletedTask;
 

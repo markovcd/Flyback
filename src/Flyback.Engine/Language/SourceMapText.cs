@@ -117,7 +117,10 @@ internal sealed class SourceMapText
         return null;
     }
 
-    /// <summary>The complete literal span, including a sign or string quotes.</summary>
+    /// <summary>
+    /// The complete span of a value: a literal with its sign or string quotes, or a
+    /// panel knob's word with the range it is read over.
+    /// </summary>
     internal (int From, int Length)? Value(Site site)
     {
         var from = Offset(site);
@@ -125,6 +128,13 @@ internal sealed class SourceMapText
         if (!beginning.TryGetValue(from, out var i)) return null;
 
         if (Tokens[i].Kind == TokenKind.Text) return (from, Tokens[i].Text.Length + 2);
+
+        if (Tokens[i].Kind == TokenKind.Identifier)
+        {
+            return i + 1 < Tokens.Count && Tokens[i + 1].Kind == TokenKind.OpenParen && Parentheses(site) is { } brackets
+                ? (from, brackets.Close + 1 - from)
+                : (from, Tokens[i].Text.Length);
+        }
 
         while (i < Tokens.Count && Tokens[i].Kind == TokenKind.Minus) i++;
 
