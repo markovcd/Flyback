@@ -4,9 +4,30 @@
 
 ### Modules
 
-- Clock In can follow the beat in the music the Line In hears, with or without a kick: pick "The beat the Line In hears".
-
 ### Presets
+
+### Assistant
+
+### Editor
+
+### Viewer
+
+### Command line
+
+### Installing
+
+### Performance
+
+### Fixes
+
+## 0.16.0 — 2027-01-01
+
+44 commits since 0.15.0.
+
+### Modules
+
+- Clock In can follow the beat in the music the Line In hears, with or without a kick: pick "The beat the Line In hears".
+- Settings on the Voice, Picture, Easy and Plate modules show shorter choices, such as "4" for "4 octaves". Saved patches keep what they chose.
 
 ### Assistant
 
@@ -15,18 +36,12 @@
 ### Editor
 
 - On a Mac, the Syphon plugin from the preset site shares the picture with VJ software on the same Mac as a Syphon source, with nothing else to install: pick Syphon under Settings → Send.
-- A module pack's inputs can be notes, times, whole numbers and colors, or follow the clock or a coordinate until wired.
-- A module pack can say that a module is for the sound or the picture only, give an output its range or a color, and pick how a knob turns.
+- A module pack's inputs can be notes, times, whole numbers and colors, or follow the clock or a coordinate. Its outputs can have a range or a color, and a module can be for the sound or the picture only.
 - Four more tutorials: A drum machine, Switches and buttons, Ring a bell, and Fly down a tunnel.
-- A chain of more than 128 modules, or a module pack made of one, is followed to its end where it gave 0.
-
-### Viewer
 
 ### Command line
 
 - Added `flyback-cli beats`: the tempo of a sound file and when each beat in it falls.
-
-### Installing
 
 ### Performance
 
@@ -34,9 +49,10 @@
 
 ### Fixes
 
+- A sound or picture that passes through more than 128 modules in a row plays and draws, where it came out as 0.
 - A minus before a note or a time, `rise: -100ms`, is refused in the text.
-- A module pack with a number too large to hold is refused.
-- Chorus, Flanger, Phaser and Echo give a number again, not a number or a color.
+- A module pack with a number too large to hold, or more settings than can be counted, is refused, where the second froze the editor.
+- Chorus, Flanger, Phaser and Echo give one number whatever is wired into them, as they did before 0.15.0.
 - A shared preset opens with a module pack put into the packs folder while the editor runs, where it was refused.
 - Piping an empty list into a module, or a level too large to hold in an Arrangement, is said in the text, where it broke the text view.
 - A sequencer, scale, Arrangement or Song emptied of everything stays empty in the text, and a step between two notes keeps its pitch.
@@ -49,8 +65,7 @@
 - A shared preset replaced on the site opens as it is now, not as the copy kept from an earlier look.
 - Saving a patch on a phone says when a sound or picture chosen for it is left out, and that a bundle keeps it.
 - In a patch kept as text, a change to what a panel knob does to a socket, or a knob removed, is written into the text, where the next edit lost it.
-- "A song in sections" no longer needs the Easy plugin from the preset site.
-- "Strike each note" in "Music that writes itself" is ticked off once done, where no patch built on the canvas passed it.
+- The tutorials "A song in sections" and "Music that writes itself" can be finished, where each had a step that could not be passed.
 - `flyback-cli info` names the plugins a patch written in text needs.
 
 ## 0.15.0 — 2026-12-24
