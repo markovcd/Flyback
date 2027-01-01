@@ -1478,6 +1478,15 @@ public sealed class EditorDriver(PatchContext context, HeadlessTurn turn) : Head
     public void PressCtrl(PhysicalKey key, bool shift = false) =>
         Press(key, RawInputModifiers.Control | (shift ? RawInputModifiers.Shift : RawInputModifiers.None));
 
+    /// <summary>Presses Ctrl+S, answered by a picker that is not the platform's, and waits for the status bar to say it saved.</summary>
+    public void SaveToPicked()
+    {
+        PressCtrl(PhysicalKey.S);
+        Run(async () => await Until(
+            () => Shown!.GetVisualDescendants().OfType<ReportLine>().Single().History.Any(said => said.StartsWith("Saved ", StringComparison.Ordinal)),
+            () => "the save to be said"));
+    }
+
     /// <summary>Presses Ctrl+Shift+M and waits for the measurement to be pinned.</summary>
     public void Measure()
     {

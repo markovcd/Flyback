@@ -32,6 +32,7 @@ public class BrowserFile : DispatchProxy
         "get_Path" => path,
         "get_CanBookmark" => false,
         "OpenReadAsync" => Task.FromResult<Stream>(new MemoryStream(bytes, writable: false)),
+        "OpenWriteAsync" => Task.FromResult<Stream>(new MemoryStream()),
         "Dispose" => null,
         _ => throw new NotSupportedException($"A page's picked file does not answer {targetMethod?.Name}."),
     };

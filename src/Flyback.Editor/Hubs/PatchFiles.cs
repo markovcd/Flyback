@@ -487,6 +487,17 @@ internal sealed class PatchFiles
     }
 
     /// <summary>
+    /// How many files the patch names are still only in memory once it was saved on its own,
+    /// as on a phone, where a file is saved with no folder to put them in.
+    /// </summary>
+    private int Left() => Carried is { } held
+        ? PatchBundle.Files(editor.History.Patch, plugins.Modules).Count(held.Bytes.ContainsKey)
+        : 0;
+
+    private static string WithoutFiles(IStorageFile file, int left) =>
+        $"Saved {file.Name} without {left} file(s) it uses. Save it as a bundle to keep them with it.";
+
+    /// <summary>
     /// The bytes of a file the patch names: out of the bundle that is open where it
     /// holds one, and off the disk where it does not. The same order the libraries
     /// look in, so a bundle cannot come out holding a file nothing was reading.
@@ -611,8 +622,8 @@ internal sealed class PatchFiles
                 PictureFolder.Beside = folder;
                 reactions.Raise(new FilesMoved(Sounds, Pictures));
 
-                report.Say(spilled > 0
-                    ? $"Saved {file.Name}, and {spilled} file(s) beside it."
+                report.Say(Left() is var left and > 0 ? WithoutFiles(file, left)
+                    : spilled > 0 ? $"Saved {file.Name}, and {spilled} file(s) beside it."
                     : $"Saved {file.Name}.");
 
                 return true;
@@ -745,7 +756,8 @@ internal sealed class PatchFiles
             PictureFolder.Beside = folder;
             reactions.Raise(new FilesMoved(Sounds, Pictures));
 
-            if (spilled > 0) report.Say($"Saved {file.Name}, and {spilled} file(s) beside it.");
+            if (Left() is var left and > 0) report.Say(WithoutFiles(file, left));
+            else if (spilled > 0) report.Say($"Saved {file.Name}, and {spilled} file(s) beside it.");
 
             return true;
         }
