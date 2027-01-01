@@ -1,6 +1,7 @@
 Flyback.Core	Field	Internal	SourceModules.CoordAspectPort	Flyback.Core.Graph.SourceModules
 Flyback.Core	Ordinary	Internal	Emitter.ToProgram()	Flyback.Core.Compile.Emitter
 Flyback.Core	Ordinary	Internal	ExtraState.Toggle(string)	Flyback.Core.Graph.ExtraState
+Flyback.Core	Ordinary	Public	Emitter.Once(string, Slot[], Func<Slot[]>)	Flyback.Core.Compile.Emitter
 Flyback.Core	Ordinary	Public	MidiFileExtra.Set(NodeInstance, string)	Flyback.Core.Graph.Extras.MidiFileExtra
 Flyback.Core	Ordinary	Public	PictureExtra.Set(NodeInstance, string)	Flyback.Core.Graph.Extras.PictureExtra
 Flyback.Core	Ordinary	Public	SampleExtra.Set(NodeInstance, string)	Flyback.Core.Graph.Extras.SampleExtra

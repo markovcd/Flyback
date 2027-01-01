@@ -301,6 +301,7 @@ public sealed class Emitter
     /// What <paramref name="lower"/> reads of the domain is noticed; every other slot
     /// it reads and did not make must be in <paramref name="inputs"/>. State it
     /// claims is claimed once too, so two readings of one plate are one plate.
+    /// Plugin contract, shown in the plugin guide; no module of Flyback's own calls it.
     /// </remarks>
     public Slot[] Once(string key, Slot[] inputs, Func<Slot[]> lower)
     {
