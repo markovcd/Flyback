@@ -1,6 +1,8 @@
+using Flyback.Core.Compile;
 using Flyback.Core.Graph;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Render;
+using Flyback.Tests;
 using Shouldly;
 
 namespace Flyback.Core.Tests.Graph;
@@ -54,7 +56,7 @@ public class LineInTests
     [Fact]
     public void A_line_in_plays_what_it_hears()
     {
-        var heard = Render(Heard(), new RecordedLineIn(Tone(1000f)));
+        var heard = Render(Heard(), new FramesLineIn(Tone(1000f)));
 
         Rms(heard, 0).ShouldBe(0.5 / Math.Sqrt(2), 0.02);
         Rms(heard, 1).ShouldBe(0.5 / Math.Sqrt(2), 0.02);
@@ -63,7 +65,7 @@ public class LineInTests
     [Fact]
     public void Its_gain_scales_what_it_hears()
     {
-        var quiet = Render(Heard(0.5f), new RecordedLineIn(Tone(1000f)));
+        var quiet = Render(Heard(0.5f), new FramesLineIn(Tone(1000f)));
 
         Rms(quiet, 0).ShouldBe(0.25 / Math.Sqrt(2), 0.02);
     }
@@ -71,7 +73,7 @@ public class LineInTests
     [Fact]
     public void The_two_channels_are_heard_apart()
     {
-        var heard = Render(Heard(), new RecordedLineIn(Tone(1000f), new float[Frames]));
+        var heard = Render(Heard(), new FramesLineIn(Tone(1000f), new float[Frames]));
 
         Rms(heard, 0).ShouldBeGreaterThan(0.3);
         Rms(heard, 1).ShouldBe(0d, 1e-6);
@@ -101,7 +103,7 @@ public class LineInTests
         var live = new LiveValues(program.LiveInputs);
         var buffer = new float[Frames * 2];
 
-        new AudioRenderer(oversample: 1) { Input = new RecordedLineIn(Tone(1000f)) }.Render(program, buffer, live: live);
+        new AudioRenderer(oversample: 1) { Input = new FramesLineIn(Tone(1000f)) }.Render(program, buffer, live: live);
 
         Rms(buffer, 0).ShouldBeGreaterThan(0.3);
         live.Find(LineInSignal.Left).ShouldNotBeNull();
@@ -194,11 +196,29 @@ public class LineInTests
     [Fact]
     public void A_recorded_clip_ends_in_silence()
     {
-        var clip = new RecordedLineIn([0.5f]);
+        var clip = new RecordedLineIn(new LoadedSample([0.5f], GlobalConstants.SampleRate), GlobalConstants.SampleRate);
 
-        clip.Next(out var first, out _);
+        clip.Next(out var first, out var beside);
         clip.Next(out var after, out _);
 
-        (first, after).ShouldBe((0.5f, 0f));
+        (first, beside, after).ShouldBe((0.5f, 0.5f, 0f));
+    }
+
+    /// <summary>A rate is the file's word, and a clip of a second a sample is not worth a second of memory each.</summary>
+    [Fact]
+    public void A_recorded_clip_that_says_it_lasts_for_days_costs_nothing()
+    {
+        var clip = new LoadedSample(new float[30_000], 1);
+        clip.Samples[0] = 1f;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var heard = new RecordedLineIn(clip, GlobalConstants.SampleRate);
+        heard.Next(out var first, out _);
+        heard.Next(out var second, out _);
+        var spent = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        first.ShouldBe(1f);
+        second.ShouldBe(1f, 0.001);
+        spent.ShouldBeLessThan(1 << 20);
     }
 }

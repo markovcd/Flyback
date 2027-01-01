@@ -39,6 +39,8 @@
 - A shared preset opens with a module pack put into the packs folder while the editor runs, where it was refused.
 - Piping an empty list into a module, or a level too large to hold in an Arrangement, is said in the text, where it broke the text view.
 - A sequencer, scale, Arrangement or Song emptied of everything stays empty in the text, and a step between two notes keeps its pitch.
+- A WAV file written by a program to a pipe is read, where it was refused as not a sound.
+- A float WAV file with a damaged sample in it plays, where every filter after it went silent.
 
 ## 0.15.0 — 2026-12-24
 

@@ -29,7 +29,7 @@ public sealed class LineInSteps(PatchContext context)
 
     [When("it hears a {float} Hz tone")]
     public void WhenItHears(float hertz) =>
-        heard = context.RenderAudio(GlobalConstants.SampleRate * Seconds, new RecordedLineIn(Tone(hertz, GlobalConstants.SampleRate, Seconds)));
+        heard = context.RenderAudio(GlobalConstants.SampleRate * Seconds, new FramesLineIn(Tone(hertz, GlobalConstants.SampleRate, Seconds)));
 
     /// <summary>
     /// The shipped plugins carry the backend, and on the system running the suite it is the

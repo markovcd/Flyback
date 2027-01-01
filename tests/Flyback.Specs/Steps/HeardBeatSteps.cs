@@ -57,7 +57,7 @@ public sealed class HeardBeatSteps(PatchContext context)
     private void Hear(float[] sound)
     {
         length = sound.Length / (double)GlobalConstants.SampleRate;
-        fell = Falls(context.RenderAudio(sound.Length, new RecordedLineIn(sound)));
+        fell = Falls(context.RenderAudio(sound.Length, new FramesLineIn(sound)));
     }
 
     /// <summary>Checks that every chord from <paramref name="from"/> to <paramref name="until"/> seconds has its beat, and that no beat is elsewhere.</summary>

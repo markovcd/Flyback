@@ -46,7 +46,7 @@ public sealed class HitsSteps(PatchContext context)
         foreach (var drum in (string[])["kick", "snare", "hats"])
         {
             context.Wire("hits", drum, "screen", "left");
-            var heard = context.RenderAudio(sound.Length, new RecordedLineIn(sound));
+            var heard = context.RenderAudio(sound.Length, new FramesLineIn(sound));
             opened[drum] = Rises([.. heard.Where((_, i) => i % 2 == 0)]);
         }
     }

@@ -368,7 +368,7 @@ internal static class RenderCommand
                 return Exit.Failed;
             }
 
-            heard = RecordedLineIn.From(clip, GlobalConstants.SampleRate);
+            heard = new RecordedLineIn(clip, GlobalConstants.SampleRate);
         }
 
         var wantsPicture = still || format!.HasPicture;

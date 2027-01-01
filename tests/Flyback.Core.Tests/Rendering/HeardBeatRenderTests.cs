@@ -29,7 +29,7 @@ public class HeardBeatRenderTests
 
     private static float[] Render(CompiledPatch sound, float[] music, int buffer)
     {
-        var input = new RecordedLineIn(music);
+        var input = new FramesLineIn(music);
         var speakers = new AudioRenderer(oversample: 1) { Input = input, Beat = HeardBeat.For(input, Rate, sound) };
         var live = new LiveValues(sound.LiveInputs);
         var memory = speakers.DelayMemoryFor(sound);
@@ -83,15 +83,15 @@ public class HeardBeatRenderTests
         var follows = Following(BpmPort, "math.mul", 1f / 200, OutputModule.LeftPort).CompileForAudio(NodeCatalog.BuiltIn).Program;
         var deaf = Presets.Drone(NodeCatalog.BuiltIn).CompileForAudio(NodeCatalog.BuiltIn).Program;
 
-        HeardBeat.For(new RecordedLineIn([]), Rate, follows).ShouldNotBeNull();
-        HeardBeat.For(new RecordedLineIn([]), Rate, deaf, null).ShouldBeNull();
+        HeardBeat.For(new FramesLineIn([]), Rate, follows).ShouldNotBeNull();
+        HeardBeat.For(new FramesLineIn([]), Rate, deaf, null).ShouldBeNull();
         HeardBeat.For(null, Rate, follows).ShouldBeNull();
     }
 
     /// <summary>How bright the picture is ten seconds in, from 0 to 1, with <paramref name="music"/> on the Line In.</summary>
     private static double Shade(CompiledPatch picture, CompiledPatch sound, float[] music)
     {
-        var input = new RecordedLineIn(music);
+        var input = new FramesLineIn(music);
         var speakers = new AudioRenderer(oversample: 1) { Input = input, Beat = HeardBeat.For(input, Rate, sound, picture) };
         var pixels = new byte[4 * 4 * 4];
 

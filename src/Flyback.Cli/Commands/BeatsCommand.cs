@@ -14,6 +14,9 @@ namespace Flyback.Cli.Commands;
 /// </summary>
 internal static class BeatsCommand
 {
+    /// <summary>The longest it listens, in seconds: a file can say it lasts years.</summary>
+    private const double Longest = 3600d;
+
     public static Command Build(Option<bool> json)
     {
         var file = new Argument<FileInfo>("file") { Description = "The sound file to listen to, WAV or MP3." };
@@ -47,8 +50,8 @@ internal static class BeatsCommand
 
         var rate = GlobalConstants.SampleRate;
         var heard = new HeardBeat(rate);
-        var sound = RecordedLineIn.From(clip, rate);
-        var frames = (long)(clip.Seconds * rate);
+        var sound = new RecordedLineIn(clip, rate);
+        var frames = (long)(Math.Min(clip.Seconds, Longest) * rate);
         var beats = new List<(double At, float Bpm, double Certainty)>();
         var found = new List<double>();
         var last = 0d;

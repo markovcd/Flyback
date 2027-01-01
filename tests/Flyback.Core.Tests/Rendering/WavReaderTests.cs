@@ -18,6 +18,9 @@ namespace Flyback.Core.Tests.Rendering;
 /// </remarks>
 public class WavReaderTests
 {
+    /// <summary>Where WavWriter's layout, which is fixed, puts the data chunk: after 36 bytes of RIFF and fmt.</summary>
+    private const int DataAt = 36;
+
     private static byte[] Written(float[] interleaved, int rate, int channels)
     {
         var memory = new MemoryStream();
@@ -175,6 +178,39 @@ public class WavReaderTests
         spent.ShouldBeLessThan(1 << 20, $"a {file.Length}-byte file asked for {spent} bytes");
     }
 
+    /// <summary>
+    /// A program writing to a pipe cannot go back and fill in the length, so it writes the largest one:
+    /// ffmpeg and SoX both do.
+    /// </summary>
+    [Theory]
+    [InlineData(0xFFFFFFFFu)]
+    [InlineData(0xFFFFFFF0u)]
+    [InlineData(0x80000000u)]
+    public void A_file_written_to_a_pipe_is_read_to_its_end(uint length)
+    {
+        var bytes = Written([0f, 0.5f, -0.5f, 0.25f], 48000, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(DataAt + 4, 4), length);
+
+        Read(bytes).Samples.Length.ShouldBe(4);
+    }
+
+    /// <summary>A float file can hold what is not a level, and one such sample would silence every filter after it.</summary>
+    [Fact]
+    public void A_sample_that_is_not_a_number_is_silence()
+    {
+        float[] stored = [0.5f, float.NaN, float.PositiveInfinity, float.NegativeInfinity, -0.5f];
+
+        var bytes = new byte[DataAt + 8 + stored.Length * sizeof(float)];
+        Written([0f], 48000, 1).AsSpan(0, DataAt + 8).CopyTo(bytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(20, 2), 3);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(34, 2), 32);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(DataAt + 4, 4), stored.Length * sizeof(float));
+        for (var i = 0; i < stored.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(DataAt + 8 + i * 4, 4), stored[i]);
+
+        Read(bytes).Samples.ShouldBe([0.5f, 0f, 0f, 0f, -0.5f]);
+    }
+
     [Fact]
     public void A_file_that_is_not_there_is_missing_rather_than_a_throw()
     {
@@ -187,9 +223,6 @@ public class WavReaderTests
     /// <summary>Puts a chunk between the format chunk and the audio, as an editor does.</summary>
     private static byte[] WithChunkBeforeData(byte[] wav, string name, byte[] body)
     {
-        // WavWriter's layout is fixed: 36 bytes of RIFF and fmt, then "data".
-        const int dataAt = 36;
-
         var padded = body.Length + (body.Length & 1);
         var chunk = new byte[8 + padded];
 
@@ -199,9 +232,9 @@ public class WavReaderTests
 
         var grown = new byte[wav.Length + chunk.Length];
 
-        wav.AsSpan(0, dataAt).CopyTo(grown);
-        chunk.CopyTo(grown, dataAt);
-        wav.AsSpan(dataAt).CopyTo(grown.AsSpan(dataAt + chunk.Length));
+        wav.AsSpan(0, DataAt).CopyTo(grown);
+        chunk.CopyTo(grown, DataAt);
+        wav.AsSpan(DataAt).CopyTo(grown.AsSpan(DataAt + chunk.Length));
 
         // The RIFF size counts everything after itself.
         BinaryPrimitives.WriteInt32LittleEndian(

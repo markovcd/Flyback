@@ -34,6 +34,7 @@
     <Compile Include="..\Shared\Repository.cs" Link="Shared\Repository.cs" />
     <Compile Include="..\Shared\DrumLoop.cs" Link="Shared\DrumLoop.cs" />
     <Compile Include="..\Shared\ChordLoop.cs" Link="Shared\ChordLoop.cs" />
+    <Compile Include="..\Shared\FramesLineIn.cs" Link="Shared\FramesLineIn.cs" />
   </ItemGroup>
 
 </Project>

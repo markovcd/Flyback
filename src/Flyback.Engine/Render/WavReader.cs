@@ -98,9 +98,7 @@ public static class WavReader
         while (Fill(input, chunk))
         {
             var name = Ascii(chunk, 0);
-            var size = BinaryPrimitives.ReadInt32LittleEndian(chunk.AsSpan(4, 4));
-
-            if (size < 0) return null;
+            long size = BinaryPrimitives.ReadUInt32LittleEndian(chunk.AsSpan(4, 4));
 
             if (name == "fmt ")
             {
@@ -109,7 +107,7 @@ public static class WavReader
                 // Only the front of it is read, and the length is a number in the
                 // file: asking for what it claims is how a corrupt header becomes
                 // an allocation of two gigabytes.
-                var wanted = Math.Min(size, MostFormatBytes);
+                var wanted = (int)Math.Min(size, MostFormatBytes);
 
                 if (!Fill(input, body[..wanted])) return null;
                 if (!Skip(input, size - wanted)) return null;
@@ -135,8 +133,9 @@ public static class WavReader
 
                 // Held to what is actually behind it where that can be asked, for
                 // the reason the format chunk is: the length is the file's word
-                // and the buffer is ours.
-                var behind = input.CanSeek ? (int)Math.Min(size, input.Length - input.Position) : size;
+                // and the buffer is ours. A program that wrote to a pipe never
+                // knew the length, and left the largest there is.
+                var behind = input.CanSeek ? Math.Min(size, input.Length - input.Position) : size;
 
                 return Decode(input, behind, format, channels, bits, rate, out fault);
             }
@@ -159,7 +158,7 @@ public static class WavReader
 
     private static LoadedSample? Decode(
         Stream input,
-        int bytes,
+        long bytes,
         int format,
         int channels,
         int bits,
@@ -187,7 +186,7 @@ public static class WavReader
         }
 
         var frame = width * channels;
-        var frames = Math.Min(bytes / frame, MostSamples);
+        var frames = (int)Math.Min(bytes / frame, MostSamples);
 
         if (frames <= 0)
         {
@@ -212,7 +211,10 @@ public static class WavReader
             var sum = 0d;
             for (var c = 0; c < channels; c++) sum += One(raw.AsSpan(c * width, width), format, bits);
 
-            samples[i] = (float)(sum / channels);
+            var mixed = (float)(sum / channels);
+
+            // A float file can hold infinities and worse, which no filter after it would recover from.
+            samples[i] = float.IsFinite(mixed) ? mixed : 0f;
         }
 
         if (samples.Length == 0)
@@ -264,7 +266,7 @@ public static class WavReader
         return true;
     }
 
-    private static bool Skip(Stream input, int bytes)
+    private static bool Skip(Stream input, long bytes)
     {
         if (bytes == 0) return true;
 
@@ -279,11 +281,11 @@ public static class WavReader
             return true;
         }
 
-        var bin = new byte[Math.Min(bytes, 4096)];
+        var bin = new byte[(int)Math.Min(bytes, 4096)];
 
         while (bytes > 0)
         {
-            var got = input.Read(bin, 0, Math.Min(bytes, bin.Length));
+            var got = input.Read(bin, 0, (int)Math.Min(bytes, bin.Length));
             if (got <= 0) return false;
 
             bytes -= got;
