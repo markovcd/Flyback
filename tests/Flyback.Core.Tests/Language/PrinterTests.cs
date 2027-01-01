@@ -404,6 +404,57 @@ public class PrinterTests
     public void An_empty_block_reads_back_as_the_same_instrument(string source) =>
         ReadsBackAsTheSameInstrument(source);
 
+    /// <summary>A module saved with more sockets than it has now leaves wires that go nowhere, and the compiler passes over them.</summary>
+    [Theory]
+    [InlineData(0, 9)]
+    [InlineData(0, -1)]
+    [InlineData(9, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(0, 2)]
+    public void A_wire_that_means_nothing_is_not_written(int from, int to)
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var value = b.Add("value", (0, 3f));
+        var sine = b.Add("osc.sine");
+        var output = b.Add(OutputModule.TypeId);
+        b.Wire(b.Add("value", (0, 0.25f)), 0, sine, 2).Wire(sine, 0, output, OutputModule.LeftPort);
+        var patch = b.Build();
+        var before = PatchPrinter.Print(patch, NodeCatalog.BuiltIn);
+
+        patch.Connections.Add(new Connection(value.Id, from, sine.Id, to));
+        patch.Connections.Add(new Connection(Guid.NewGuid(), 0, sine.Id, 3));
+
+        PatchPrinter.Print(patch, NodeCatalog.BuiltIn).ShouldBe(before);
+        PatchPrinter.Written(patch, NodeCatalog.BuiltIn).Source.ShouldBe(before);
+    }
+
+    /// <summary>A time a file puts beyond any a literal spells is written as the nearest one, since a bare number is refused.</summary>
+    [Theory]
+    [InlineData(-400f)]
+    [InlineData(-24f)]
+    [InlineData(400f)]
+    public void A_time_no_literal_spells_still_reads_back(float decades)
+    {
+        var b = new PatchBuilder(NodeCatalog.BuiltIn);
+        var adsr = b.Add("env.adsr", (1, decades));
+        b.Wire(adsr, 0, b.Add(OutputModule.TypeId), OutputModule.LeftPort);
+
+        var back = Reread(b.Build(), out _).Nodes.Single(node => node.TypeId == "env.adsr").InputValues[1];
+
+        back.ShouldBe(Math.Clamp(decades, -20f, 20f), 0.01f);
+    }
+
+    /// <summary>A step a file gives no length is the shortest there is, which is what plays.</summary>
+    [Fact]
+    public void A_step_with_no_length_is_written_as_it_plays()
+    {
+        var patch = PatchLanguage.Build("let n = notes() [ C4 E4 ]\nn |> out.left", NodeCatalog.BuiltIn).Patch;
+        StepsExtra.Set(patch.Nodes.Single(node => node.TypeId == "seq.notes"), [new Step(60f, 0f), new Step(64f)]);
+
+        Fingerprint(Reread(patch, out _).CompileForAudio(NodeCatalog.BuiltIn).Program)
+            .ShouldBe(Fingerprint(patch.CompileForAudio(NodeCatalog.BuiltIn).Program));
+    }
+
     [Fact]
     public void A_short_name_a_plugin_shares_is_written_in_full()
     {

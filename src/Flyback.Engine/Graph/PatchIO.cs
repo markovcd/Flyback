@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Flyback.Core.Graph;
 
@@ -77,6 +78,8 @@ public static class PatchIO
         var patch = Upgrade(
             Whole(JsonSerializer.Deserialize<Patch>(json, Options) ?? new Patch()),
             version);
+
+        Mend(patch, catalog);
 
         if (Realias(patch)) patch.Requires = RequirementsOf(patch, catalog);
 
@@ -159,6 +162,34 @@ public static class PatchIO
         foreach (var node in patch.Nodes) node.InputValues ??= [];
 
         return patch;
+    }
+
+    /// <summary>
+    /// Takes out what nothing that reads a patch expects, and what this build never writes: a second
+    /// module under one id, a knob past what a float holds, and settings that are not a list of fields.
+    /// </summary>
+    private static void Mend(Patch patch, ModuleCatalog catalog)
+    {
+        var ids = new HashSet<Guid>();
+        patch.Nodes.RemoveAll(node => !ids.Add(node.Id));
+
+        foreach (var node in patch.Nodes)
+        {
+            var def = catalog.Get(node.TypeId);
+
+            for (var port = 0; port < node.InputValues.Length; port++)
+                if (!float.IsFinite(node.InputValues[port]))
+                    node.InputValues[port] = def is not null && port < def.Inputs.Count ? def.Inputs[port].Default : 0f;
+
+            if (node.State is null) continue;
+
+            foreach (var (key, held) in node.State.ToList())
+                if (held is null || (held is not JsonObject && Fielded(key)))
+                    node.SetState(key, null);
+
+            bool Fielded(string key) =>
+                key == ControlMap.StateKey || def?.Extras.Any(extra => extra.Key == key && extra.Fields.Count > 0) == true;
+        }
     }
 
     /// <summary>

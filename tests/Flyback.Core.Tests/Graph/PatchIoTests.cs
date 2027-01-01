@@ -3,6 +3,7 @@ using Flyback.Core.Graph;
 using Flyback.Core.Graph.Extras;
 using Flyback.Engine.Compile;
 using Flyback.Engine.Graph;
+using Flyback.Engine.Language;
 using Shouldly;
 
 namespace Flyback.Core.Tests.Graph;
@@ -275,6 +276,30 @@ public class PatchIoTests
 
         Should.NotThrow(() => patch.CompileForVideo(NodeCatalog.BuiltIn));
         Should.NotThrow(() => patch.CompileForAudio(NodeCatalog.BuiltIn));
+        Should.NotThrow(() => PatchIO.ToJson(patch));
+    }
+
+    /// <summary>What a damaged file says that cannot be: one id for two modules, a knob past a float, settings that are a word or a list.</summary>
+    [Theory]
+    [InlineData("""{"TypeId":"osc.sine","Id":"00000000-0000-0000-0000-000000000001","InputValues":[]}""")]
+    [InlineData("""{"TypeId":"osc.sine","Id":"00000000-0000-0000-0000-000000000002","InputValues":[0,1e39,0,-1e39,0]}""")]
+    [InlineData("""{"TypeId":"poly.voice","Id":"00000000-0000-0000-0000-000000000002","InputValues":[],"State":{"voices":[1]}}""")]
+    [InlineData("""{"TypeId":"math.expression","Id":"00000000-0000-0000-0000-000000000002","InputValues":[],"State":{"expression":"a"}}""")]
+    [InlineData("""{"TypeId":"osc.sine","Id":"00000000-0000-0000-0000-000000000002","InputValues":[],"State":{"controls":5}}""")]
+    public void A_file_with_a_damaged_module_in_it_opens_as_a_working_patch(string damaged)
+    {
+        var json = $$"""
+            {"Nodes":[{"TypeId":"output","Id":"00000000-0000-0000-0000-000000000001"},{{damaged}}],
+             "Connections":[{"SourceNode":"00000000-0000-0000-0000-000000000002","SourcePort":0,"TargetNode":"00000000-0000-0000-0000-000000000001","TargetPort":1}]}
+            """;
+
+        var patch = PatchIO.Read(json, NodeCatalog.BuiltIn).Patch;
+
+        patch.Nodes.Select(node => node.Id).ShouldBeUnique();
+        patch.Nodes.SelectMany(node => node.InputValues).ShouldAllBe(value => float.IsFinite(value));
+        Should.NotThrow(() => patch.CompileForVideo(NodeCatalog.BuiltIn));
+        Should.NotThrow(() => patch.CompileForAudio(NodeCatalog.BuiltIn));
+        Should.NotThrow(() => PatchPrinter.Print(patch, NodeCatalog.BuiltIn));
         Should.NotThrow(() => PatchIO.ToJson(patch));
     }
 

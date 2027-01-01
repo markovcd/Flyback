@@ -7,6 +7,9 @@ namespace Flyback.Engine.Language;
 /// <summary>Writes individual values and carried notes, scales and parts in language syntax.</summary>
 internal static class PatchValueWriter
 {
+    /// <summary>The longest time a literal spells, and the shortest, as a power of ten of a second.</summary>
+    private const float ReadableDecades = 20f;
+
     /// <summary>A block with nothing in it, which is not the same as no block: that is the module's own.</summary>
     private const string Empty = "[ ]";
 
@@ -20,7 +23,7 @@ internal static class PatchValueWriter
 
             var note = steps.Spec.Display == PortDisplay.Note;
 
-            return "[ " + string.Join(' ', written.Select(step => Step(step, note))) + " ]";
+            return "[ " + string.Join(' ', written.Select(step => Step(step.Sane(), note))) + " ]";
         }
 
         if (def.Extra<ScaleExtra>() is not null)
@@ -98,7 +101,8 @@ internal static class PatchValueWriter
     {
         if (!float.IsFinite(decades)) return Number(decades);
 
-        var seconds = Math.Pow(10d, decades);
+        // Past these no literal reads back, and a socket on time takes nothing else.
+        var seconds = Math.Pow(10d, Math.Clamp(decades, -ReadableDecades, ReadableDecades));
 
         var (unit, name) = seconds switch
         {

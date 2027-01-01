@@ -53,6 +53,7 @@ public static class PatchPrinter
         IReadOnlyDictionary<Guid, string>? called = null)
     {
         var modules = against ?? NodeCatalog.Current;
+        patch = StandingWires.Of(patch, modules);
 
         return new Writer(patch, modules, PatchPrintPlan.Create(patch, modules, called)).Run().Source;
     }
@@ -64,6 +65,8 @@ public static class PatchPrinter
         IReadOnlyDictionary<Guid, string>? called = null)
     {
         var modules = against ?? NodeCatalog.Current;
+        patch = StandingWires.Of(patch, modules);
+
         var plan = PatchPrintPlan.Create(patch, modules, called);
         var state = new Writer(patch, modules, plan);
         var (source, order) = state.Run();
@@ -82,6 +85,7 @@ public static class PatchPrinter
     public static string Beside(Patch patch, string text, ModuleCatalog? against = null)
     {
         var modules = against ?? NodeCatalog.Current;
+        patch = StandingWires.Of(patch, modules);
 
         var used = Lexer.Scan(text, [])
             .Where(token => token.Kind is TokenKind.Identifier or TokenKind.Text)
@@ -110,6 +114,7 @@ public static class PatchPrinter
         ModuleCatalog? against = null)
     {
         var modules = against ?? NodeCatalog.Current;
+        patch = StandingWires.Of(patch, modules);
 
         return PrintedSourceMap.Create(source, patch, modules, PatchPrintPlan.Create(patch, modules, null), order);
     }
